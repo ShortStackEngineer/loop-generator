@@ -47,8 +47,10 @@ Obligation invariants — every slice proves on its OWN new surface (author-loop
 
 ### the batch manifest — author-loop populates it
 
-Only the **verified subset**: shipped + frontier nodes. `needs` edges copy straight
-from the plan; both invariant kinds ride *inside* each node's evaluators (author-loop
+Include only verified pending nodes. Keep shipped prerequisites in the plan
+and omit edges to them from the runnable manifest. Preserve edges between
+pending nodes in the manifest. In the example N1 has already shipped.
+For each pending slice, both invariant kinds ride *inside* each node's evaluators (author-loop
 wires them: regression guards as a suite command + `evaluatorGuard` on prior tests;
 obligation invariants as a fresh RED check on the node's own new surface), **not** in
 batch `defaults` — which only merges `base`/`maxIterations`/`baseline`/`skipPreflight`.
@@ -60,8 +62,7 @@ concurrency: 1            # single repo → same-workspace serialization makes t
 continueOnError: false    # a failed slice blocks its dependents (the cascade)
 defaults: { base: ./app, baseline: strict }
 items:
-  - { name: N1-create, spec: loops/n1-create.loop.yaml }
-  - { name: N2-redirect, spec: loops/n2-redirect.loop.yaml, needs: [N1-create] }
+  - { name: N2-redirect, spec: loops/n2-redirect.loop.yaml }
 # N3, N4 stay `planned` in app-plan.md until authored
 ```
 

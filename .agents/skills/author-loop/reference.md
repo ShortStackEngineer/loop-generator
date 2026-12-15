@@ -15,6 +15,11 @@ it.
 |-------|----------|---------|-------|
 | `version` | — | `1` | Literal `1`. |
 | `name` | **yes** | — | Non-empty. Slugified for the default filename. |
+| `profile` | no | explore behavior | supervised or autonomous enforce preflight, strict baseline and error guards. |
+| `editable` | autonomous | — | Array of literal workspace-relative paths. |
+| `checkValidation.manifest` | autonomous | — | Relative to the spec. Match each command, alias and timeout. |
+| `evaluators[].expectedFailure` | at least one in stricter profiles | — | Literal output substring for a required starting failure. |
+| `limits.maxDurationMs` / `maxStagnantIterations` / `maxDriverErrors` | no | 1800000 / 3 / 2 in stricter profiles | Set explicit limits for the task. |
 | `description` | no | — | Free text. |
 | `task.type` | — | `function` | One of the registered task types (below) or any string (falls back to `generic`). |
 | `stack.language` | yes if `stack` present | — | Drives the default test/check commands. |
@@ -51,9 +56,7 @@ it.
 
 ## Drivers — the built-ins and their headless flags
 
-`driver.uses` picks the agent backend; `driver.options` is driver-specific. For an
-*unattended* loop each real driver needs its auto-approve flag set, or it blocks on
-an interactive permission prompt and the iteration times out.
+`driver.uses` picks the agent backend; `driver.options` is driver-specific. Review tool permissions with the user. Headless flags can grant broad host access.
 
 | `driver.uses` | Needs | Headless flag (in `options`) | Common options |
 |---------------|-------|------------------------------|----------------|
@@ -146,23 +149,19 @@ evaluator: latency, gte/lte: … }` for a numeric gate.
 
 ## Trust knobs — when to set what
 
-- **`limits.baseline`** — the default `"strict"` is right when the checks *should*
-  be RED before any work (the normal case for a new requirement). The run fails
-  fast with `baseline-vacuous` if they already pass, which means the checks don't
-  test the requirement. Set `true` to downgrade that to a warning (a live LLM
-  scorer that wobbles); set `false` only when checks side-effect (db
-  migrate/seed) and can't be run twice cheaply.
+- **`limits.baseline`** defaults to strict. Already-satisfied criteria may mean
+  the feature exists or the test is weak. Inspect the behavior. Keep regression
+  checks green. Repair broken or inconclusive checks before proceeding.
+  Supervised and autonomous modes enforce strict baseline.
 - **`limits.specGuard`** — the default `"error"` fails a run whose spec was edited
   mid-run. Best practice is still to keep the spec *outside* the target repo so
   the agent never has a reason to touch it; there is no reason to loosen this.
 - **`limits.evaluatorGuard: "error"` + `evaluators[].guard`** — the *checker's* own
   integrity, the counterpart to `specGuard`. List the files a check grades against
   in its `guard:` (the scorer, the test dir, the labeled/held-out data); `error`
-  makes a mid-run edit to any of them abort as `evaluator-tampered`. This is what
-  keeps "optimize until the metric passes" honest — the agent's only lever becomes
-  the code under test, not the grader. `error` is the default; what you add on a
-  metric/eval loop is the `guard:` list, since a scorer or dataset isn't a
-  test-like path the guard can discover from the command alone.
+  stops the run when a change is detected at a checkpoint. Hashes can miss
+  transient changes and external inputs. Explicitly guard scorers and datasets
+  that automatic detection cannot identify.
 - **`limits.maxCostUsd` / `limits.maxTokens`** — a spend ceiling. The engine sums
   driver-reported usage across iterations and stops a non-converging run with
   `budget-exceeded` rather than funding another turn (a satisfied iteration always

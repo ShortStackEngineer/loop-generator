@@ -11,7 +11,7 @@ records the evidence behind its decision.
 
 | [Read the guide](./docs/delegation.md) | [Take the interactive workshop](https://shortstackengineer.github.io/loop-generator/course/) |
 | --- | --- |
-| Follow the CLI examples, compare profiles and look up individual settings. | Build a retry loop in eight browser exercises. Catch faulty patches and download your working project. Allow about 35 minutes. No installation or API key required. |
+| Follow the CLI examples, compare profiles and look up individual settings. | Build a retry loop by hand or review skill proposals in eight browser exercises. Catch faulty patches and download your working project. Allow about 35 minutes. No installation or API key required. |
 
 ## Try an unattended run offline
 
@@ -38,6 +38,31 @@ The result covers the supplied cases. The example uses a fake clock and
 leaves real network behavior untested.
 
 ## Write a loop for your own project
+
+### Describe it to Codex or Grok
+
+Open this checkout in either assistant. In another project, copy the six
+folders from [`.agents/skills/`](./.agents/skills) into `.agents/skills/`
+for Codex or `.grok/skills/` for Grok. Preserve any existing skills. Start
+a new session with the matching loopgen CLI available.
+
+Try this in Codex. In Grok, replace `$create-loop` with `Use the create-loop skill.`
+
+> $create-loop Retry transient failures up to three times. Double the wait
+> from a configurable starting delay. Fail immediately on permanent errors.
+> Show me a plausible broken patch the checks reject. Verify the loop and
+> stop for review.
+
+`create-loop` plans the work, writes checks and a spec, and reports what
+verification established. Review the failures, allowed edits and limits.
+Verification runs host commands with zero agent turns. Running the loop
+is a separate decision. Grok is also a supported execution driver. Codex
+can author loops for any registered driver.
+
+[Practice with **Delegate with skills**](https://shortstackengineer.github.io/loop-generator/course/)
+offline or follow the manual steps below.
+
+### Build it yourself
 
 1. Run `loopgen init path/to/project` to draft a supervised loop. Fill in
    the acceptance check, good and bad fixtures, and expected diagnostic.
@@ -161,14 +186,13 @@ them by what each needs built first, give every slice its own RED checks, and
 run the graph as a `.batch.yaml` — the scheduler respects `needs`, caps
 concurrency, and never lets two loops edit the same workspace at once.
 
-The repo ships the tooling for that as Claude Code skills in
-[`.claude/skills/`](./.claude/skills) — they load automatically when you open
-the repo in Claude Code:
+The [six project skills](./.agents/skills) work in Codex and Grok. Start with
+[`create-loop`](#write-a-loop-for-your-own-project) or use a specialist directly.
 
 - **`frame-app`** — decompose an app spec into a dependency-ordered graph of
   RED-able slices and emit the buildable frontier.
 - **`frame-checks`** — turn one request into falsifiable acceptance checks:
-  RED now, for the right reason, hard to fake.
+  new behavior fails for the intended reason and existing regressions pass.
 - **`author-loop`** — interview the goal, inspect the repo for the real
   commands, and hand back a spec that lints clean and starts RED.
 - **`debug-loop`** — diagnose a failed, stalled, or suspiciously-green run by

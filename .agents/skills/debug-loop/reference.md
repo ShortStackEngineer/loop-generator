@@ -1,6 +1,6 @@
 # debug-loop reference
 
-Lookup tables for triaging a loopgen run: the report shape, every `outcome`
+Lookup tables for triaging a loopgen run: the report shape, common `outcome`
 value, the agent stop reasons, and the engine's warning strings (with fixes). The
 workflow lives in `SKILL.md`.
 
@@ -15,9 +15,7 @@ Two sources, in order of usefulness:
 1. **The JSON report** — best. If the run used `--report <file>`, read that file:
    it has every iteration, each evaluator's `feedback`/`error`, the agent
    `stopReason`/`summary`/`error`, `changedFiles`, `diffStat`, and run `warnings`.
-   If they don't have one and the failure is cheap to reproduce (preflight,
-   baseline-vacuous, error — none spend agent turns), re-run with `--report`.
-   Don't blindly re-run a `max-iterations` failure — that spends the budget again.
+   For missing evidence use `loopgen verify <spec> --json` after reviewing commands.
 2. **The terminal output** of `loopgen run` — enough to classify. Key lines:
    - `outcome: <outcome> — <reason>` ← the triage spine.
    - `baseline: checks ALREADY PASS ⚠ (likely vacuous) — …` ← vacuity signal.
@@ -45,21 +43,29 @@ Two sources, in order of usefulness:
 
 | `outcome` | Means | Likely cause | Fix |
 |-----------|-------|--------------|-----|
-| `success` *(no warnings)* | Criteria met, work detected, agent completed | — | Nothing — trustworthy green. |
+| `ready` | Verification passed | Baseline evidence matched | Review gaps and permissions before delegating. |
+| `invalid-baseline` | Starting evidence failed | Broken command or missing diagnostic | Inspect baseline.status and per-check output. |
+| `blocked` / `needs-review` | Decision needed | Blocker or insufficient evidence | Read reason, preserve the candidate and surface the decision. |
+| `stalled` / `oscillating` | No progress | Repeated or alternating states | Compare fingerprints, diffs and feedback. |
+| `environment-error` | Driver failures | Environment or provider unavailable | Inspect the first error and verify the configuration. |
+| `evaluator-tampered` | Protected input changed | Check or fixture writes | Preserve evidence and compare to a trusted original. |
+| `verification-inconclusive` | Independent evidence insufficient | Replay or integrity issue | Inspect replay, scope and original files. |
+| `budget-exceeded` | Run reached a limit | Time or reported usage | Report consumption and remaining work. |
+| `success` *(no warnings)* | Criteria met, work detected, agent completed | — | Inspect coverage, candidate diff and replay. |
 | `success` *(with warnings)* | Criteria met **but** a guard fired — possible false positive | Green-no-diff or green-while-incomplete (see warnings glossary) | Treat as suspect: confirm a check actually tests the requirement; don't trust until resolved. |
 | `max-iterations` | Budget exhausted without satisfying criteria | A check never went green | Read the **last** iteration's failing evaluator `feedback`. Then split causes below. |
 | `preflight-failed` | A pre-run check failed before any agent work | Bad workdir, missing binary, driver not ready | Read `reason` bullets / `preflight.errors`; map via the preflight table below. |
 | `error` | Engine couldn't run | Unknown `driver.uses`/evaluator `uses` (typo), task `validate()` failed, or driver threw | Read `reason`/`error`. Fix the `uses` name (`loopgen list`), or the validation message. |
-| `baseline-vacuous` | Checks already passed before the agent (strict baseline) | The checks don't test the new requirement | Fix the check so it's RED until the requirement is met. See `author-loop` for the "RED for the right reason" contract. |
+| `baseline-vacuous` | Checks already passed before the agent (strict baseline) | Prior work or weak coverage | Check existing behavior and try a faulty fixture. See `author-loop` for the "RED for the right reason" contract. |
 | `spec-tampered` | Agent edited the spec mid-run (`specGuard: error`) | Spec lives inside `workspace.dir` | Move the spec outside the target repo; re-verify the on-disk spec. |
-| `aborted` | Cancelled (Ctrl-C) or per-iteration timeout | Manual interrupt or `limits.iterationTimeoutMs` too low | Raise/remove the timeout; otherwise expected. |
+| `aborted` | Cancelled (Ctrl-C) or per-iteration timeout | Manual interrupt or `limits.iterationTimeoutMs` too low | Inspect timing and cancellation before proposing a retry. |
 
 ### Splitting a `max-iterations` failure (read the last iteration)
 
 | What the last iteration shows | Diagnosis | Fix |
 |-------------------------------|-----------|-----|
-| Same check `✗` every iteration, agent `completed` | The check is wrong/too strict, or the requirement is underspecified | Run the check's command by hand (below). Fix the command, loosen the criterion, or sharpen `requirements`. |
-| `agent max_turns` each iteration | Agent ran out of turns before finishing | Raise `driver.options.maxTurns`; set `driver.options.resume: true` so it continues the session. |
+| Same check `✗` every iteration, agent `completed` | The implementation, check or requirement may be wrong | Run the check's command by hand (below). Fix the command, inspect the assertion, or sharpen `requirements`. |
+| `agent max_turns` each iteration | Agent ran out of turns before finishing | Check progress and propose a smaller task or a bounded continuation. |
 | `agent ✗ error` / `agent.error` set | Driver/backend failure (not the code) | Read `agent.error`: missing credentials, network, CLI not installed. Fix the environment, not the spec. |
 | Check `error` field set (evaluator threw) | The evaluator command itself is broken | Fix the command/cwd; confirm the binary exists. |
 | A check fails every iteration with non-zero exit (e.g. *command not found*, exit 127) | Wrong command — a bare binary not on PATH, or wrong `cwd`. Lint/preflight only catch *project-local* binary paths, not bare commands, so this slips through to runtime | Run the command by hand (step 5); fix `options.command`/`options.cwd` or install the tool. |
@@ -69,11 +75,11 @@ Two sources, in order of usefulness:
 
 | stopReason | Meaning |
 |------------|---------|
-| `completed` | Agent decided it was done. If checks still fail, the *check or requirement* is the issue, not the budget. |
-| `max_turns` | Hit its turn budget — incomplete work, not a crash. Raise `maxTurns` / enable `resume`. |
+| `completed` | Agent decided it was done. Verify the implementation against actual failures. |
+| `max_turns` | Hit its turn budget — incomplete work, not a crash. Check progress before any budget change. |
 | `error` | Real backend failure. `ok: false`, see `agent.error`. |
 | `aborted` | Cancelled or timed out. |
-| `unknown` | Backend didn't report. Treat like `completed` but with less confidence. |
+| `unknown` | Backend didn't report. Record completion as unconfirmed. |
 
 ## Warning glossary (engine `warnings[]`) — appear even on SUCCESS
 
@@ -98,11 +104,11 @@ Two sources, in order of usefulness:
 
 ```bash
 # 1. Static config issues the run may have only warned on:
-npm run loopgen -- lint <spec> --strict
+loopgen lint <spec> --strict
 
 # 2. Run a failing check by hand, in the resolved workspace, to see the real error:
 cd <workspace.dir> && <the evaluator's command>     # inspect exit code + output
 
-# 3. Only after static + manual checks look right, re-run (this DOES cost budget):
-npm run loopgen -- run <spec> --strict-baseline --report run.json
+# 3. Verify readiness without agent turns
+loopgen verify <spec> --json
 ```

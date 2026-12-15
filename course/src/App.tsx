@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { lessons } from "./modules";
 import { empty, load, save } from "./progress";
+import { Assisted } from "./lab/Assisted";
 import { Lab } from "./lab/Lab";
 import { prerequisites, type Draft } from "./lab/model";
 
@@ -54,7 +55,7 @@ export function App() {
   function reset() {
     if (confirm("Reset this workshop? Your saved contract and lesson progress will be cleared.")) {
       set(empty);
-      refresh(n => n + 1);
+      refresh((n) => n + 1);
       window.scrollTo(0, 0);
       location.hash = "/big-picture";
       showMenu(false);
@@ -124,23 +125,55 @@ export function App() {
             <a href={guideBase + lesson.doc}>Read the guide ↗</a>
           </div>
           <h1>{lesson.title}</h1>
-          <p className="intro">{lesson.intro}</p>
-          {current >= 2 && current < 7 && !completed.includes(current - 1) && !done && (
+          <div className="segments paths" role="group" aria-label="Workshop path">
+            {["Build it yourself", "Delegate with skills"].map((label, i) => (
+              <button
+                key={label}
+                aria-pressed={state.assisted === Boolean(i)}
+                onClick={() => set((s) => ({ ...s, assisted: Boolean(i) }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {state.assisted ? (
+            <p className="hint">
+              Scripted practice · No model calls. Both paths share your draft and progress.
+            </p>
+          ) : (
+            <p className="intro">{lesson.intro}</p>
+          )}
+          {current >= 2 && (current < 7 || state.assisted) && !completed.includes(current - 1) && !done && (
             <details className="catchup">
               <summary>Joining at this lesson?</summary>
               <p>
                 Load the earlier exercise settings to follow along. This replaces the earlier settings in your
                 draft and keeps your progress.
               </p>
-              <button className="btn secondary" onClick={() => {
-                update(prerequisites(current));
-                refresh(n => n + 1);
-              }}>
+              <button
+                className="btn secondary"
+                onClick={() => {
+                  update(prerequisites(current));
+                  refresh((n) => n + 1);
+                }}
+              >
                 Load earlier settings
               </button>
             </details>
           )}
-          <Lab index={current} draft={draft} update={update} complete={complete} done={done} />
+          {state.assisted ? (
+            <Assisted
+              index={current}
+              draft={draft}
+              update={update}
+              complete={complete}
+              done={done}
+              host={state.host}
+              setHost={(host) => set((s) => ({ ...s, host }))}
+            />
+          ) : (
+            <Lab index={current} draft={draft} update={update} complete={complete} done={done} />
+          )}
           <footer className="lesson-end">
             <span aria-live="polite">{done ? "✓ Exercise complete" : "Try the exercise above"}</span>
             {next && (

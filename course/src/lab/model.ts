@@ -80,6 +80,7 @@ export function prerequisites(index: number): Partial<Draft> {
     ...(index >= 2 ? { timing: true, schedule: [100, 200, 400] } : {}),
     ...(index >= 3 ? { variable: true, permanent: true } : {}),
     ...(index >= 4 ? { fixtures: faults.slice(0, 3) } : {}),
+    ...(index >= 7 ? { stall: 2, turns: 5 } : {}),
     ...(index >= 6 ? { profile: "autonomous" as const, guard: true, scoped: true } : {}),
   };
 }

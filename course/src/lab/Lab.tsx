@@ -1,3 +1,4 @@
+import { downloadZip } from "./skills";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { stringify } from "yaml";
 import { reportedBlocker } from "../../../src/core/rules";
@@ -22,7 +23,7 @@ import {
 } from "./model";
 
 type Editor = { draft: Draft; update: (patch: Partial<Draft>) => void };
-type Props = Editor & { index: number; complete: () => void; done: boolean };
+export type Props = Editor & { index: number; complete: () => void; done: boolean };
 
 function Result({ ok, children }: { ok: boolean; children: ReactNode }) {
   const notice = useRef<HTMLDivElement>(null);
@@ -278,14 +279,27 @@ function Goal({ draft, update }: Editor) {
   );
 }
 
-function download(draft: Draft) {
-  const blob = new Blob([new Uint8Array(archive(draft))], { type: "application/zip" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "my-first-loop.zip";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 30000);
+export function TakeHome({ draft }: { draft: Draft }) {
+  return (
+    <div className="workbench">
+      <h2>Take your loop with you</h2>
+      <p>
+        Download the spec, acceptance code, working and faulty fixtures, and a scripted fix. Extract the
+        ZIP and run these commands inside my-first-loop with the matching CLI installed.
+      </p>
+      <button className="btn" onClick={() => downloadZip("my-first-loop.zip", archive(draft))}>
+        ↓ Download my-first-loop.zip
+      </button>
+      <pre className="codeblock">
+        loopgen verify task.loop.yaml{"\n"}loopgen run task.loop.yaml --report run.loop.report.json
+        {"\n"}loopgen review run.loop.report.json
+      </pre>
+      <p>
+        Review the separate candidate before applying changes. Project copies still have host
+        permissions. The fake clock leaves network timing untested.
+      </p>
+    </div>
+  );
 }
 
 function Challenge(props: Props) {
@@ -360,24 +374,7 @@ function Challenge(props: Props) {
               : "Use the feedback below to revise your contract, then run the challenge again."}
           </Result>
           {report.passed && (
-            <div className="workbench">
-              <h2>Take your loop with you</h2>
-              <p>
-                Download the spec, acceptance code, working and faulty fixtures, and a scripted fix. Extract the
-                ZIP and run these commands inside my-first-loop with the matching CLI installed.
-              </p>
-              <button className="btn" onClick={() => download(draft)}>
-                ↓ Download my-first-loop.zip
-              </button>
-              <pre className="codeblock">
-                loopgen verify task.loop.yaml{"\n"}loopgen run task.loop.yaml --report run.loop.report.json
-                {"\n"}loopgen review run.loop.report.json
-              </pre>
-              <p>
-                Review the separate candidate before applying changes. Project copies still have host
-                permissions. The fake clock leaves network timing untested.
-              </p>
-            </div>
+            <TakeHome draft={draft} />
           )}
           <div className="results">
             {report.checks.map((c) => (

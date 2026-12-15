@@ -17,5 +17,5 @@ The site page covers:
 - Drilling into a `max-iterations` failure and investigating a suspicious
   success.
 
-If you use Claude Code, the in-repo `debug-loop` skill
-(`.claude/skills/debug-loop/`) runs this workflow for you.
+If you use Codex or Grok, the in-repo `debug-loop` skill
+(`.agents/skills/debug-loop/`) runs this workflow for you.

@@ -4,6 +4,14 @@
 or [read the delegation guide](../docs/delegation.md). The workshop takes about
 35 minutes. Exercises run in your browser without an API key.
 
+Choose **Build it yourself** or **Delegate with skills** in any lesson.
+Both paths share a draft, progress, challenge and download. In the assisted
+path, inspect scripted proposals, challenge weak assumptions and accept
+revisions. The evidence comes from the workshop checks. No prompt leaves
+the browser. Expand **Try this** to download the six skills and copy a prompt for Codex or Grok.
+[Set up the project skills](../README.md#write-a-loop-for-your-own-project)
+to work with a real assistant.
+
 One retry client carries through eight lessons.
 
 1. **Your first loop** — discover why a broken client passes a count-only test.

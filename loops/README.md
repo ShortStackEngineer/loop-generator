@@ -23,7 +23,7 @@ loops/
 ## Workflow
 
 1. **Classify the work** — bug, greenfield, or refactor.
-2. **Frame checks** (`.claude/skills/frame-checks`) — turn the ask into falsifiable
+2. **Frame checks** (`.agents/skills/frame-checks`) — turn the ask into falsifiable
    acceptance checks. If you cannot write a RED behavior check (bug/greenfield), stop
    and sharpen the ask.
 3. **Scaffold the instance:**

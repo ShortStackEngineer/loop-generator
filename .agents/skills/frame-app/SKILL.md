@@ -1,23 +1,17 @@
 ---
 name: frame-app
-description: >-
-  Decompose a whole application spec into a dependency-ordered graph of RED-able
-  vertical slices — the planning step above frame-checks. Cut the app into the
-  smallest observable outcomes (a user can sign up, a link redirects), wire the
-  edges from setup dependencies (B can't be tested until A's behavior exists),
-  route cross-cutting concerns (auth, audit, quotas, notifications) and heavy
-  shared engines (pipelines, scorers) as inherited obligations/infrastructure
-  rather than nodes, seat one or more walking skeletons so no node is
-  scaffold-only, name the invariants every later slice must preserve, and emit
-  only the currently-buildable frontier — then re-plan as each slice ships and new
-  requirements surface. The output is a build plan (an emergent DAG + invariants)
-  that feeds frame-checks one frontier at a time and promotes verified loops into a
-  batch manifest. Use when someone has a multi-feature app/product spec and wants
-  to build it as a loop-of-loops, asks "how do we break this spec into loops / a
-  batch," or needs a build order before authoring any .loop.yaml.
+description: Plan a multi-feature product as a dependency graph of testable loop-generator slices. Use for build order, batch planning and shared invariants.
 ---
 
 # frame-app
+
+For a planning request return the plan and stop. For each ready slice name
+a known-good example, a plausible failure, existing regressions and ownership
+of editable and protected paths. Keep uncertain decisions with the user.
+Only promote a slice after author-loop reports ready from loopgen verify.
+Keep completed slices as history and regression coverage. Exclude them from
+fresh runs where strict baseline would reject already-satisfied work.
+Recheck each baseline after dependencies change. Planning never starts a batch.
 
 frame-checks turns **one** request into checks. author-loop turns those into
 **one** verified `.loop.yaml`. batch runs **many** loops on a `needs` DAG. This
@@ -220,7 +214,7 @@ Produce two artifacts (schemas in `reference.md`):
   check. Plus the invariants (both kinds), a frontier marker, and a re-plan log that
   tracks both new requirements *and* recurring-revisit nodes (aggregation/routing
   nodes re-open as each new source ships). frame-app owns it; mutate it freely.
-- **the batch manifest** — only the *verified subset*: completed + current-frontier
+- **the batch manifest** — only the *verified subset*: pending current-frontier
   nodes, each a real proven-RED `.loop.yaml`. Promote plan → manifest only after
   frame-checks + author-loop have falsified it.
 

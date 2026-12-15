@@ -483,3 +483,11 @@ main > details { margin-top:10px; }
   .results div { grid-template-columns:1fr; gap:2px; }
   .fields { gap:6px; }
 }
+
+.paths { margin: 16px 0; }
+.conversation .proposal { padding: 16px 20px; background: var(--green-bg); border-radius: 10px; }
+.conversation .proposal p { margin: 6px 0 0; }
+.conversation .choices { display: grid; gap: 10px; }
+.conversation .choices button { margin: 0; text-align: left; justify-content: flex-start; white-space: normal; }
+.conversation .choices [aria-pressed=true] { border-color: var(--green); background: var(--green-bg); }
+.conversation pre.codeblock, .extra pre.codeblock { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; }

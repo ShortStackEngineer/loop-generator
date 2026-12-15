@@ -194,12 +194,12 @@ and `test/conformance.test.ts`. This is the gate for any new driver.
   smoke-tested via the built binary, not unit-coverable), barrel files, and
   `**/types.ts` (type-only). Don't chase coverage on those; do test core logic.
 
-## In-repo skills (`.claude/skills/`)
+## In-repo skills (`.agents/skills/`)
 
-Five skills encode the canonical workflows for this repo — prefer invoking them
-over reinventing the steps. The first three form the authoring pipeline (whole
-spec → one request's checks → a runnable loop):
+The six shared skills are available through the project skills link.
 
+- **create-loop** — take a goal through planning, checks, authoring and
+  verification. Stop for review unless execution is explicitly authorized.
 - **frame-app** — decompose a whole app spec into a dependency-ordered DAG of
   RED-able vertical slices (a "loop of loops"): sort fragments into
   node/artifact/cross-cutting/gate, wire setup-dependency edges, name the two
