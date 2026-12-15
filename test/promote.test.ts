@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
@@ -19,12 +19,15 @@ import {
 } from "../src/promote";
 import { loadSpecFile } from "../src/core/spec";
 import {
+  LoopEngine,
   PromotionConflictError as ExportedConflict,
   PromotionInputError as ExportedInput,
   applyPromotion as exportedApply,
+  createDefaultRegistries,
   loadPromotableReport as exportedLoad,
   planPromotion as exportedPlan,
   promoteFromReportFile as exportedPromote,
+  silentLogger,
 } from "../src/index";
 
 let root: string;
@@ -691,5 +694,143 @@ describe("promote CLI", () => {
     const unsafeDest = path.join(root, "unsafe-out");
     expect(run([unsafe, "--to", unsafeDest]).code).toBe(2);
     expect(existsSync(unsafeDest)).toBe(false);
+  });
+
+  it("updates explicit success criteria (pass, score, all) so promoted regressions cannot silently pass, and preserves all-pass", async () => {
+    const ws = path.join(root, "criteria-ws");
+    mkdirSync(ws, { recursive: true });
+    writeFileSync(path.join(ws, "answer.txt"), "41");
+    const failingProbe = "if (require('fs').readFileSync('answer.txt','utf8') !== '42') process.exit(1);\n";
+
+    // 1. Explicit `pass` criteria -> promoted evaluator is added and actually fails a broken candidate!
+    const passSpecFile = path.join(ws, "pass.loop.yaml");
+    writeFileSync(
+      passSpecFile,
+      JSON.stringify({
+        version: 1,
+        name: "explicit-pass",
+        workspace: { dir: "." },
+        requirements: "write 42",
+        driver: { uses: "mock", options: { steps: [{ files: { "answer.txt": "41" } }] } },
+        evaluators: [{ uses: "command", as: "primary", options: { command: "node -e \"process.exit(0)\"" } }],
+        success: { type: "pass", evaluators: ["primary"] },
+        limits: { maxIterations: 1, baseline: false },
+      }),
+    );
+    const rep = report([
+      round({
+        round: 0,
+        command: "node .loopgen/challenges/probe.cjs",
+        artifacts: [{ path: ".loopgen/challenges/probe.cjs", content: failingProbe }],
+      }),
+    ], "explicit-pass");
+    const planPass = planPromotion(rep, { to: path.join(ws, "test/promoted"), specFile: passSpecFile, cwd: ws });
+    applyPromotion(planPass, { source: "run.json" });
+
+    const loadedPass = loadSpecFile(passSpecFile);
+    expect(loadedPass.spec.success).toEqual({
+      type: "pass",
+      evaluators: ["primary", "promoted-explicit-pass-r0"],
+    });
+    // Running LoopEngine must fail because the promoted evaluator rejects `41`!
+    const engineReport = await new LoopEngine(createDefaultRegistries(), silentLogger).run(loadedPass.spec, {
+      baseDir: loadedPass.baseDir,
+      specFile: loadedPass.file,
+    });
+    expect(engineReport.success).toBe(false);
+
+    // 2. Explicit `score` criteria -> wrapped in `all` with a `pass` clause; idempotent under `--force`.
+    const scoreSpecFile = path.join(ws, "score.loop.yaml");
+    writeFileSync(
+      scoreSpecFile,
+      JSON.stringify({
+        version: 1,
+        name: "explicit-score",
+        workspace: { dir: "." },
+        requirements: "fast",
+        driver: { uses: "mock" },
+        evaluators: [{ uses: "experiment", as: "lat", options: { command: "true", metric: "ms" } }],
+        success: { type: "score", evaluator: "lat", lte: 100 },
+      }),
+    );
+    const planScore = planPromotion(rep, { to: path.join(ws, "test/score-promoted"), specFile: scoreSpecFile, cwd: ws, force: true });
+    applyPromotion(planScore, { source: "run.json", force: true });
+    expect(loadSpecFile(scoreSpecFile).spec.success).toEqual({
+      type: "all",
+      of: [
+        { type: "score", evaluator: "lat", lte: 100 },
+        { type: "pass", evaluators: ["promoted-explicit-pass-r0"] },
+      ],
+    });
+    // Re-applying with --force does not duplicate the clause.
+    applyPromotion(planScore, { source: "run.json", force: true });
+    expect(loadSpecFile(scoreSpecFile).spec.success).toEqual({
+      type: "all",
+      of: [
+        { type: "score", evaluator: "lat", lte: 100 },
+        { type: "pass", evaluators: ["promoted-explicit-pass-r0"] },
+      ],
+    });
+
+    // 3. `all-pass` remains `all-pass` (preserving autonomous compatibility).
+    const allPassSpecFile = path.join(ws, "allpass.loop.yaml");
+    writeFileSync(
+      allPassSpecFile,
+      JSON.stringify({
+        version: 1,
+        name: "all-pass-spec",
+        workspace: { dir: "." },
+        requirements: "x",
+        driver: { uses: "mock" },
+        evaluators: [{ uses: "command", as: "primary", options: { command: "true" } }],
+        success: { type: "all-pass" },
+      }),
+    );
+    const planAllPass = planPromotion(rep, { to: path.join(ws, "test/allpass-promoted"), specFile: allPassSpecFile, cwd: ws });
+    applyPromotion(planAllPass, { source: "run.json" });
+    expect(loadSpecFile(allPassSpecFile).spec.success).toEqual({ type: "all-pass" });
+  });
+
+  it("refuses to write through symlinks in destination ancestors or at the target path", () => {
+    const ws = path.join(root, "sym-ws");
+    const outside = path.join(root, "outside");
+    mkdirSync(path.join(ws, "test/promoted"), { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    const specFile = path.join(ws, "task.loop.yaml");
+    writeFileSync(
+      specFile,
+      JSON.stringify({
+        version: 1,
+        name: "sym-check",
+        workspace: { dir: "." },
+        requirements: "x",
+        driver: { uses: "mock" },
+        evaluators: [{ uses: "command", as: "primary", options: { command: "true" } }],
+      }),
+    );
+
+    // 1. Symlinked subdirectory inside `--to` redirecting outside workspace.
+    symlinkSync(outside, path.join(ws, "test/promoted/sym-check-round-0"));
+    const rep = report([round({ round: 0 })], "sym-check");
+    const plan = planPromotion(rep, { to: path.join(ws, "test/promoted"), specFile, cwd: ws });
+    expect(() => applyPromotion(plan, { dryRun: true })).toThrow(PromotionInputError);
+    expect(() => applyPromotion(plan, { force: true })).toThrow(/symlink/i);
+    expect(existsSync(path.join(outside, "probe.cjs"))).toBe(false);
+
+    // 2. Symlinked `--to` directory itself redirecting outside workspace.
+    const ws2 = path.join(root, "sym-ws2");
+    mkdirSync(path.join(ws2, "test"), { recursive: true });
+    symlinkSync(outside, path.join(ws2, "test/promoted"));
+    const plan2 = planPromotion(rep, { to: path.join(ws2, "test/promoted"), cwd: ws2 });
+    expect(() => applyPromotion(plan2)).toThrow(/symlink/i);
+    expect(existsSync(path.join(outside, "sym-check-round-0"))).toBe(false);
+
+    // 3. Dangling symlink at target file itself (even with --force).
+    const ws3 = path.join(root, "sym-ws3");
+    mkdirSync(path.join(ws3, "test/promoted/sym-check-round-0"), { recursive: true });
+    symlinkSync(path.join(outside, "dangling.cjs"), path.join(ws3, "test/promoted/sym-check-round-0/probe.cjs"));
+    const plan3 = planPromotion(rep, { to: path.join(ws3, "test/promoted"), cwd: ws3 });
+    expect(() => applyPromotion(plan3, { force: true })).toThrow(/symlink/i);
+    expect(existsSync(path.join(outside, "dangling.cjs"))).toBe(false);
   });
 });

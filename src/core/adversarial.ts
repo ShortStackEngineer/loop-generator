@@ -197,14 +197,17 @@ export function isolateCandidate(
 ): string {
   const ignore = options?.ignore ?? [];
   const nodeModules = options?.nodeModules ?? "omit";
+  if (nodeModules === "symlink" && isInsideChallengeDir(challengeDir, "node_modules")) {
+    throw new Error(`challengeDir "${challengeDir}" cannot overlap symlinked node_modules`);
+  }
   const dir = ignore.length > 0 ? copyCandidateOmitting(source, ignore) : copyCandidate(source);
   try {
-    if (nodeModules === "symlink") linkNodeModules(source, dir);
     const abs = path.resolve(dir, ...challengeDir.split("/"));
     if (!isInsideRoot(dir, abs)) {
       throw new Error(`challengeDir escapes the isolated workspace: ${challengeDir}`);
     }
     rmSync(abs, { recursive: true, force: true });
+    if (nodeModules === "symlink") linkNodeModules(source, dir);
     return dir;
   } catch (err) {
     rmSync(dir, { recursive: true, force: true });
@@ -619,16 +622,17 @@ async function executeRound(args: {
   }
 }
 
-interface ReplayFailure {
-  note: string;
-}
+type ReplayOutcome =
+  | { ok: true }
+  | { ok: false; kind: "falsified"; note: string }
+  | { ok: false; kind: "error"; reason: string; note: string };
 
 async function replayCounterexample(
   round: AdversarialChallengeRound,
   workdir: string,
   spec: Pick<ChallengeSpec, "challengeDir" | "ignore" | "nodeModules">,
   signal?: AbortSignal,
-): Promise<{ ok: true } | ({ ok: false } & ReplayFailure)> {
+): Promise<ReplayOutcome> {
   let temp: string | undefined;
   try {
     temp = isolateCandidate(workdir, spec.challengeDir, {
@@ -664,15 +668,23 @@ async function replayCounterexample(
       });
     }
     if (classified.status === "survived") return { ok: true };
-    const detail =
-      classified.status === "falsified"
-        ? `Prior counterexample from round ${round.round} still rejects the candidate.`
-        : `Prior counterexample from round ${round.round} did not pass cleanly (${classified.status}).`;
-    return { ok: false, note: counterexampleNote(round, classified.feedback, detail) };
+    if (classified.status === "falsified") {
+      const detail = `Prior counterexample from round ${round.round} still rejects the candidate.`;
+      return { ok: false, kind: "falsified", note: counterexampleNote(round, classified.feedback, detail) };
+    }
+    const detail = `Prior counterexample from round ${round.round} did not pass cleanly (${classified.status}).`;
+    return {
+      ok: false,
+      kind: "error",
+      reason: `adversarial replay inconclusive: ${oneLine(classified.feedback)}`,
+      note: counterexampleNote(round, classified.feedback, detail),
+    };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
+      kind: "error",
+      reason: `adversarial replay inconclusive: ${oneLine(message)}`,
       note: counterexampleNote(round, message, `Prior counterexample from round ${round.round} could not be replayed.`),
     };
   } finally {
@@ -703,9 +715,27 @@ export async function settleAdversarialChallenge(args: {
       const priors = rounds.filter((round) => round.status === "falsified");
       if (priors.length) {
         const notes: string[] = [];
+        const errorNotes: string[] = [];
+        let firstErrorReason: string | undefined;
         for (const prior of priors) {
           const replayed = await replayCounterexample(prior, args.workdir, args.challenge, args.signal);
-          if (!replayed.ok) notes.push(replayed.note);
+          if (!replayed.ok) {
+            if (replayed.kind === "error") {
+              errorNotes.push(replayed.note);
+              if (!firstErrorReason) firstErrorReason = replayed.reason;
+            } else {
+              notes.push(replayed.note);
+            }
+          }
+        }
+        if (errorNotes.length) {
+          return {
+            action: "error",
+            status: "error",
+            rounds,
+            reason: firstErrorReason ?? "adversarial replay inconclusive",
+            note: errorNotes.join("\n\n"),
+          };
         }
         if (notes.length) {
           const note = notes.join("\n\n");

@@ -404,9 +404,9 @@ describe("settleAdversarialChallenge", () => {
       log: silentLogger,
       requirements: "val must be good",
     });
-    expect(res.action).toBe("continue");
-    expect(res.status).toBe("falsified");
-    expect(res.reason).toBe("prior adversarial counterexample still fails");
+    expect(res.action).toBe("error");
+    expect(res.status).toBe("error");
+    expect(res.reason).toContain("adversarial replay inconclusive:");
     expect(res.note).toContain("could not be replayed");
   });
 
@@ -553,9 +553,9 @@ describe("settleAdversarialChallenge", () => {
       log: silentLogger,
       requirements: "val must be good",
     });
-    expect(replayCrash.action).toBe("falsified");
-    expect(replayCrash.status).toBe("falsified");
-    expect(replayCrash.reason).toBe("prior adversarial counterexample still fails");
+    expect(replayCrash.action).toBe("error");
+    expect(replayCrash.status).toBe("error");
+    expect(replayCrash.reason).toContain("adversarial replay inconclusive:");
     expect(replayCrash.note).toContain("did not pass cleanly (error)");
 
     // 7. Falsified on last iteration returns exact falsified status/reason with exit code.
@@ -751,5 +751,58 @@ describe("LoopEngine, lint, challenge packet, and CLI formatting integration", (
     await new LoopEngine(registries, silentLogger).run(boundedSpec);
     expect(seenPrompt).toContain("Adversarial counterexample from round 0");
     expect(seenPrompt).toContain("see full run report");
+  });
+
+  it("stops with verification-inconclusive (never falsified) when replaying a prior counterexample exits with an unexpected code", async () => {
+    const ws = path.join(root, "replay-err-ws");
+    mkdirSync(ws, { recursive: true });
+    writeFileSync(path.join(ws, "mode.txt"), "init");
+    const registries = createDefaultRegistries();
+    registries.drivers.register({
+      name: "two-step-worker",
+      async run(inv) {
+        // Iter 0: probe exits 10 (falsified). Iter 1: probe exits 2 (unexpected crash on replay).
+        writeFileSync(path.join(inv.workdir, "mode.txt"), inv.iteration === 0 ? "reject" : "crash");
+        return { ok: true, stopReason: "completed" };
+      },
+    });
+    registries.drivers.register({
+      name: "mode-verifier",
+      async run(inv) {
+        mkdirSync(path.join(inv.workdir, ".loopgen/challenges"), { recursive: true });
+        writeFileSync(
+          path.join(inv.workdir, ".loopgen/challenges/probe.cjs"),
+          "const m = require('fs').readFileSync('mode.txt','utf8'); process.exit(m === 'reject' ? 10 : m === 'crash' ? 2 : 0);\n",
+        );
+        return { ok: true, stopReason: "completed" };
+      },
+    });
+    const spec = parseSpec({
+      version: 1,
+      name: "replay-error-propagation",
+      workspace: { dir: ws },
+      requirements: "fix mode",
+      driver: { uses: "two-step-worker", options: {} },
+      evaluators: [
+        {
+          uses: "command",
+          as: "primary",
+          options: { command: "node -e \"process.exit(require('fs').readFileSync('mode.txt','utf8')==='init'?1:0)\"" },
+        },
+      ],
+      limits: { maxIterations: 2, baseline: "strict" },
+      challenge: {
+        driver: { uses: "mode-verifier" },
+        command: "node .loopgen/challenges/probe.cjs",
+        rejectExitCodes: [10],
+        onFalsified: "retry",
+      },
+    });
+
+    const report = await new LoopEngine(registries, silentLogger).run(spec);
+    expect(report.outcome).toBe("verification-inconclusive");
+    expect(report.success).toBe(false);
+    expect(report.challenge?.status).toBe("error");
+    expect(report.reason).toContain("adversarial replay inconclusive");
   });
 });

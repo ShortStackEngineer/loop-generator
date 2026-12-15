@@ -535,4 +535,46 @@ describe("iterationTimeoutMs does not cancel post-turn evaluation", () => {
     expect(report.iterations[0]?.evaluations).toEqual([]);
     expect(report.iterations[0]?.warnings ?? []).not.toContain(TIMEOUT_WARNING);
   });
+
+  it("rejects challengeDir overlapping symlinked node_modules without deleting files from the original workspace", () => {
+    const src = path.join(root, "overlap-ws");
+    mkdirSync(path.join(src, "node_modules/probe"), { recursive: true });
+    writeFileSync(path.join(src, "node_modules/probe/keep.txt"), "precious");
+
+    expect(() =>
+      parseSpec({
+        name: "overlap-spec",
+        requirements: "x",
+        driver: { uses: "mock" },
+        evaluators: [{ uses: "command", as: "c", options: { command: "true" } }],
+        challenge: {
+          driver: { uses: "mock" },
+          command: "node node_modules/probe/p.cjs",
+          challengeDir: "node_modules/probe",
+          nodeModules: "symlink",
+        },
+      }),
+    ).toThrow(/cannot overlap symlinked node_modules/);
+
+    expect(() =>
+      parseSpec({
+        name: "overlap-exact",
+        requirements: "x",
+        driver: { uses: "mock" },
+        evaluators: [{ uses: "command", as: "c", options: { command: "true" } }],
+        challenge: {
+          driver: { uses: "mock" },
+          command: "node node_modules/p.cjs",
+          challengeDir: "node_modules",
+          nodeModules: "symlink",
+        },
+      }),
+    ).toThrow(/cannot overlap symlinked node_modules/);
+
+    expect(() =>
+      isolateCandidate(src, "node_modules/probe", { nodeModules: "symlink" }),
+    ).toThrow(/cannot overlap symlinked node_modules/);
+    expect(existsSync(path.join(src, "node_modules/probe/keep.txt"))).toBe(true);
+    expect(readFileSync(path.join(src, "node_modules/probe/keep.txt"), "utf8")).toBe("precious");
+  });
 });

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
@@ -125,6 +125,8 @@ export interface PromotionPlan {
   force: boolean;
   /** Absolute spec path when `--spec` was set. */
   specFile?: string;
+  /** Resolved spec workspace directory when `--spec` was set. */
+  workspaceDir?: string;
   promotedRounds: number[];
   files: PromotionFilePlan[];
   evaluators: PromotionEvaluatorPlan[];
@@ -407,6 +409,7 @@ export function planPromotion(report: PromotableReport, options: PromotionPlanOp
     cwd,
     force,
     ...(specFile ? { specFile } : {}),
+    ...(workspaceDir ? { workspaceDir } : {}),
     promotedRounds: [...new Set(selected.map((round) => round.round))],
     files,
     evaluators,
@@ -429,6 +432,111 @@ function evaluatorNode(evaluator: PromotionEvaluatorPlan): Record<string, unknow
     },
     guard: [...evaluator.guard],
   };
+}
+
+function isPassClause(value: unknown): value is { type: "pass"; evaluators: string[] } {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    (value as { type?: unknown }).type === "pass" &&
+    Array.isArray((value as { evaluators?: unknown }).evaluators)
+  );
+}
+
+/**
+ * Ensure explicit `success` criteria require every promoted evaluator.
+ * Leaves omitted and `all-pass` criteria unchanged (`all-pass` already checks
+ * every evaluator and is required by `profile: autonomous`).
+ */
+function mergeSuccessCriteria(existing: unknown, promotedAliases: readonly string[]): unknown {
+  if (promotedAliases.length === 0 || existing === undefined) return existing;
+  if (!existing || typeof existing !== "object" || Array.isArray(existing)) return existing;
+  const record = existing as Record<string, unknown>;
+  if (record.type === "all-pass") return existing;
+
+  if (isPassClause(existing)) {
+    const missing = promotedAliases.filter((alias) => !existing.evaluators.includes(alias));
+    if (missing.length === 0) return existing;
+    return { ...record, evaluators: [...existing.evaluators, ...missing] };
+  }
+
+  if (record.type === "all" && Array.isArray(record.of)) {
+    const covered = new Set<string>();
+    for (const clause of record.of) {
+      if (isPassClause(clause)) {
+        for (const name of clause.evaluators) covered.add(name);
+      }
+    }
+    const missing = promotedAliases.filter((alias) => !covered.has(alias));
+    if (missing.length === 0) return existing;
+    return {
+      ...record,
+      of: [...record.of, { type: "pass", evaluators: missing }],
+    };
+  }
+
+  return {
+    type: "all",
+    of: [existing, { type: "pass", evaluators: [...promotedAliases] }],
+  };
+}
+
+function lstatOrNull(target: string): ReturnType<typeof lstatSync> | null {
+  try {
+    return lstatSync(target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+function isWithinResolved(root: string, candidate: string): boolean {
+  const rel = path.relative(root, candidate);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+/**
+ * Reject symlinks anywhere along `boundaryRoot` -> `targetPath` (including
+ * dangling symlinks at the target itself) and verify the deepest existing
+ * ancestor resolves inside `boundaryRoot`.
+ */
+function assertSafeDestinationPath(targetPath: string, boundaryRoot: string): void {
+  const root = path.resolve(boundaryRoot);
+  const target = path.resolve(targetPath);
+  const rel = path.relative(root, target);
+  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new PromotionInputError(`Promoted target "${target}" escapes destination root "${root}"`);
+  }
+
+  const rootStat = lstatOrNull(root);
+  if (rootStat?.isSymbolicLink()) {
+    throw new PromotionInputError(`Refusing to write through symlink "${root}"`);
+  }
+
+  const segments = rel.split(path.sep);
+  let cur = root;
+  let deepestExisting: string | undefined = rootStat ? root : undefined;
+  for (let i = 0; i < segments.length; i++) {
+    cur = path.join(cur, segments[i]!);
+    const st = lstatOrNull(cur);
+    if (!st) break;
+    if (st.isSymbolicLink()) {
+      throw new PromotionInputError(`Refusing to write through symlink "${cur}"`);
+    }
+    deepestExisting = cur;
+    if (!st.isDirectory()) break;
+  }
+
+  if (rootStat && deepestExisting) {
+    const realRoot = realpathSync(root);
+    const realAncestor = realpathSync(deepestExisting);
+    if (!isWithinResolved(realRoot, realAncestor)) {
+      throw new PromotionInputError(
+        `Promoted target "${target}" resolves outside "${root}" (real path "${realAncestor}")`,
+      );
+    }
+  }
 }
 
 function prepareSpecWrite(
@@ -472,7 +580,13 @@ function prepareSpecWrite(
 
   if (!force && aliasConflicts.length > 0) return { aliasConflicts };
 
-  const updated: Record<string, unknown> = { ...doc, evaluators: next };
+  const promotedAliases = plan.evaluators.map((evaluator) => evaluator.alias);
+  const nextSuccess = mergeSuccessCriteria(doc.success, promotedAliases);
+  const updated: Record<string, unknown> = {
+    ...doc,
+    evaluators: next,
+    ...(nextSuccess !== undefined ? { success: nextSuccess } : {}),
+  };
   let yaml: string;
   try {
     yaml = stringifyYaml(updated, { lineWidth: 0 });
@@ -536,7 +650,8 @@ function rollbackWrites(written: readonly WrittenFile[]): void {
   }
 }
 
-function writePlannedFile(file: PromotionFilePlan, written: WrittenFile[]): void {
+function writePlannedFile(file: PromotionFilePlan, boundaryRoot: string, written: WrittenFile[]): void {
+  assertSafeDestinationPath(file.absoluteTarget, boundaryRoot);
   const previous = existsSync(file.absoluteTarget) ? readFileSync(file.absoluteTarget) : null;
   mkdirSync(path.dirname(file.absoluteTarget), { recursive: true });
   writeFileSync(file.absoluteTarget, file.content, "utf8");
@@ -572,9 +687,11 @@ export function applyPromotion(plan: PromotionPlan, options: PromotionApplyOptio
   const force = options.force ?? plan.force;
   const dryRun = options.dryRun === true;
   const source = options.source ?? "";
+  const boundaryRoot = plan.workspaceDir ?? plan.destinationDir;
 
   const fileConflicts: string[] = [];
   for (const file of plan.files) {
+    assertSafeDestinationPath(file.absoluteTarget, boundaryRoot);
     if (existsSync(file.absoluteTarget)) fileConflicts.push(file.absoluteTarget);
   }
 
@@ -589,10 +706,11 @@ export function applyPromotion(plan: PromotionPlan, options: PromotionApplyOptio
 
   const written: WrittenFile[] = [];
   try {
-    for (const file of plan.files) writePlannedFile(file, written);
+    for (const file of plan.files) writePlannedFile(file, boundaryRoot, written);
     if (plan.specFile) atomicWrite(plan.specFile, prepared.yaml as string);
   } catch (err) {
     rollbackWrites(written);
+    if (err instanceof PromotionInputError) throw err;
     throw new PromotionInputError(`Failed to write promotion: ${errorText(err)}`);
   }
 

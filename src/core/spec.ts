@@ -99,6 +99,17 @@ export const challengeSpecSchema = z.object({
    * path exists. The link shares the host tree; it is not a security sandbox.
    */
   nodeModules: z.enum(["omit", "symlink"]).default("omit"),
+}).superRefine((value, ctx) => {
+  if (
+    value.nodeModules === "symlink" &&
+    (value.challengeDir === "node_modules" || value.challengeDir.startsWith("node_modules/"))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["challengeDir"],
+      message: `challengeDir "${value.challengeDir}" cannot overlap symlinked node_modules`,
+    });
+  }
 });
 
 export const loopSpecSchema = z
