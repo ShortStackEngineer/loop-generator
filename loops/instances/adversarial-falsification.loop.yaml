@@ -1,0 +1,173 @@
+# As-authored contract for Slice 1 (post-green adversarial falsification).
+# Keep unchanged during and after the run.
+version: 1
+name: adversarial-falsification
+description: Add post-green deterministic adversarial falsification (`challenge:` in .loop.yaml) to LoopEngine.
+profile: supervised
+task:
+  type: function
+stack:
+  language: typescript
+  packageManager: npm
+workspace:
+  dir: ../..
+requirements: |
+  Implement Slice 1 (post-green adversarial falsification) described in
+  docs/adversarial-falsification-plan.md.
+  This task is already running inside loopgen: implement directly; do not
+  scaffold another loop, delegate agents, commit, switch branches, or modify
+  guarded files.
+
+  Spec schema (`src/core/spec.ts`):
+  Add optional `challenge` object to `loopSpecSchema`:
+    - `driver`: `{ uses: string (min 1), options: Record<string, unknown> (default {}) }`
+    - `command`: nonempty string (deterministic command run after verifier acts)
+    - `challengeDir`: nonempty string, default `".loopgen/challenges"`. Must be
+      a clean workspace-relative path inside the workspace (reject absolute
+      paths, `"."`, or any `".."` path traversal segments).
+    - `rejectExitCodes`: nonempty array of integers in `1..125`, default `[1]`.
+      Explicit `[]` or out-of-range codes are invalid.
+    - `timeoutMs`: positive integer, default `30000`.
+    - `onFalsified`: `"fail" | "retry"`, default `"fail"`.
+    - `prompt`: optional string appended to verifier instructions.
+  Old specs without `challenge` must keep 100% identical behavior.
+
+  Lint & Preflight (`src/lint/rules.ts`, `src/core/engine.ts`):
+    - Static lint flags an unknown `challenge.driver.uses` as an `error`
+      referencing the unknown driver name.
+    - Engine preflight resolves `challenge.driver.uses` against
+      `registries.drivers` (unknown driver -> `preflight-failed`) and runs
+      `challengeDriver.preflight` unless `skipPreflight` is set.
+
+  Post-green execution semantics (`src/core/adversarial.ts` + `src/core/engine.ts`):
+  When primary evaluators satisfy `spec.success` on iteration `i` (and after
+  autonomous replay if `profile: autonomous`):
+    1. If `onFalsified === "retry"` and prior rounds captured counterexamples,
+       first replay ALL prior counterexamples against fresh isolated copies of
+       the current candidate (overlaying each counterexample's captured
+       `artifacts` into the copy and running its `command` with `timeoutMs`).
+       - If any prior counterexample fails (exits with a `rejectExitCodes` code
+         or errors): do NOT run a new verifier round yet; treat the iteration as
+         unsatisfied, append the counterexample failure into the worker's
+         feedback for the next iteration (or stop with `success: false` if out
+         of iterations, keeping `report.challenge.status === "falsified"`).
+    2. Otherwise run a new adversarial verifier round (`round = rounds.length`):
+       - Copy `workdir` into a fresh OS temporary directory (rejecting
+         symlinks/special files, excluding `.git`, `.loopgen`, `node_modules`,
+         similar to `copyCandidate`). Clean up the temp dir in `finally`.
+         Never mutate the worker's `workdir`.
+       - Snapshot the temp copy BEFORE invoking `challenge.driver.run`.
+       - Invoke `challengeDriver.run({ runId, iteration: round, workdir: tempDir,
+         prompt, options: spec.challenge.driver.options, signal, log })`.
+         Accumulate verifier `usage` into `totalUsage`.
+       - Diff the temp copy AFTER the verifier returns.
+         - Any created, modified, or deleted file outside `challengeDir` is a
+           scope violation -> round `status: "error"` with `scopeViolations`
+           listing those workspace-relative paths.
+         - If `!agent.ok` -> round `status: "error"`.
+       - Prose is NOT falsification: if the verifier created/modified 0 files
+         inside `challengeDir`, classify round as `status: "survived"`,
+         `exitCode: null`, `artifacts: []` WITHOUT running `challenge.command`.
+       - Otherwise execute `spec.challenge.command` inside `tempDir` with
+         `timeoutMs` and `signal` (killing the process group/tree on
+         timeout/abort and bounding captured output; reuse existing bounded
+         command execution utilities).
+         - `exitCode === 0` (no timeout/abort/spawn error) -> `status: "survived"`.
+         - `exitCode` in `rejectExitCodes` (no timeout/abort/spawn error) ->
+           `status: "falsified"`. Capture every verifier-created/modified file
+           inside `challengeDir` as `{ path, content }` (POSIX workspace-relative
+           path + UTF-8 content) in `round.artifacts`.
+         - Any other exit code, timeout, abort, or spawn error ->
+           `status: "error"`. Never count an error as survived or falsified.
+    3. Control flow after the round:
+       - `"survived"` -> run succeeds (`outcome: "success"`, `success: true`).
+       - `"error"` -> stop with `outcome: "verification-inconclusive"`,
+         `success: false`, preserving `report.challenge`.
+       - `"falsified"`:
+         - If `onFalsified === "fail"` OR `i + 1 >= maxIterations` -> stop with
+           `outcome: "falsified"`, `success: false`, preserving `report.challenge`.
+         - If `onFalsified === "retry"` AND `i + 1 < maxIterations` -> retain
+           the counterexample for subsequent replay and feed the counterexample
+           (artifact path/content, command, failing output) into the next
+           worker iteration's feedback.
+
+  Reporting, CLI & exports:
+    - Add `"falsified"` to `LoopOutcome`.
+    - Add `challenge?: AdversarialChallengeReport` (`{ status, rounds }`) to
+      `LoopReport` and `ChallengePacket` (`src/core/challenge.ts`).
+    - In `formatReport` (`src/cli/run.ts`), print a concise
+      `adversarial challenge: <status> (<N> round(s))` line when present.
+    - Export the new challenge helper/types from `src/index.ts`.
+    - Add focused unit tests in new `test/adversarial-falsification.test.ts`
+      covering schema, scope checks, exit classification, retry replay, and
+      error/timeout paths.
+    - Add concise usage docs at `docs/adversarial-falsification.md`.
+
+  Allowed edits: new `src/core/adversarial.ts`, `src/core/spec.ts`,
+  `src/core/engine.ts`, `src/core/challenge.ts`, `src/lint/rules.ts`,
+  `src/cli/run.ts`, `src/index.ts`, new `test/adversarial-falsification*.test.ts`,
+  and new `docs/adversarial-falsification.md`.
+  Do not modify existing test files, `test/acceptance/**`, `vitest*.config.ts`,
+  `package*.json`, `tsconfig.json`, `tsup.config.ts`, `src/drivers/**`,
+  `src/evaluators/**`, `src/check-validation/**`, this spec, or the plan doc.
+  Do not add the acceptance test to `vitest.config.ts`; the orchestrator will
+  promote it after audit.
+driver:
+  uses: grok
+  options:
+    maxTurns: 80
+    alwaysApprove: true
+    extraArgs:
+      - --disable-web-search
+evaluators:
+  - uses: command
+    as: acceptance
+    expectedFailure: "Tests  8 failed (8)"
+    options:
+      command: npm run build && npx vitest run --config vitest.repro.config.ts
+      timeoutMs: 120000
+    guard:
+      - test/acceptance/adversarial-falsification.test.ts
+      - vitest.repro.config.ts
+      - vitest.config.ts
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - tsup.config.ts
+      - docs/adversarial-falsification-plan.md
+  - uses: command
+    as: regression
+    options:
+      command: npm test
+      timeoutMs: 180000
+    guard:
+      - test
+      - src/drivers
+      - src/evaluators
+      - src/check-validation
+  - uses: command
+    as: documentation
+    expectedFailure: "missing docs/adversarial-falsification.md"
+    options:
+      command: node -e "const fs=require('fs'); if (!fs.existsSync('docs/adversarial-falsification.md') || fs.statSync('docs/adversarial-falsification.md').size === 0) { console.error('missing docs/adversarial-falsification.md'); process.exit(1); }"
+      timeoutMs: 10000
+    guard:
+      - docs/adversarial-falsification-plan.md
+  - uses: command
+    as: typecheck
+    options:
+      command: npm run typecheck
+      timeoutMs: 120000
+    guard:
+      - tsconfig.json
+success:
+  type: all-pass
+limits:
+  maxIterations: 6
+  iterationTimeoutMs: 1200000
+  maxDurationMs: 5400000
+  maxStagnantIterations: 3
+  maxDriverErrors: 2
+  baseline: strict
+  specGuard: error
+  evaluatorGuard: error

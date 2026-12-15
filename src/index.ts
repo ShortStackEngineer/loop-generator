@@ -28,6 +28,24 @@ export {
 } from "./core/challenge";
 export type { ChallengePacket, ChallengeIteration, ChallengeCheck } from "./core/challenge";
 export {
+  settleAdversarialChallenge,
+  classifyChallengeCommand,
+  classifyWorkspaceDiff,
+  snapshotWorkspace,
+  isolateCandidate,
+  isInsideChallengeDir,
+} from "./core/adversarial";
+export type {
+  AdversarialArtifact,
+  AdversarialChallengeRound,
+  AdversarialChallengeReport,
+  AdversarialRoundStatus,
+  AdversarialSettlement,
+  ChallengeCommandClassification,
+  WorkspaceSnapshot,
+  ChallengeDiff,
+} from "./core/adversarial";
+export {
   LESSONS_RELATIVE,
   lessonsPath,
   workspaceSpecRel,
@@ -65,13 +83,15 @@ export type { PathIndex, PathIndexEntry, PathLookup } from "./core/path-index";
 // Spec
 export {
   loopSpecSchema,
+  challengeSpecSchema,
   specEvaluatorSchema,
   parseSpec,
   loadSpecFile,
   resolveWorkspaceDir,
+  isCleanWorkspaceRelativePath,
   SpecValidationError,
 } from "./core/spec";
-export type { LoopSpec, SpecEvaluator, LoadedSpec } from "./core/spec";
+export type { LoopSpec, SpecEvaluator, LoadedSpec, ChallengeSpec } from "./core/spec";
 
 // Success criteria
 export { evaluateCriteria, describeCriteria, successCriteriaSchema } from "./core/criteria";
@@ -190,6 +210,33 @@ export type {
   BatchItemResult,
   BatchItemStatus,
 } from "./batch/runner";
+
+// Promote falsified counterexamples into permanent guarded checks
+export {
+  loadPromotableReport,
+  planPromotion,
+  applyPromotion,
+  promoteFromReportFile,
+  sanitizePromotionSlug,
+  rewriteCommand,
+  PromotionInputError,
+  PromotionConflictError,
+  promotableReportSchema,
+} from "./promote";
+export type {
+  PromotableReport,
+  PromotableRound,
+  PromotableArtifact,
+  PromotionPlan,
+  PromotionPlanOptions,
+  PromotionApplyOptions,
+  PromoteOptions,
+  PromotionReport,
+  PromotionFilePlan,
+  PromotionFileReport,
+  PromotionEvaluatorPlan,
+  PromotionEvaluatorReport,
+} from "./promote";
 
 // Observability (Stage-1 trace sink: loop + agent-event stream)
 export { createTraceRecorder, runWithTrace, jsonlFileSink, arraySink } from "./observability/recorder";

@@ -3,6 +3,7 @@ import { registerWorkflow } from "./workflow";
 import { Command } from "commander";
 import { registerGenerate } from "./generate";
 import { registerRun } from "./run";
+import { registerPromote } from "./promote";
 import { registerBatch } from "./batch";
 import { registerLint } from "./lint";
 import { registerList } from "./list";
@@ -21,6 +22,7 @@ program
 registerWorkflow(program);
 registerGenerate(program);
 registerRun(program);
+registerPromote(program);
 registerBatch(program);
 registerLint(program);
 registerList(program);

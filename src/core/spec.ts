@@ -38,6 +38,80 @@ export const specObserverSchema = z.object({
   options: optionsSchema.default({}),
 });
 
+/**
+ * A workspace-relative path with no absolute root, no `"."` / `".."` segments,
+ * and no empty segments (`foo//bar`, trailing slash). Used for `challengeDir`.
+ */
+export function isCleanWorkspaceRelativePath(input: string): boolean {
+  if (input.length === 0 || input.includes("\\") || input.includes("\0")) return false;
+  if (input.startsWith("/") || path.posix.isAbsolute(input) || path.win32.isAbsolute(input)) return false;
+  if (/^[A-Za-z]:/.test(input)) return false;
+  const segments = input.split("/");
+  return segments.length > 0 && segments.every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+export const challengeSpecSchema = z.object({
+  driver: z.object({
+    uses: z.string().min(1, "challenge.driver.uses must be nonempty"),
+    options: optionsSchema.default({}),
+  }),
+  /** Deterministic command run in the isolated copy after the verifier writes files. */
+  command: z.string().min(1, "challenge.command must be nonempty"),
+  /**
+   * Directory the verifier may write. Defaults to `.loopgen/challenges`.
+   * Must stay inside the workspace: no absolute paths, `"."`, or `".."` segments.
+   */
+  challengeDir: z
+    .string()
+    .min(1, "challengeDir must be nonempty")
+    .refine(isCleanWorkspaceRelativePath, {
+      message: "challengeDir must be a clean workspace-relative path (no absolute path, '.', or '..')",
+    })
+    .default(".loopgen/challenges"),
+  /**
+   * Exit codes that falsify the candidate. Empty lists and codes outside 1..125
+   * are invalid. 0 is survival; 126+ (shell/signal) is always an error.
+   */
+  rejectExitCodes: z
+    .array(z.number().int().min(1).max(125))
+    .min(1, "rejectExitCodes must be a nonempty list of integers in 1..125")
+    .default([1]),
+  timeoutMs: z.number().int().positive().default(30_000),
+  onFalsified: z.enum(["fail", "retry"]).default("fail"),
+  /** Extra instructions appended to the verifier prompt. Prose alone cannot falsify. */
+  prompt: z.string().optional(),
+  /**
+   * Workspace-relative files or directories left out of the isolated challenge
+   * copy. Checked before symlink and special-file rejection, so a tool link
+   * such as `.claude/skills` can be skipped without weakening that default.
+   */
+  ignore: z
+    .array(
+      z.string().min(1).refine(isCleanWorkspaceRelativePath, {
+        message:
+          "challenge.ignore entries must be clean workspace-relative paths (no absolute path, '.', or '..')",
+      }),
+    )
+    .default([]),
+  /**
+   * `omit` (default) leaves `node_modules` out of the isolated copy.
+   * `symlink` points `<temp>/node_modules` at `<source>/node_modules` when that
+   * path exists. The link shares the host tree; it is not a security sandbox.
+   */
+  nodeModules: z.enum(["omit", "symlink"]).default("omit"),
+}).superRefine((value, ctx) => {
+  if (
+    value.nodeModules === "symlink" &&
+    (value.challengeDir === "node_modules" || value.challengeDir.startsWith("node_modules/"))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["challengeDir"],
+      message: `challengeDir "${value.challengeDir}" cannot overlap symlinked node_modules`,
+    });
+  }
+});
+
 export const loopSpecSchema = z
   .object({
     version: z.literal(1).default(1),
@@ -177,6 +251,13 @@ export const loopSpecSchema = z
       })
       .optional(),
 
+    /**
+     * Optional post-green adversarial falsification. Absent on old specs —
+     * they keep their current success behavior. The verifier may only falsify
+     * a candidate by writing an executable counterexample; prose is not a verdict.
+     */
+    challenge: challengeSpecSchema.optional(),
+
     /** Optional overrides for the task type's generated prompts. */
     prompts: z
       .object({
@@ -191,6 +272,7 @@ export const loopSpecSchema = z
 export type LoopSpec = z.infer<typeof loopSpecSchema>;
 export type SpecEvaluator = z.infer<typeof specEvaluatorSchema>;
 export type SpecObserver = z.infer<typeof specObserverSchema>;
+export type ChallengeSpec = z.infer<typeof challengeSpecSchema>;
 
 export interface SpecIssue {
   path: PropertyKey[];

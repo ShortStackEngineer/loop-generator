@@ -35,6 +35,8 @@ import { buildTurnPrompt } from "./turn-prompt";
 import { assessProgress } from "./progress";
 import { guardCoverage } from "./evaluator-guard";
 import { writeChallengePacket } from "./challenge";
+import { settleAdversarialChallenge } from "./adversarial";
+import type { AdversarialChallengeReport } from "./adversarial";
 import { deriveChallengeLesson, recordLesson, workspaceSpecRel } from "./lesson";
 import { entriesForChangedFiles, recordPathIndex, type PathIndexEntry } from "./path-index";
 import { addUsage } from "./usage";
@@ -94,7 +96,7 @@ export type LoopOutcome =
   | "spec-tampered"
   | "evaluator-tampered"
   | "ready" | "blocked" | "stalled" | "oscillating" | "environment-error" | "invalid-baseline"
-  | "verification-inconclusive" | "needs-review" | "budget-exceeded";
+  | "verification-inconclusive" | "needs-review" | "budget-exceeded" | "falsified";
 
 /**
  * Git checkpoints written when `workspace.snapshot: "git"` is set on a git
@@ -146,6 +148,12 @@ export interface LoopReport {
   outcome: LoopOutcome;
   success: boolean;
   reason: string;
+  /**
+   * Post-green adversarial falsification, present once `spec.challenge` has
+   * run. `status` is the latest challenge result; `rounds` keeps every verifier
+   * round, including captured counterexample artifacts.
+   */
+  challenge?: AdversarialChallengeReport;
   iterations: IterationReport[];
   totalUsage: AgentUsage;
   durationMs: number;
@@ -274,7 +282,7 @@ export async function mapWithConcurrency<T, R>(
   return results;
 }
 
-/** Combine the run signal with a per-iteration timeout, if configured. */
+/** Combine the run signal with a per-iteration timeout. This signal drives the agent only. */
 function iterationSignal(external: AbortSignal | undefined, timeoutMs?: number): AbortSignal | undefined {
   const signals: AbortSignal[] = [];
   if (external) signals.push(external);
@@ -564,6 +572,24 @@ export class LoopEngine {
       );
     };
     try {
+    // Resolve the adversarial verifier even when preflight is skipped, so an
+    // unknown `challenge.driver.uses` fails closed (`preflight-failed`).
+    // `challengeDriver.preflight` itself runs only when preflight is enabled.
+    let challengeDriver: AgentDriver | undefined;
+    if (spec.challenge) {
+      const name = spec.challenge.driver.uses;
+      const found = this.registries.drivers.tryGet(name);
+      if (!found) {
+        return seal({
+          ...base,
+          outcome: "preflight-failed",
+          reason: `preflight failed:\n  • unknown challenge driver "${name}"`,
+          preflight: { ok: false, errors: [`unknown challenge driver "${name}"`] },
+          durationMs: Date.now() - start,
+        });
+      }
+      challengeDriver = found;
+    }
     // Preflight: driver + every evaluator.
     if (!opts.skipPreflight) {
       const checks: PreflightResult[] = [];
@@ -571,6 +597,9 @@ export class LoopEngine {
       // binaries/scripts exist) — catches misconfigured paths before any work.
       checks.push(workspacePreflight(spec, workdir, opts.specFile));
       if (driver.preflight) checks.push(await driver.preflight({ workdir, options: spec.driver.options }));
+      if (challengeDriver?.preflight && spec.challenge) {
+        checks.push(await challengeDriver.preflight({ workdir, options: spec.challenge.driver.options }));
+      }
       for (const e of evaluators) {
         if (e.evaluator.preflight) checks.push(await e.evaluator.preflight({ workdir, options: e.options }));
       }
@@ -922,7 +951,11 @@ export class LoopEngine {
         elapsedMs: Date.now() - start, baseline, feedback,
       });
 
-      const signal = iterationSignal(opts.signal, spec.limits.iterationTimeoutMs);
+      // iterationTimeoutMs bounds the agent only. Evaluators, autonomous replay,
+      // and the adversarial challenge keep the run-level signal (maxDurationMs
+      // and external abort), each of which already has its own timeout.
+      const driverSignal = iterationSignal(opts.signal, spec.limits.iterationTimeoutMs);
+      const evalSignal = opts.signal;
       const treeBefore = gitEnabled ? lastTree : null;
       // auditChecks has already captured the post-evaluation state.
       const contentBefore = contentFallback ? lastContent : null;
@@ -940,7 +973,7 @@ export class LoopEngine {
           feedback,
           resumeSessionId: lastSessionId,
           options: spec.driver.options,
-          signal,
+          signal: driverSignal,
           emit:
             opts.onAgentEvent || observerSessions.length
               ? (event) => {
@@ -967,6 +1000,7 @@ export class LoopEngine {
       } catch (err) {
         agent = { ok: false, stopReason: "error", error: (err as Error).message };
       }
+      const driverTimedOut = Boolean(driverSignal?.aborted && !opts.signal?.aborted);
       totalUsage = addUsage(totalUsage, agent.usage);
       if (agent.sessionId) lastSessionId = agent.sessionId;
       if (!agent.ok) iterLog.warn(`driver error: ${firstLine(agent.error)}`);
@@ -1066,7 +1100,7 @@ export class LoopEngine {
         iteration: i,
         workdir,
         concurrency: spec.evaluation.concurrency,
-        signal,
+        signal: evalSignal,
         log: iterLog.child("eval"),
       });
 
@@ -1077,7 +1111,7 @@ export class LoopEngine {
       auditChecks();
       const verdict = evaluations.length ? evaluateCriteria(spec.success, evaluations)
         : { satisfied: false, reason: "No checks ran" };
-      if (signal?.aborted || evaluations.some(executionFailed)) {
+      if (evalSignal?.aborted || evaluations.some(executionFailed)) {
         verdict.satisfied = false;
         verdict.reason = "Evaluator execution failed";
       }
@@ -1094,6 +1128,9 @@ export class LoopEngine {
 
       // 4) Honest caveats about this iteration.
       const iterWarnings: string[] = [];
+      if (driverTimedOut) {
+        iterWarnings.push("agent timed out after iterationTimeoutMs; evaluating partial workspace changes");
+      }
       if (driverClaimUnverified) {
         iterWarnings.push(
           "content-hash walk hit the file cap; treating driver-reported changedFiles as the change list (unverified)",
@@ -1169,7 +1206,7 @@ export class LoopEngine {
         if (!runWarnings.includes(warning)) runWarnings.push(warning);
         if (autonomous) return stop("needs-review", warning);
       }
-      const spent = budgetExceeded(totalUsage, spec.limits);
+      let spent = budgetExceeded(totalUsage, spec.limits);
       if (spent && verdict.satisfied) {
         if (autonomous) return stop("budget-exceeded", spent);
         runWarnings.push(spent);
@@ -1186,9 +1223,9 @@ export class LoopEngine {
             const before = candidateInventory(replayDir);
             base.replay = await this.runEvaluators(evaluators, {
               runId, iteration: i, workdir: replayDir,
-              concurrency: spec.evaluation.concurrency, signal, log: iterLog.child("replay"),
+              concurrency: spec.evaluation.concurrency, signal: evalSignal, log: iterLog.child("replay"),
             });
-            if (signal?.aborted || base.replay.some(executionFailed) || !evaluateCriteria(spec.success, base.replay).satisfied ||
+            if (evalSignal?.aborted || base.replay.some(executionFailed) || !evaluateCriteria(spec.success, base.replay).satisfied ||
                 diffContent(before, candidateInventory(replayDir)).changed ||
                 diffContent(lastContent!, candidateInventory(workdir)).changed) {
               return stop("verification-inconclusive", "Fresh-copy verification failed or changed files");
@@ -1197,7 +1234,61 @@ export class LoopEngine {
             rmSync(replayDir, { recursive: true, force: true });
           }
         }
-        return stop("success", verdict.reason, [...runWarnings, ...iterWarnings]);
+        if (spec.challenge && challengeDriver) {
+          const decision = await settleAdversarialChallenge({
+            challenge: spec.challenge,
+            driver: challengeDriver,
+            workdir,
+            runId,
+            iteration: i,
+            iterationsRemaining: i + 1 < maxIterations,
+            rounds: base.challenge?.rounds ?? [],
+            signal: evalSignal,
+            log: iterLog.child("challenge"),
+            requirements: spec.requirements,
+          });
+          if (decision.usage) {
+            totalUsage = addUsage(totalUsage, decision.usage);
+            spent = budgetExceeded(totalUsage, spec.limits);
+          }
+          base.challenge = { status: decision.status, rounds: decision.rounds };
+          iterLog.info(`adversarial challenge: ${decision.status} (${decision.rounds.length} round(s))`);
+          if (decision.action === "continue") {
+            report.satisfied = false;
+            report.reason = decision.reason;
+            const rawText = [decision.note, feedback?.text]
+              .filter((part): part is string => Boolean(part))
+              .join("\n\n");
+            const maxChars = feedback?.maxChars ?? spec.limits.maxFeedbackChars;
+            const boundedText =
+              maxChars != null && rawText.length > maxChars
+                ? rawText.slice(0, Math.max(0, maxChars - 24)) + "\n… see full run report"
+                : rawText;
+            feedback = {
+              passed: false,
+              reason: decision.reason,
+              text: boundedText,
+              evaluations: feedback?.evaluations ?? [],
+              maxChars,
+            };
+          } else if (decision.action === "survived") {
+            if (spent) {
+              if (autonomous) return stop("budget-exceeded", spent);
+              if (!runWarnings.includes(spent)) runWarnings.push(spent);
+            }
+            return stop("success", verdict.reason, [...runWarnings, ...iterWarnings]);
+          } else if (decision.action === "error") {
+            report.satisfied = false;
+            report.reason = decision.reason;
+            return stop("verification-inconclusive", decision.reason);
+          } else {
+            report.satisfied = false;
+            report.reason = decision.reason;
+            return stop("falsified", decision.reason);
+          }
+        } else {
+          return stop("success", verdict.reason, [...runWarnings, ...iterWarnings]);
+        }
       }
 
       if (spent) {

@@ -1,5 +1,6 @@
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { AdversarialChallengeReport } from "./adversarial";
 import type { LoopReport } from "./engine";
 import type { ChallengeLesson } from "./lesson";
 
@@ -85,6 +86,11 @@ export interface ChallengePacket {
    * this packet is overwritten.
    */
   lesson?: ChallengeLesson;
+  /**
+   * Post-green adversarial falsification evidence, when the spec declared
+   * `challenge` and at least one round ran. Same object as `LoopReport.challenge`.
+   */
+  challenge?: AdversarialChallengeReport;
 }
 
 function toChecks(evaluations: { name: string; passed: boolean; feedback: string }[]): ChallengeCheck[] {
@@ -122,6 +128,7 @@ export function buildChallengePacket(report: LoopReport, lesson?: ChallengeLesso
   if (report.replay) packet.replay = toChecks(report.replay);
   if (report.evaluatorChanges) packet.evaluatorChanges = report.evaluatorChanges;
   if (lesson) packet.lesson = lesson;
+  if (report.challenge) packet.challenge = report.challenge;
   return packet;
 }
 

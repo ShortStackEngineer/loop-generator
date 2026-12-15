@@ -1,0 +1,153 @@
+# As-authored contract for Slice 2 (`loopgen promote <report>`).
+# Keep unchanged during and after the run.
+version: 1
+name: loopgen-promote
+description: Add `loopgen promote <report>` and public promotion library API to turn falsified counterexamples into permanent guarded checks.
+profile: supervised
+task:
+  type: function
+stack:
+  language: typescript
+  packageManager: npm
+workspace:
+  dir: ../..
+requirements: |
+  Implement Slice 2 (`loopgen promote <report>`) described in
+  docs/loopgen-promote-plan.md.
+  This task is already running inside loopgen: implement directly; do not
+  scaffold another loop, delegate agents, commit, switch branches, or modify
+  guarded files.
+
+  Library module (`src/promote/index.ts`, re-exported from `src/index.ts`):
+    - `loadPromotableReport(file)`: reads and validates a saved `LoopReport` or
+      `ChallengePacket` JSON file using Zod. Must contain `challenge.rounds`
+      with at least one `status === "falsified"` round that has nonempty
+      `artifacts`. Validate every artifact's `path` with
+      `isCleanWorkspaceRelativePath` (reject `..`, absolute paths, empty
+      segments). Throw typed `PromotionInputError` on missing/corrupt files,
+      missing promotable rounds, unknown/non-falsified `--round`, or unsafe
+      artifact paths.
+    - `planPromotion(report, options)`: pure, side-effect-free planner.
+      Options: `{ to?: string (default "test/promoted"), round?: number,
+      specFile?: string, name?: string, force?: boolean, cwd?: string }`.
+      - Slug: sanitize `name ?? report.spec ?? "promoted"` to lowercase
+        `[a-z0-9-]+` (collapsing invalid chars to `-`, trimming edge `-`,
+        fallback `"promoted"`).
+      - For each selected falsified round `r` and artifact `{ path, content }`:
+        strip a leading `.loopgen/challenges/` or `.loopgen/` prefix if present;
+        write destination is `<to>/<slug>-round-<r>/<subpath>`.
+      - When `specFile` is supplied: load and validate it with `loadSpecFile`;
+        compute each promoted file's workspace-relative POSIX path against
+        `resolveWorkspaceDir(spec, baseDir)`; build a new `command` evaluator
+        `{ uses: "command", as: "promoted-<slug>-r<r>", options: { command,
+        timeoutMs: round.timeoutMs }, guard: [...workspaceRelPaths] }`, where
+        `command` replaces occurrences of each original `artifact.path` with its
+        promoted workspace-relative path.
+    - `applyPromotion(plan, options)`:
+      - Check ALL conflicts before any write:
+        1. Any destination file already exists when `!force` -> throw typed
+           `PromotionConflictError` (exit 1).
+        2. Any `specFile` evaluator alias collides when `!force` -> throw
+           `PromotionConflictError` (exit 1).
+      - If `dryRun` is true: perform zero filesystem writes (do not create
+        `--to` or touch `--spec`) and return `PromotionReport` with
+        `dryRun: true, specUpdated: false`.
+      - Otherwise: write all promoted artifact files (creating parent dirs),
+        and if `specFile` was provided, update the spec YAML (replacing existing
+        alias when `force` is true, else appending), re-validate the updated
+        spec with `parseSpec`, and write atomically (temp file + rename).
+      - Return `PromotionReport`: `{ source, dryRun, promotedRounds, files,
+        evaluators, specUpdated }`.
+    - `promoteFromReportFile(file, options)`: end-to-end convenience wrapper.
+
+  CLI command (`src/cli/promote.ts`, registered in `src/cli/index.ts`):
+    `loopgen promote <report>` with flags:
+      `--to <dir>` (default `"test/promoted"`),
+      `--round <n>` (non-negative integer),
+      `--spec <file>`,
+      `--name <slug>`,
+      `--force`,
+      `--dry-run`,
+      `--json`.
+    Exit codes:
+      - `0` on success (or clean `--dry-run`)
+      - `1` on conflict (`PromotionConflictError`)
+      - `2` on invalid input, invalid `--round`, unsafe path, or I/O failure
+    Print clean JSON (`PromotionReport`) under `--json` or a readable summary
+    otherwise; write actionable errors to stderr.
+
+  Tests & Docs:
+    - Add thorough unit tests in new `test/promote.test.ts` targeting >=90%
+      coverage on `src/promote/**` (schema validation, slug sanitization,
+      command rewriting, dry-run, conflict rollback, `--force`, atomic spec
+      write, unsafe paths, library API).
+    - Add concise usage docs at `docs/promote.md`.
+
+  Allowed edits: new `src/promote/**`, new `src/cli/promote.ts`,
+  `src/cli/index.ts`, `src/index.ts`, new `test/promote*.test.ts`, and new
+  `docs/promote.md`.
+  Do not modify `src/core/**`, `src/drivers/**`, `src/evaluators/**`,
+  `src/check-validation/**`, `src/lint/**`, existing test files,
+  `test/acceptance/**`, `vitest*.config.ts`, `package*.json`, `tsconfig.json`,
+  `tsup.config.ts`, this spec, or `docs/loopgen-promote-plan.md`.
+driver:
+  uses: grok
+  options:
+    maxTurns: 80
+    alwaysApprove: true
+    extraArgs:
+      - --disable-web-search
+evaluators:
+  - uses: command
+    as: acceptance
+    expectedFailure: "Tests  5 failed (5)"
+    options:
+      command: npm run build && npx vitest run --config vitest.repro.config.ts
+      timeoutMs: 120000
+    guard:
+      - test/acceptance/loopgen-promote.test.ts
+      - vitest.repro.config.ts
+      - vitest.config.ts
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - tsup.config.ts
+      - docs/loopgen-promote-plan.md
+  - uses: command
+    as: regression
+    options:
+      command: npm test
+      timeoutMs: 180000
+    guard:
+      - test
+      - src/core
+      - src/drivers
+      - src/evaluators
+      - src/check-validation
+      - src/lint
+  - uses: command
+    as: documentation
+    expectedFailure: "missing docs/promote.md"
+    options:
+      command: node -e "const fs=require('fs'); if (!fs.existsSync('docs/promote.md') || fs.statSync('docs/promote.md').size === 0) { console.error('missing docs/promote.md'); process.exit(1); }"
+      timeoutMs: 10000
+    guard:
+      - docs/loopgen-promote-plan.md
+  - uses: command
+    as: typecheck
+    options:
+      command: npm run typecheck
+      timeoutMs: 120000
+    guard:
+      - tsconfig.json
+success:
+  type: all-pass
+limits:
+  maxIterations: 6
+  iterationTimeoutMs: 2400000
+  maxDurationMs: 7200000
+  maxStagnantIterations: 3
+  maxDriverErrors: 2
+  baseline: strict
+  specGuard: error
+  evaluatorGuard: error

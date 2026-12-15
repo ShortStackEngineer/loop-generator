@@ -86,6 +86,27 @@ const driverUnknown: SpecRule = {
   },
 };
 
+/** `challenge.driver.uses` names a driver that isn't registered. */
+const challengeDriverUnknown: SpecRule = {
+  id: "SPEC-CHALLENGE-DRIVER-UNKNOWN",
+  severity: "error",
+  preflight: false,
+  run({ spec, known }) {
+    if (!known || !spec.challenge) return [];
+    const name = spec.challenge.driver.uses;
+    if (known.drivers.has(name)) return [];
+    return [
+      {
+        ruleId: "SPEC-CHALLENGE-DRIVER-UNKNOWN",
+        severity: "error",
+        message: `challenge driver "${name}" is not a registered driver`,
+        path: "challenge.driver.uses",
+        hint: `The run can't resolve it. Available drivers: ${[...known.drivers].sort().join(", ")}.`,
+      },
+    ];
+  },
+};
+
 /** an `evaluators[].uses` names an evaluator type that isn't registered. */
 const evalUnknown: SpecRule = {
   id: "SPEC-EVAL-UNKNOWN",
@@ -361,6 +382,7 @@ export const SPEC_RULES: SpecRule[] = [
   workdirMissing,
   workdirNotProject,
   driverUnknown,
+  challengeDriverUnknown,
   evalUnknown,
   noEvaluators,
   evalBinaryMissing,
