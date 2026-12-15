@@ -79,6 +79,10 @@ export function formatReport(report: LoopReport): string {
   const mark = report.success ? "✓ SUCCESS" : "✗ FAILED";
   lines.push(`\n${mark} — ${report.spec}`);
   lines.push(`outcome: ${report.outcome} — ${report.reason}`);
+  if (report.challenge) {
+    const n = report.challenge.rounds.length;
+    lines.push(`adversarial challenge: ${report.challenge.status} (${n} round${n === 1 ? "" : "s"})`);
+  }
   if (report.candidateDir) lines.push("Candidate workspace: " + report.candidateDir);
   if (report.integrity) lines.push(`Protected files: ${report.integrity.files.length}, unguarded checks: ${report.integrity.unguarded.join(", ") || "none"}`);
   if (report.replay) lines.push("Replay checks: " + report.replay.map(r => r.name + (r.passed ? " ✓" : " ✗")).join(", "));
