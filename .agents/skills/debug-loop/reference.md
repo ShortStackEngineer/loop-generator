@@ -58,7 +58,9 @@ Two sources, in order of usefulness:
 | `error` | Engine couldn't run | Unknown `driver.uses`/evaluator `uses` (typo), task `validate()` failed, or driver threw | Read `reason`/`error`. Fix the `uses` name (`loopgen list`), or the validation message. |
 | `baseline-vacuous` | Checks already passed before the agent (strict baseline) | Prior work or weak coverage | Check existing behavior and try a faulty fixture. See `author-loop` for the "RED for the right reason" contract. |
 | `spec-tampered` | Agent edited the spec mid-run (`specGuard: error`) | Spec lives inside `workspace.dir` | Move the spec outside the target repo; re-verify the on-disk spec. |
-| `aborted` | Cancelled (Ctrl-C) or per-iteration timeout | Manual interrupt or `limits.iterationTimeoutMs` too low | Inspect timing and cancellation before proposing a retry. |
+| `aborted` | Run cancelled | Ctrl-C or external abort | Check cancellation. Worker timeouts allow evaluation of partial changes. |
+| `falsified` | Probe rejected | Configured exit code | Review the failing assertion and captured files. |
+| `verification-inconclusive` | Verification failed | Replay, timeout, scope or command error | Inspect reason and round feedback before retry. |
 
 ### Splitting a `max-iterations` failure (read the last iteration)
 
@@ -112,3 +114,19 @@ cd <workspace.dir> && <the evaluator's command>     # inspect exit code + output
 # 3. Verify readiness without agent turns
 loopgen verify <spec> --json
 ```
+
+## Challenge and promotion
+
+After primary checks and any autonomous replay, `challenge.driver` writes
+under `challengeDir` (default `.loopgen/challenges`). Use a trusted
+`challenge.command`, `rejectExitCodes: [10]` for assertions and a bounded
+`timeoutMs` for the command. Copies retain host permissions. The optional
+`nodeModules: symlink` shares writable packages. With `onFalsified: retry`
+prior probes must pass on fresh copies before another verifier round.
+
+Inspect `report.challenge.rounds` even on eventual success. For an app/
+workspace preview `loopgen promote run.json --round 0 --to app/test --spec task.loop.yaml --dry-run`.
+Check imports after relocation. Promotion changes the spec and files only
+when applied. Add matching check IDs, commands and timeouts to checks.yaml,
+associate claims, mirror the probe in all fixtures, add a faulty fixture
+and rerun verify. An unmapped evaluator blocks autonomous preflight.

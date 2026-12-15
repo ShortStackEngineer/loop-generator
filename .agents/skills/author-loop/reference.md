@@ -34,7 +34,7 @@ it.
 | `evaluators` | — | `[]` | The feedback tools. Each: `{ uses, as?, options, guard? }` (`guard` = files the evaluator-integrity guard watches). |
 | `success` | — | `{ type: all-pass }` | See success criteria below. |
 | `limits.maxIterations` | — | `5` | Positive integer; the agent-turn budget. |
-| `limits.iterationTimeoutMs` | no | — | Per-iteration timeout. |
+| `limits.iterationTimeoutMs` | no | — | Worker timeout. Checks may evaluate partial edits. |
 | `limits.baseline` | — | `"strict"` | `"strict"` \| `true` \| `false` — pre-run vacuity check. `strict` fails an already-green check set (`baseline-vacuous`); `true` only warns; `false` skips it. |
 | `limits.specGuard` | — | `error` | `error` \| `warn` \| `off` — a mid-run edit of the spec fails the run (`spec-tampered`). |
 | `limits.evaluatorGuard` | — | `error` | `error` \| `warn` \| `off` — a mid-run edit of a guarded check/data file fails the run (`evaluator-tampered`). |
@@ -229,3 +229,19 @@ After `npm run build`, the `loopgen` binary is on PATH:
 ```bash
 loopgen <args>
 ```
+
+## Challenge and promotion
+
+After primary checks and any autonomous replay, `challenge.driver` writes
+under `challengeDir` (default `.loopgen/challenges`). Use a trusted
+`challenge.command`, `rejectExitCodes: [10]` for assertions and a bounded
+`timeoutMs` for the command. Copies retain host permissions. The optional
+`nodeModules: symlink` shares writable packages. With `onFalsified: retry`
+prior probes must pass on fresh copies before another verifier round.
+
+Inspect `report.challenge.rounds` even on eventual success. For an app/
+workspace preview `loopgen promote run.json --round 0 --to app/test --spec task.loop.yaml --dry-run`.
+Check imports after relocation. Promotion changes the spec and files only
+when applied. Add matching check IDs, commands and timeouts to checks.yaml,
+associate claims, mirror the probe in all fixtures, add a faulty fixture
+and rerun verify. An unmapped evaluator blocks autonomous preflight.

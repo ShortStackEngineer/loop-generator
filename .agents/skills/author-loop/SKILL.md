@@ -59,3 +59,13 @@ in files and enabling broad tool approvals without authorization.
    For an authorized run use `loopgen run task.loop.yaml --report run.loop.report.json`
    with a fresh path, then `loopgen review run.loop.report.json`. Inspect the
    candidate diff and replay before recommending acceptance.
+
+## After primary checks pass
+
+For an optional post-green challenge choose a separate verifier, constrain writes
+to challengeDir and use a dedicated rejection code such as 10. Start with
+onFalsified: fail, or budget for retry and replay. Review captured commands
+and source before promotion. Preview with loopgen promote --dry-run and
+target the spec workspace. For autonomous loops bind each new evaluator in
+the validation manifest, copy checks into fixtures and verify a working
+control and the discovered failure again. See reference.md for the workflow.

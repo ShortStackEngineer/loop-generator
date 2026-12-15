@@ -125,7 +125,7 @@
         <tr>
           <td><code>success</code> <em>(no warnings)</em></td>
           <td>Criteria met, work detected, agent completed</td>
-          <td>Trustworthy green; nothing to do.</td>
+          <td>Inspect the diff, replay and any <a href="challenge.html">challenge rounds</a> before accepting.</td>
         </tr>
         <tr>
           <td><code>success</code> <em>(with warnings)</em></td>
@@ -175,9 +175,21 @@
         </tr>
         <tr>
           <td><code>aborted</code></td>
-          <td>Cancelled (Ctrl-C) or a per-iteration timeout</td>
-          <td>Manual interrupt, or <code>limits.iterationTimeoutMs</code> set too
-            low — raise/remove the timeout; otherwise expected.</td>
+          <td>Run cancelled</td>
+          <td>Check for Ctrl-C or an external abort. <code>iterationTimeoutMs</code>
+            bounds the worker turn. Evaluators can still run on partial changes.
+            <code>maxDurationMs</code> limits the whole run.</td>
+        </tr>
+        <tr>
+          <td><code>falsified</code></td><td>A verifier probe rejected the candidate</td>
+          <td>Read the command, exit code, feedback and artifacts in <code>challenge.rounds</code>.
+            Check the assertion against the requirement before repairing or promoting it.</td>
+        </tr>
+        <tr>
+          <td><code>verification-inconclusive</code></td><td>Verification could not establish a verdict</td>
+          <td>Read <code>reason</code> first. Check replay errors, timeouts, unexpected exits
+            and verifier writes outside its directory. A failed replay can leave an earlier
+            falsified round in the report. <a href="challenge.html#inspect">Interpret the evidence</a>.</td>
         </tr>
       </tbody>
     </table>

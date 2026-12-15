@@ -318,6 +318,14 @@ Verify the contract and stop for review.</code></pre>
       green.
     </p>
 
+    <h2 id="challenge">Challenge a passing candidate</h2>
+    <p>For behavior with many possible inputs, ask a separate verifier to seek a
+      counterexample after the primary checks pass. Give it a narrow prompt, a file path
+      under <code>.loopgen/challenges</code> and a command you trust. Reserve exit 10 for
+      a failed assertion so a runtime crash on exit 1 stays inconclusive. Start with
+      <code>onFalsified: fail</code> to inspect the evidence. Choose <code>retry</code>
+      when you have budget for repair and replay.</p>
+    <p><a href="challenge.html">Configure the verifier and promote a regression →</a></p>
     <h2 id="guardrails">Guardrails</h2>
     <ul>
       <li><strong>Don't fabricate the test command.</strong> Read it from the
