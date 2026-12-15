@@ -17,6 +17,6 @@ test the requirement and start RED before the agent begins:
   commands → decide the spec (guards, baseline, budget) → generate then edit →
   **prove it** (lint clean + checks start RED, zero agent budget) → run it.
 
-If you use Claude Code, the in-repo `author-loop` skill
-(`.claude/skills/author-loop/`) runs these steps for you; its `reference.md`
+The in-repo `author-loop` skill
+(`.agents/skills/author-loop/`) runs these steps for you; its `reference.md`
 has the exact field/default tables. Schema source of truth: `src/core/spec.ts`.

@@ -1,0 +1,34 @@
+# Contributing to loop-generator
+
+Use Node.js 20 or newer. From the repository root, run `npm ci`.
+The CLI and tests work offline after installation. You can develop against
+the scripted mock driver without a provider account.
+
+## Development
+
+```bash
+npm run dev -- --help
+npm run typecheck
+npm test
+npm run build
+node dist/cli/index.js run examples/building-blocks/mock-demo.loop.yaml
+```
+
+Use `npm run loopgen -- <args>` to run the CLI from source.
+The [retry walkthrough](./README.md#try-it-locally) exercises verification,
+an autonomous mock run and report review.
+
+## Additional checks
+
+| Command | What it checks |
+| --- | --- |
+| `npm run test:acceptance` | Build and test the CLI end to end. |
+| `npm run coverage` | Check 85% coverage for lines, functions and statements and 80% for branches. |
+| `npm run mutation` | Run Stryker with a 70% mutation score threshold. |
+
+For workshop changes, follow the [course setup](./course/README.md).
+The workshop has its own dependencies, tests and production build.
+
+For a new backend, see [extending loop-generator](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#extending).
+Run `node dist/cli/index.js verify-driver mock` to see the conformance
+checks offline. Running them with a hosted driver can incur charges.

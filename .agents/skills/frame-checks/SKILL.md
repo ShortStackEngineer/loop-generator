@@ -1,25 +1,20 @@
 ---
 name: frame-checks
-description: >-
-  Turn a request, feature, or task into falsifiable acceptance checks — a
-  definition of done written as checks that fail now and pass only when the thing
-  is actually delivered. Decompose the ask into independently verifiable claims
-  (the new behavior, the invariants that must not break, the edges), give each an
-  evidence type (an automated test, a measured metric, or a flagged human
-  judgment), confirm each is RED on today's code, then adversarially harden each
-  so a passing check can't be faked. The output is a check list that can anchor a
-  definition of done or a test plan, or feed loop-generator's author-loop. Use
-  when a request is vague or "make X better," when someone asks "how would we know
-  this is done?", when writing acceptance criteria / a definition of done / a test
-  plan, or before authoring a .loop.yaml.
+description: Turn a vague request into falsifiable acceptance criteria or a test plan. Use to identify missing behavior, regression guards and realistic counterexamples before authoring a loop.
 ---
 
 # frame-checks
 
+Return each claim with a concrete observation, known-good control, plausible
+bad implementation, expected diagnostic and protected inputs. Separate
+observed results from predictions. Inspect commands before executing them.
+Use expectedFailure only for missing behavior. Leave passing regressions
+unmarked. Keep an explicit list of gaps for human review.
+
 Most requests are phrased as **actions** — "add retry," "make search better,"
 "clean up the API." You can't verify an action; you can only verify an
 **outcome**. This skill converts a request into the checks that would prove it's
-done: each one false now, true only when the real thing exists, and hard to fake.
+done: new behavior fails now and existing invariants pass.
 
 It's the discipline behind any trustworthy "done" — a PR's acceptance criteria, a
 test plan, or the evaluators of an agent loop. Worked transformations, the
@@ -87,7 +82,7 @@ Ask, per claim: **who or what decides pass/fail, and how repeatably?**
 ### 4. Prove each check can fail — for the right reason
 
 **Behavior checks** (the ones encoding the request) must be **RED now**: run them
-if you can, reason it through if you can't, and confirm each fails because the
+if you can, mark predictions unverified if you can't, and confirm each fails because the
 behavior is absent — not because a binary is missing, the cwd is wrong, or the
 command is bogus. A behavior check that's already green doesn't encode the
 change; tighten it or drop it.
@@ -145,8 +140,7 @@ When the checks will drive a loopgen loop, the mapping is direct:
 - **subjective / manual** check → *not* a loop success gate — it's human review.
   If every check is subjective, the task isn't a loop. Say so.
 
-The RED-now confirmation you did per check (step 4) is exactly author-loop's
-prove-RED gate, done early. Hand the check list to **author-loop**, which turns it
+The author-loop skill must still verify the assembled spec. Hand the check list to **author-loop**, which turns it
 into a lint-clean, starts-RED `.loop.yaml` against the real repo. The
 `evaluatorGuard` / held-out-split moves from step 5 are what make those checks
 tamper-evident once an agent is grinding against them.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { recordQuiz } from "../progress";
+
 
 export interface QuizQuestion {
   q: string;
@@ -11,7 +11,7 @@ export interface QuizQuestion {
 
 /**
  * A sequential quiz: answer each question, get instant right/wrong feedback with
- * an explanation, see a final score. Scoring >= 70% marks the module complete.
+ * an explanation, see a final score. Optional review. Workshop completion depends on the exercise.
  */
 export function Quiz(props: { moduleId: string; title?: string; questions: QuizQuestion[] }) {
   const [current, setCurrent] = useState(0);
@@ -30,8 +30,6 @@ export function Quiz(props: { moduleId: string; title?: string; questions: QuizQ
 
   function next() {
     if (current + 1 >= total) {
-      const score = correctCount / total;
-      recordQuiz(props.moduleId, score);
       setFinished(true);
     } else {
       setCurrent((c) => c + 1);
@@ -56,7 +54,7 @@ export function Quiz(props: { moduleId: string; title?: string; questions: QuizQ
           <strong>{props.title ?? "Check your understanding"}</strong>
         </div>
         <div className="quiz-score" style={{ color: pass ? "var(--green)" : "var(--amber)" }}>
-          {correctCount} / {total} correct {pass ? "— module complete ✓" : "— 70% needed to complete the module"}
+          {correctCount} / {total} correct {pass ? "— nice work ✓" : "— try again for more practice"}
         </div>
         <button className="btn secondary" onClick={retry}>
           Retake quiz

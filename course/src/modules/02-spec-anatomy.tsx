@@ -57,7 +57,7 @@ description: Add a fixed-window rate limiter to the API.`,
   Existing tests must keep passing.`,
     title: "requirements — the actual task (required)",
     explain:
-      "Required, min length 1. This is the text the agent receives under ## Requirements in the initial prompt — and, by default, ONLY in the initial prompt. Iterations 1+ get evaluator feedback instead, so requirements the checks don't enforce can silently fall out of view. Write checks that pin every requirement.",
+      "The original requirements travel with every turn. On retries the agent also receives evaluation feedback. Pin important requirements with checks.",
   },
   {
     id: "driver",
@@ -103,7 +103,7 @@ description: Add a fixed-window rate limiter to the API.`,
   evaluatorGuard: error # error (default) | warn | off`,
     title: "limits — budgets and trust guards",
     explain:
-      "maxIterations defaults to 5. iterationTimeoutMs aborts a single iteration. maxCostUsd / maxTokens (input+output) cap cumulative driver-reported usage — checked only after a non-converging iteration, and unenforceable if the driver reports no usage. baseline defaults to \"strict\" (a green-before-work check set fails the run before any agent turn); set false when side-effecting checks must not run twice. Both guards default to \"error\".",
+      "maxIterations defaults to 5. iterationTimeoutMs aborts a single iteration. maxCostUsd / maxTokens (input+output) are post-turn thresholds. Missing usage cannot establish spending. Autonomous runs require review when configured usage is missing. baseline defaults to \"strict\" (a green-before-work check set fails the run before any agent turn); set false when side-effecting checks must not run twice. Both guards default to \"error\".",
   },
   {
     id: "evaluation",
@@ -290,7 +290,7 @@ export function SpecAnatomy() {
             q: "You set prompts.iteration to a custom string. What does the agent see on iteration 2?",
             options: [
               "Only your custom string",
-              "Your custom string, then the engine's feedback block appended",
+              "The original task, then your custom string and the feedback block",
               "The feedback block only — prompts.iteration is ignored after iteration 1",
               "Your custom string with {feedback} placeholders substituted",
             ],

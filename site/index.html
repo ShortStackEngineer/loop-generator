@@ -36,9 +36,8 @@
       passed and what still needs your judgment.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="docs/getting-started.html">Get started</a>
-      <a class="btn ghost" href="docs/trust.html">Why the green is earned</a>
-      <a class="btn ghost" href="course/">Take the interactive workshop</a>
+      <a class="btn primary" href="docs/getting-started.html">Read the guide</a>
+      <a class="btn primary" href="course/">Try the workshop</a>
     </div>
     <pre><code><span class="c"># offline demo — no API key needed</span>
 $ npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml
@@ -251,14 +250,11 @@ changed: 1 file(s)</code></pre>
     </p>
     <div class="grid cols-2" style="align-items:start">
       <div class="card">
-        <h3>The authoring pipeline, as Claude Code skills</h3>
-        <p><code>frame-app</code> turns a product spec into a dependency graph
-        of slices. <code>frame-checks</code> turns one slice into acceptance
-        checks that are red now, for the right reason, and hard to fake.
-        <code>author-loop</code> writes the spec and proves it lints clean and
-        starts red. <code>debug-loop</code> reads a failed or suspicious run
-        and finds the fix without spending agent budget. They load when you
-        open the repo in Claude Code.</p>
+        <h3>Describe your goal to your agent</h3>
+        <p>Ask <code>create-loop</code> to turn your goal into a spec,
+        acceptance checks and evidence you can review. Practice spotting
+        weak proposals in the <a href="course/">workshop</a> before
+        delegating a real task.</p>
         <p style="margin-top:0.6rem"><a href="docs/authoring.html#skills">Agent-assisted authoring →</a></p>
       </div>
       <div class="card">
@@ -434,13 +430,13 @@ changed: 1 file(s)</code></pre>
 <section class="alt">
   <div class="wrap">
     <div class="kicker">Learn it</div>
-    <h2>The workshop runs the real engine in your browser</h2>
+    <h2>Catch the bug that passes the test</h2>
     <p class="lead narrow" style="margin:0">
-      Seven modules, no API key. Step through scripted runs — the happy path,
-      a vacuous baseline, a spec tamper, a blown budget. Build the exact prompt
-      the agent sees. Pick an attack and watch which guard catches it, and
-      which two don't yet. The demos import the engine's own functions, so
-      what you see is what ships.
+      A client retries three times. The test passes. But the wait never
+      increases. Build a better check, try to fool it, and learn when to
+      stop a stuck agent. Eight browser exercises take about 35 minutes.
+      Download a working loop with your checks and fixtures at the end.
+      No installation or API key required.
     </p>
     <div class="cta-row" style="margin-top:1.4rem">
       <a class="btn primary" href="course/">Take the workshop</a>

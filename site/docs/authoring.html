@@ -47,15 +47,12 @@
       A <code>.loop.yaml</code> that parses isn't necessarily one worth running.
       This guide covers how to author a spec that's <strong>runnable and
       trustworthy</strong> — one whose checks actually test the requirement and
-      start RED before the agent begins. (If you use Claude Code, the in-repo
+      start RED before the agent begins. (The in-repo
       <code>author-loop</code> skill runs these steps for you.)
     </p>
 
     <div class="callout">
-      <strong>Want to train the judgment first?</strong> The workshop's
-      evaluator-design module ends with a "trustworthy or fake-able?" judging
-      game on real check shapes:
-      <a href="../course/#/evaluator-design">Module 6 · Designing Evaluators</a>.
+      <strong>Practice on a retry task.</strong> <a href="../course/#/spec-anatomy">Define done</a>, <a href="../course/#/evaluator-design">break your checks</a> and <a href="../course/#/fixtures">verify them against faulty implementations</a>. Then <a href="../course/#/prompting">inspect what reaches the agent</a>.
     </div>
     <p>
       <code>loopgen generate</code> already turns flags into a valid skeleton.
@@ -134,25 +131,27 @@
       steps below are how you get it ready — and prove it.
     </div>
 
-    <h2 id="skills">The skill pipeline: let an agent run this workflow</h2>
-    <p>
-      The engine audits the run; these skills produce checks worth auditing.
-      The repo ships Claude Code skills (<code>.claude/skills/</code>) that
-      load automatically when you open it in Claude Code — three of them form
-      the authoring pipeline, from a whole app spec down to a runnable loop:
-    </p>
-    <pre><code>frame-app ─────► frame-checks ────► author-loop ──► loopgen run
-whole app into    one request into    one verified     (debug-loop when a
-RED-able slices   falsifiable         .loop.yaml,      run goes sideways)
-(a .batch.yaml)   acceptance checks   proven RED</code></pre>
+    <h2 id="skills">Describe your goal to your agent</h2>
+    <p>The <a href="../course/">workshop</a> starts with
+      <strong>Delegate with skills</strong> for offline practice. For your own task,
+      copy the folders from <code>.agents/skills/</code> into your agent’s project
+      skills directory. Start a new session with loopgen available. If needed,
+      point your agent directly to <code>create-loop/SKILL.md</code>.</p>
+    <pre><code>Use the create-loop skill. Retry transient failures with increasing delays.
+Preserve the existing API. Show which broken patches escape.
+Verify the contract and stop for review.</code></pre>
+    <p>The skill plans larger requests, designs checks
+      and writes the contract. Inspect the failure evidence, protected files,
+      editable paths, limits and gaps. Verification runs host commands without
+      agent turns. Choose an execution driver separately when ready to run.</p>
+    <p>You can also ask for a single step.</p>
     <ul>
       <li><strong><code>frame-app</code></strong> — decompose a whole app spec
         into a dependency-ordered DAG of RED-able vertical slices (a "loop of
         loops"), feeding each buildable frontier to <code>frame-checks</code>
         and promoting verified loops into a <code>.batch.yaml</code>.</li>
       <li><strong><code>frame-checks</code></strong> — turn one request into
-        falsifiable acceptance checks: each RED now, for the right reason, and
-        hard to fake.</li>
+        falsifiable acceptance checks: new behavior fails for the intended reason and existing regressions pass.</li>
       <li><strong><code>author-loop</code></strong> — run the interview →
         inspect → decide → generate → <em>prove</em> steps on this page, ending
         in a lint-clean spec whose checks start RED.</li>
@@ -165,11 +164,6 @@ RED-able slices   falsifiable         .loop.yaml,      run goes sideways)
         <code>loopgen verify-driver</code>
         (<a href="getting-started.html#extending">extending</a>).</li>
     </ul>
-    <p>
-      No Claude Code? The pipeline is just this page plus
-      <a href="debugging.html">debugging</a> — the skills automate the
-      workflow, they don't replace it.
-    </p>
 
     <h2 id="goal">1. Pin down the goal</h2>
     <p>Write the goal as something a command can verify. Push vague asks until they're testable:</p>
@@ -345,7 +339,7 @@ RED-able slices   falsifiable         .loop.yaml,      run goes sideways)
       evaluator options, success-criteria forms, and the full lint-rule → fix
       table, see the in-repo <code>author-loop</code> skill's
       <code>reference.md</code>
-      (<code>.claude/skills/author-loop/reference.md</code>) and the
+      (<code>.agents/skills/author-loop/reference.md</code>) and the
       <a href="getting-started.html#spec">spec section</a>. The source of truth
       is the code: <code>src/core/spec.ts</code> (schema),
       <code>src/tasks/</code> (task types and default commands), and

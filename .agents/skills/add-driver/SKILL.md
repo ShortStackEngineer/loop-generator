@@ -1,17 +1,15 @@
 ---
 name: add-driver
-description: >-
-  Scaffold a new loop-generator agent backend (an AgentDriver) and drive it to
-  green against the conformance harness — implement name/preflight/run, register
-  it, then loop on `loopgen verify-driver <name>` fixing one failing scenario at a
-  time until all four pass. Use when someone wants to add or integrate a new
-  agentic CLI/SDK (e.g. Codex, Aider, Cursor). For LM Studio / Ollama / a local
-  OpenAI-compatible server, use the existing `opencode` driver first — those
-  are model servers, not agents. Also use when `verify-driver` / driver
-  conformance is failing.
+description: Implement a new AgentDriver backend in the loop-generator repository or fix driver conformance failures. Use for CLI or SDK integrations, excluding skill installation and ordinary loop authoring.
 ---
 
 # add-driver
+
+Work in the engine checkout. First check loopgen list drivers. Using Codex
+or Grok to author loops requires no driver changes. Test offline with a fake
+executable or injected SDK first. Limit live conformance to authorized attempts
+within budget. A scripted pass only covers drivers supporting scripted steps.
+Report untested capabilities, including cancellation and usage reporting.
 
 Add a new agent backend by implementing the `AgentDriver` contract, then proving
 it with the conformance harness the project ships for exactly this purpose. The
@@ -19,7 +17,7 @@ work itself is a feedback loop — the same shape loop-generator automates:
 
 > **scaffold → `verify-driver` → read the failing scenario → fix → repeat until PASS.**
 
-Treat `loopgen verify-driver <name>` as the success criteria and grind on it.
+Treat `loopgen verify-driver <name>` as the success criteria within the agreed budget.
 
 The contract, the four scenarios, backend shapes, building blocks, and two
 copy-paste skeletons live in `reference.md`. CLI is `npm run loopgen -- <args>`.
@@ -88,7 +86,7 @@ npm run loopgen -- verify-driver <name> --scripted      # mock-style step option
 
 Read the report — each line is `✓`/`⚠`/`✗ <scenario> — <detail>`. Map the first
 `✗` to a fix via `reference.md` ("four conformance scenarios" table), edit, re-run.
-Repeat until `PASS`. The usual offenders:
+Stop at `PASS` or the agreed limit. The usual offenders:
 
 - `creates-file` fails *"not created"* → you didn't write under `inv.workdir`.
 - `creates-file` fails *"contents mismatch"* → you wrapped the token (e.g. ```` ``` ````
@@ -101,8 +99,7 @@ Repeat until `PASS`. The usual offenders:
 agent* makes the harness **actually invoke it** (two iterations + file creation)
 — that spends tokens/credentials and needs the backend installed. Develop the
 structure offline first (Step 5's unit test, or a local model-server endpoint),
-then run `verify-driver` for real once it should pass. A scripted or
-local-endpoint driver verifies free.
+then run live conformance only when authorized.
 
 ## Step 5 — lock it in
 

@@ -153,9 +153,8 @@ iter1   starting iteration 2/5
 iter1   result: PASS — all checks passed
 outcome: success (2 iterations)`}</Code>
         <p>
-          Every run ends with a <code>LoopReport</code> whose <code>outcome</code> is one of exactly nine
-          values — this list is the canonical map of how a run can end, and you will meet each one in
-          Module 3:
+          These are some common outcomes. The debugging exercise also covers
+          stalled runs, oscillation and requests for a human decision.
         </p>
         <p>
           <span className="outcome-chip good">success</span>

@@ -1,83 +1,85 @@
-import type { ComponentType } from "react";
 import { BigPicture } from "./01-big-picture";
 import { SpecAnatomy } from "./02-spec-anatomy";
-import { EngineMechanics } from "./03-engine-mechanics";
-import { Prompting } from "./04-prompting";
 import { TrustModel } from "./05-trust-model";
 import { EvaluatorDesign } from "./06-evaluator-design";
-import { Capstone } from "./07-capstone";
+import type { ComponentType } from "react";
 
-export interface CourseModule {
+interface Lesson {
   id: string;
   title: string;
-  subtitle: string;
-  lede: string;
-  Component: ComponentType;
-  /** Companion reference doc on the main site (resolved relative to /course/). */
-  docs?: { label: string; href: string };
+  intro: string;
+  minutes: number;
+  doc: string;
+  extra?: [string, ComponentType];
 }
 
-export const MODULES: CourseModule[] = [
+export const lessons: Lesson[] = [
   {
     id: "big-picture",
-    title: "The Big Picture",
-    subtitle: "The loop, its four plug-in points, and why it exists",
-    lede:
-      "Before touching a single option, build the mental model: a spec describes a task and the tools that measure success; the engine drives an agent against those tools until they pass — or a guard says the green can't be trusted.",
-    Component: BigPicture,
-    docs: { label: "Getting started", href: "../docs/getting-started.html" },
+    title: "Your first loop",
+    minutes: 3,
+    doc: "getting-started.html#delegate",
+    intro:
+      "A request fails three times before it succeeds. Your client should double the wait between attempts. Can the current test tell if it does?",
+    extra: ["Explore the engine and its plug-ins", BigPicture],
   },
   {
     id: "spec-anatomy",
-    title: "Anatomy of a .loop.yaml",
-    subtitle: "Every field, every default, and what it controls",
-    lede:
-      "The spec is the whole contract. Explore a real spec field by field, learn the defaults the schema fills in, and see how success criteria compose.",
-    Component: SpecAnatomy,
-    docs: { label: "Authoring a loop", href: "../docs/authoring.html" },
-  },
-  {
-    id: "engine-mechanics",
-    title: "Inside the Engine Loop",
-    subtitle: "Step through real runs: preflight → iterate → outcome",
-    lede:
-      "LoopEngine.run() is the whole control flow. Step through six scripted runs — including the failure modes — and watch every phase the engine executes.",
-    Component: EngineMechanics,
-    docs: { label: "Debugging a run", href: "../docs/debugging.html" },
-  },
-  {
-    id: "prompting",
-    title: "How the LLM Is Prompted",
-    subtitle: "System prompt vs initial prompt vs iteration feedback",
-    lede:
-      "The agent sees three kinds of text: a constant system prompt, a rich initial prompt on iteration 0, and from then on — only feedback. Build them live and read exactly what the model reads.",
-    Component: Prompting,
-    docs: { label: "Authoring a loop", href: "../docs/authoring.html" },
-  },
-  {
-    id: "trust-model",
-    title: "The Trust Model",
-    subtitle: "Why 'all checks passed' can lie, and the layered defenses",
-    lede:
-      "A green run is only meaningful if the checks exercise the requirement and the agent did real work. Play attacker against the engine's six defense layers and learn exactly where each one is (and isn't) watching.",
-    Component: TrustModel,
-    docs: { label: "Why the green is earned", href: "../docs/trust.html" },
+    title: "Define done",
+    minutes: 4,
+    doc: "authoring.html#goal",
+    intro:
+      "The first wait is 100 ms. Each subsequent wait should be twice as long. Write the three expected delays, then check both versions.",
+    extra: ["Explore spec fields and success rules", SpecAnatomy],
   },
   {
     id: "evaluator-design",
-    title: "Designing Evaluators",
-    subtitle: "Feedback tools that are falsifiable, actionable, and hard to fake",
-    lede:
-      "Evaluators are the loop's sensors — the run can only be as trustworthy as its measurements. Learn the command and experiment evaluators inside out, then judge real checks: RED-able or fake-able?",
-    Component: EvaluatorDesign,
-    docs: { label: "Authoring a loop", href: "../docs/authoring.html" },
+    title: "Break your checks",
+    minutes: 5,
+    doc: "authoring.html#prove",
+    intro:
+      "A patch can pass by memorizing three numbers. Try a different starting delay and a permanent error. Strengthen the checks until both faulty patches fail.",
+    extra: ["Practice judging other evaluators", EvaluatorDesign],
+  },
+  {
+    id: "fixtures",
+    title: "Verify your checks",
+    minutes: 4,
+    doc: "authoring.html#prove",
+    intro:
+      "A fixture is a saved implementation you can test repeatedly. Pair a known-good control with three different mistakes. Each mistake must fail for a reason you understand.",
+  },
+  {
+    id: "prompting",
+    title: "Help the agent",
+    minutes: 4,
+    doc: "getting-started.html#spec",
+    intro:
+      "Edit the task, then inspect both turns. Look for the original goal, the starting failure and the evidence from a patch that hard-codes the delays.",
+  },
+  {
+    id: "trust-model",
+    title: "Delegate responsibly",
+    minutes: 5,
+    doc: "trust.html#trust",
+    intro:
+      "You want the agent to change only retry.mjs. Keep the acceptance checks intact and require a fresh replay before trusting the result.",
+    extra: ["Try tampering with the checks", TrustModel],
+  },
+  {
+    id: "engine-mechanics",
+    title: "Know when to stop",
+    minutes: 4,
+    doc: "debugging.html#classify",
+    intro:
+      "Stop after two identical turns without edits. Leave enough room to recognize four alternating patches. Then see what happens when a decision is missing.",
   },
   {
     id: "capstone",
-    title: "Capstone: Prove It",
-    subtitle: "Predict outcomes of real runs, then the final exam",
-    lede:
-      "Expertise means predicting what the engine will do before it does it. Six run descriptions, six outcome predictions — then a final exam across everything.",
-    Component: Capstone,
+    title: "Earn your green",
+    minutes: 7,
+    doc: "debugging.html#suspicious",
+    intro:
+      "A new outage lasts longer than three retries. The client must stop and propagate the last error. Run the challenge, inspect what escapes and repair your contract.",
   },
 ];
