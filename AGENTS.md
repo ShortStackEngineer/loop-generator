@@ -9,7 +9,7 @@ There is no server, database, or other long-running service to start — the
 (CI uses Node 22); this VM already has Node 22.
 
 Standard dev commands live in `package.json` scripts and are documented in
-`README.md` (Development section) and `CLAUDE.md` (Commands section). Use
+`CONTRIBUTING.md` and `CLAUDE.md` (Commands section). Use
 `npm run typecheck`, `npm test`, `npm run build`, and `npm run dev -- <args>`
 (source CLI via tsx). After `npm run build`, the built binary is
 `node dist/cli/index.js <args>`.

@@ -9,7 +9,7 @@ Both paths share a draft, progress, challenge and download. In the assisted
 path, inspect scripted proposals, challenge weak assumptions and accept
 revisions. The evidence comes from the workshop checks. No prompt leaves
 the browser. Expand **Try this with your agent** to download the skill pack and copy a prompt.
-[Set up the project skills](../README.md#write-a-loop-for-your-own-project)
+[Set up the project skills](../README.md#start-with-a-conversation)
 to work with a real assistant.
 
 One retry client carries through eight lessons.
