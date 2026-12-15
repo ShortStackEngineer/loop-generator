@@ -29,6 +29,7 @@
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
     <a href="#trust">What the report can tell you</a>
+    <a href="#challenge">Challenge a candidate</a>
     <a href="#lint">Linting before you run</a>
     <a href="#budget">Budget ceilings</a>
   </aside>
@@ -142,6 +143,17 @@
       <code>driver.options.resume: true</code>).
     </div>
 
+    <h2 id="challenge">What survived the challenge?</h2>
+    <p>Before work starts, <code>validate-checks</code> tests your checks against a control
+      and known mistakes. After the checks pass, an optional <code>challenge</code> asks a
+      verifier to find a new mistake in this candidate. Only a configured rejection exit
+      code from a probe can falsify it. A verifier’s opinion has no vote.</p>
+    <p>Read <code>challenge.rounds</code> in the report. A surviving round with
+      <code>exitCode: null</code> produced no files and ran no probe. Even a successful
+      probe only covers the cases it exercised. <a href="challenge.html">Inspect a worked example</a>.</p>
+    <p>The copy omits <code>.git</code>, <code>.loopgen</code> and <code>node_modules</code>
+      by default. Commands retain host permissions. Opting into <code>nodeModules: symlink</code>
+      shares writable dependencies with the source workspace. Review code before running it.</p>
     <h2 id="lint">Linting before you run</h2>
     <p>
       A misconfigured spec can burn hours before failing for a reason that had

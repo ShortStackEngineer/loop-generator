@@ -206,16 +206,17 @@ changed: 1 file(s)</code></pre>
       <div class="card">
         <h3>Spend stayed under a ceiling you set</h3>
         <p><code>maxCostUsd</code> and <code>maxTokens</code> cap cumulative
-        spend. A satisfied iteration always reports success first — only
-        <em>further</em> spend is refused.</p>
+        spend. Autonomous runs stop at a reported overrun even when the checks pass.</p>
         <span class="verdict">Opt-in: set a ceiling → run stops <code class="bad">budget-exceeded</code></span>
       </div>
     </div>
     <div class="grid cols-2" style="align-items:start; margin-top:1.8rem">
       <div class="card">
-        <h3>Every way a run can end</h3>
+        <h3>Outcomes to look for</h3>
         <p class="outcome-list">
-          <span class="oc good"><code>success</code></span> — checks pass, guards quiet<br>
+          <span class="oc good"><code>success</code></span> — success criteria met<br>
+          <span class="oc bad"><code>falsified</code></span> — a probe rejected the candidate<br>
+          <span class="oc warn"><code>verification-inconclusive</code></span> — inspect the evidence<br>
           <span class="oc bad"><code>spec-tampered</code></span> · <span class="oc bad"><code>evaluator-tampered</code></span><br>
           <span class="oc bad"><code>baseline-vacuous</code></span> — checks never went red<br>
           <span class="oc warn"><code>budget-exceeded</code></span> · <span class="oc warn"><code>max-iterations</code></span><br>
@@ -232,6 +233,27 @@ changed: 1 file(s)</code></pre>
         trust the verdict, the trace shows the agent's every turn.</p>
         <p style="margin-top:0.6rem"><a href="docs/trust.html">Every guard and rule, documented →</a></p>
       </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="kicker">After the checks pass</div>
+    <h2>Which error did the retry client throw?</h2>
+    <p class="lead narrow">Four failed requests, four different errors. A test that reuses one
+      error can’t tell whether the client returned the first or the last. An optional verifier
+      can write a new test against the passing candidate.</p>
+    <div class="grid cols-2">
+      <div class="card"><h3>Illustrative run</h3>
+        <pre>✓ Timing and retry limits pass
+✗ Expected error 4, caught error 1
+↻ Repair and replay the same probe
+✓ Error 4 caught, fresh challenge survived</pre></div>
+      <div class="card"><h3>Keep the test</h3>
+        <p>Review the captured probe, promote it to a guarded regression check and
+        run it against the old mistake. The next worker faces a stronger contract.</p>
+        <a href="docs/challenge.html">Try the retry example →</a></div>
     </div>
   </div>
 </section>

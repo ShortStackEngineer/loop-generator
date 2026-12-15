@@ -29,3 +29,11 @@ description: Diagnose loop-generator verification failures, stalled or oscillati
    `loopgen verify task.loop.yaml --json` for readiness without agent turns.
    This executes host commands. Only retry an agent with authorization and
    a finite budget. Never silently apply a candidate.
+
+## After primary checks pass
+
+For falsified inspect challenge.rounds, artifacts, command and rejection
+code. Distinguish a genuine assertion failure from verification-inconclusive
+on verifier or replay errors. Read reason even if the last recorded round
+was falsified. A survived round with null exit ran no probe. Review captured
+code before replay or promotion. Check validation bindings after promotion.
