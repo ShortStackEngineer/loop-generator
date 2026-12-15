@@ -37,6 +37,10 @@
     <p class="lead">The client must rethrow the last error after four attempts.
       The <a href="../course/#/capstone">workshop’s outage test</a> throws the same object
       each time. Even a client that saves the first error passes that test.</p>
+    <div class="callout"><strong>Run the example offline.</strong>
+      The <a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/examples/retry-challenge">retry challenge project</a>
+      includes both worker steps, a scripted verifier and a fixture binding script.
+      Use it for the complete exercise, or adapt the workshop export below.</div>
     <h2 id="find">Give each failure an identity</h2>
     <p>Use a CLI with <code>loopgen promote --help</code> available. In a copy of the
       workshop project, add this top-level block to <code>task.loop.yaml</code>.

@@ -8,6 +8,9 @@ For a repeatable unattended run, try the [retry task](./retry/retry.loop.yaml).
 It catches a constant delay, checks permanent errors and replays the mock's
 patch in a fresh project copy. See the [delegation guide](../docs/delegation.md).
 
+Then [challenge a passing retry client](./retry-challenge/README.md).
+Replay a missed failure, promote the probe and validate it against a faulty fixture.
+
 Examples come in two shapes:
 
 - **Single-file specs** (`*.loop.yaml`, `*.batch.yaml`) — illustrative specs you
