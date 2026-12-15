@@ -47,7 +47,7 @@
       A <code>.loop.yaml</code> that parses isn't necessarily one worth running.
       This guide covers how to author a spec that's <strong>runnable and
       trustworthy</strong> — one whose checks actually test the requirement and
-      start RED before the agent begins. (If you use Codex or Grok, the in-repo
+      start RED before the agent begins. (The in-repo
       <code>author-loop</code> skill runs these steps for you.)
     </p>
 
@@ -131,17 +131,16 @@
       steps below are how you get it ready — and prove it.
     </div>
 
-    <h2 id="skills">Describe your goal to Codex or Grok</h2>
-    <p>Choose <strong>Delegate with skills</strong> in the
-      <a href="../course/">workshop</a> to practice offline. For a real task,
-      open this checkout or copy the six folders from <code>.agents/skills/</code>
-      into your project's <code>.agents/skills/</code> for Codex or
-      <code>.grok/skills/</code> for Grok. Start a new session with loopgen available.</p>
-    <pre><code>$create-loop Retry transient failures with increasing delays.
+    <h2 id="skills">Describe your goal to your agent</h2>
+    <p>The <a href="../course/">workshop</a> starts with
+      <strong>Delegate with skills</strong> for offline practice. For your own task,
+      copy the folders from <code>.agents/skills/</code> into your agent’s project
+      skills directory. Start a new session with loopgen available. If needed,
+      point your agent directly to <code>create-loop/SKILL.md</code>.</p>
+    <pre><code>Use the create-loop skill. Retry transient failures with increasing delays.
 Preserve the existing API. Show which broken patches escape.
 Verify the contract and stop for review.</code></pre>
-    <p>In Grok, start with <code>Use the create-loop skill.</code> in place of
-      <code>$create-loop</code>. The skill plans larger requests, designs checks
+    <p>The skill plans larger requests, designs checks
       and writes the contract. Inspect the failure evidence, protected files,
       editable paths, limits and gaps. Verification runs host commands without
       agent turns. Choose an execution driver separately when ready to run.</p>

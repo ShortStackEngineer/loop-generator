@@ -27,19 +27,21 @@ describe("skill-assisted workshop", () => {
     }
     expect(Object.keys(pack)).toHaveLength(11);
   });
-  it("generates a scoped prompt for every lesson in each host", () => {
+  it("generates a scoped prompt for every lesson without agent-specific syntax", () => {
     expect(reviews).toHaveLength(lessons.length);
     reviews.forEach(({ skill }, i) => {
-      for (const host of ["Codex", "Grok"] as const) {
-        const text = localPrompt(i, host, "My goal");
-        expect(text.startsWith(host === "Codex" ? "$" + skill : "Use the " + skill + " skill.")).toBe(true);
-        expect(text).toContain("My goal");
-        expect(text).not.toMatch(/retry client|retry.mjs|outage/);
-        expect(text).toContain("Stop for review");
-      }
+      const text = localPrompt(i, "My goal");
+      expect(text.startsWith(`Use the ${skill} skill.`)).toBe(true);
+      expect(text).toContain("My goal");
+      expect(text).not.toMatch(/retry client|retry.mjs|outage/);
+      expect(text).toContain("Stop for review");
     });
   });
-  it("keeps earlier drafts and remembers the selected assistant", () => {
+  it("starts new workshops on the assisted path", () => {
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    expect(load().assisted).toBe(true);
+  });
+  it("keeps earlier drafts and remembers a manual path choice", () => {
     let stored = JSON.stringify({ current: 3, completed: [0, 1], draft: starter });
     vi.stubGlobal("localStorage", {
       getItem: () => stored,
@@ -47,9 +49,9 @@ describe("skill-assisted workshop", () => {
         stored = s;
       },
     });
-    expect(load()).toMatchObject({ current: 3, completed: [0, 1], assisted: false });
-    save({ ...load(), assisted: true, host: "Grok" });
-    expect(load()).toMatchObject({ draft: starter, assisted: true, host: "Grok" });
+    expect(load()).toMatchObject({ current: 3, completed: [0, 1], assisted: true });
+    save({ ...load(), assisted: false });
+    expect(load()).toMatchObject({ draft: starter, assisted: false });
   });
   it("requires both outage repairs before the same project can be exported", () => {
     expect(canAccept(3, { ...starter, ...revision(3, starter) })).toBe(false);

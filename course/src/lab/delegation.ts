@@ -174,11 +174,10 @@ const instructions = [
   "Audit the contract for an untested edge case. Strengthen the checks and verify again.",
 ];
 
-export function localPrompt(index: number, host: "Codex" | "Grok", goal: string) {
+export function localPrompt(index: number, goal: string) {
   const { skill, request } = reviews[index]!;
-  const prefix = host === "Codex" ? "$" + skill : "Use the " + skill + " skill.";
   return [
-    prefix,
+    `Use the ${skill} skill.`,
     goal.trim(),
     goal.trim() === starter.requirements ? request : instructions[index]!,
     "Show assumptions and gaps. Stop for review before running an agent.",

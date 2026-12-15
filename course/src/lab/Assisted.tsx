@@ -4,42 +4,28 @@ import { stringify } from "yaml";
 import { TakeHome, type Props } from "./Lab";
 import { contract, grade, starter } from "./model";
 import { canAccept, evidence, localPrompt, reviews, revision } from "./delegation";
-import type { Progress } from "../progress";
 
-type Host = Progress["host"];
-type Options = { host: Host; setHost: (host: Host) => void };
-
-function TryLocally({ index, host, setHost, draft }: Props & Options) {
+function TryLocally({ index, draft }: Props) {
   const [goal, setGoal] = useState(draft.requirements);
   const [status, setStatus] = useState("");
-  const text = localPrompt(index, host, goal);
+  const text = localPrompt(index, goal);
   return (
     <details className="extra">
-      <summary>Try this in {host} · Copy a prompt</summary>
+      <summary>Try this with your agent · Copy a prompt</summary>
       <p>
-        Open the loop-generator checkout or download and extract the skills. Copy the six folders inside{" "}
-        <code>skills/</code> into your project’s <code>{host === "Codex" ? ".agents" : ".grok"}/skills/</code>{" "}
-        without replacing existing work. Start a new session. Make the matching loopgen CLI available.
+        Download and extract the skill pack. Copy the folders inside <code>skills/</code> into your agent’s
+        project skills directory (often <code>.agents/skills/</code>). Keep any existing skills. Start a new
+        session with the loopgen CLI available and paste the prompt below.
       </p>
-      <div className="segments">
-        {(["Codex", "Grok"] as const).map((h) => (
-          <button
-            key={h}
-            aria-pressed={host === h}
-            onClick={() => {
-              setHost(h);
-              setStatus("");
-            }}
-          >
-            {h}
-          </button>
-        ))}
-      </div>
+      <p className="hint">
+        If your agent doesn’t discover skills automatically, point it to{" "}
+        <code>{reviews[index]!.skill}/SKILL.md</code> in the extracted pack.
+      </p>
       <button className="btn secondary" onClick={() => downloadZip("loopgen-skills.zip", skillPack())}>
-        ↓ Download skills for {host}
+        ↓ Download skill pack
       </button>
       <label className="select">
-        Describe your goal for the local assistant
+        Describe your goal
         <textarea
           rows={4}
           value={goal}
@@ -69,9 +55,8 @@ function TryLocally({ index, host, setHost, draft }: Props & Options) {
       </button>{" "}
       <span role="status">{status}</span>
       <p>
-        Both assistants can author a loop. The exported project uses the offline mock driver. A real run needs a
-        configured driver and may cost money. Review commands before verification because they run on your
-        machine.
+        The exported project uses the offline mock driver. A real run needs a configured driver and may cost
+        money. Review commands before verification because they run on your machine.
       </p>
       <p>
         For an entire app, ask <code>frame-app</code> to plan the build order first. Use <code>add-driver</code>{" "}
@@ -153,7 +138,7 @@ function Audit({ draft, update, complete, done }: Props) {
   );
 }
 
-export function Assisted(props: Props & Options) {
+export function Assisted(props: Props) {
   const { index, draft, update, complete, done } = props;
   const review = reviews[index]!;
   const [reply, setReply] = useState<"weak" | "strong" | null>(null);

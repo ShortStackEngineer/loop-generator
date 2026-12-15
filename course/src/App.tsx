@@ -126,11 +126,14 @@ export function App() {
           </div>
           <h1>{lesson.title}</h1>
           <div className="segments paths" role="group" aria-label="Workshop path">
-            {["Build it yourself", "Delegate with skills"].map((label, i) => (
+            {[
+              { label: "Delegate with skills", assisted: true },
+              { label: "Build it yourself", assisted: false },
+            ].map(({ label, assisted }) => (
               <button
                 key={label}
-                aria-pressed={state.assisted === Boolean(i)}
-                onClick={() => set((s) => ({ ...s, assisted: Boolean(i) }))}
+                aria-pressed={state.assisted === assisted}
+                onClick={() => set((s) => ({ ...s, assisted }))}
               >
                 {label}
               </button>
@@ -162,15 +165,7 @@ export function App() {
             </details>
           )}
           {state.assisted ? (
-            <Assisted
-              index={current}
-              draft={draft}
-              update={update}
-              complete={complete}
-              done={done}
-              host={state.host}
-              setHost={(host) => set((s) => ({ ...s, host }))}
-            />
+            <Assisted index={current} draft={draft} update={update} complete={complete} done={done} />
           ) : (
             <Lab index={current} draft={draft} update={update} complete={complete} done={done} />
           )}

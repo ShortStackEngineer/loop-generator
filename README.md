@@ -39,16 +39,14 @@ leaves real network behavior untested.
 
 ## Write a loop for your own project
 
-### Describe it to Codex or Grok
+### Describe your goal to your agent
 
-Open this checkout in either assistant. In another project, copy the six
-folders from [`.agents/skills/`](./.agents/skills) into `.agents/skills/`
-for Codex or `.grok/skills/` for Grok. Preserve any existing skills. Start
-a new session with the matching loopgen CLI available.
+Open this checkout or copy the folders from [`.agents/skills/`](./.agents/skills)
+into your agent’s project skills directory. Keep existing skills intact. Start
+a new session with the loopgen CLI available. If your agent needs an explicit
+path, point it to [create-loop/SKILL.md](./.agents/skills/create-loop/SKILL.md).
 
-Try this in Codex. In Grok, replace `$create-loop` with `Use the create-loop skill.`
-
-> $create-loop Retry transient failures up to three times. Double the wait
+> Use the create-loop skill. Retry transient failures up to three times. Double the wait
 > from a configurable starting delay. Fail immediately on permanent errors.
 > Show me a plausible broken patch the checks reject. Verify the loop and
 > stop for review.
@@ -56,8 +54,7 @@ Try this in Codex. In Grok, replace `$create-loop` with `Use the create-loop ski
 `create-loop` plans the work, writes checks and a spec, and reports what
 verification established. Review the failures, allowed edits and limits.
 Verification runs host commands with zero agent turns. Running the loop
-is a separate decision. Grok is also a supported execution driver. Codex
-can author loops for any registered driver.
+is a separate decision. Choose an execution driver when you’re ready to run.
 
 [Practice with **Delegate with skills**](https://shortstackengineer.github.io/loop-generator/course/)
 offline or follow the manual steps below.
@@ -186,7 +183,7 @@ them by what each needs built first, give every slice its own RED checks, and
 run the graph as a `.batch.yaml` — the scheduler respects `needs`, caps
 concurrency, and never lets two loops edit the same workspace at once.
 
-The [six project skills](./.agents/skills) work in Codex and Grok. Start with
+Explore the [project skills](./.agents/skills). Start with
 [`create-loop`](#write-a-loop-for-your-own-project) or use a specialist directly.
 
 - **`frame-app`** — decompose an app spec into a dependency-ordered graph of
