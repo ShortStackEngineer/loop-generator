@@ -145,8 +145,8 @@ describe("runRedCheck", () => {
     const bogus = red.evaluations.find((e) => e.name === "bogus");
     expect(bogus?.ok).toBe(false);
     expect(bogus?.passed).toBe(false);
-    // A non-passing evaluator makes the check RED.
-    expect(red.startsRed).toBe(true);
+    expect(red.status).toBe("broken");
+    expect(red.startsRed).toBe(false);
   });
 
   it("runs against the given workspace directory", async () => {
@@ -189,9 +189,9 @@ describe("verifySpec", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("with strict, treats lint warnings as a failure but non-strict tolerates them", async () => {
+  it("rejects an unexecutable check even without strict lint", async () => {
     // A missing workdir yields exactly one warning (SPEC-WORKDIR-MISSING) and no
-    // error, and the check can't run there → RED.
+    // error, but the check cannot run there.
     const missing = path.join(workdir, "does-not-exist");
     const spec = specWith([{ uses: "command", as: "fails", options: { command: "false" } }]);
 
@@ -201,7 +201,7 @@ describe("verifySpec", () => {
     expect(strict.ok).toBe(false); // warnings block under strict
 
     const lax = await verifySpec(spec, { workdir: missing, strict: false });
-    expect(lax.red.startsRed).toBe(true);
-    expect(lax.ok).toBe(true); // warnings tolerated; RED satisfied
+    expect(lax.red.startsRed).toBe(false);
+    expect(lax.ok).toBe(false);
   });
 });

@@ -79,6 +79,9 @@ export function formatReport(report: LoopReport): string {
   const mark = report.success ? "✓ SUCCESS" : "✗ FAILED";
   lines.push(`\n${mark} — ${report.spec}`);
   lines.push(`outcome: ${report.outcome} — ${report.reason}`);
+  if (report.candidateDir) lines.push("Candidate workspace: " + report.candidateDir);
+  if (report.integrity) lines.push(`Protected files: ${report.integrity.files.length}, unguarded checks: ${report.integrity.unguarded.join(", ") || "none"}`);
+  if (report.replay) lines.push("Replay checks: " + report.replay.map(r => r.name + (r.passed ? " ✓" : " ✗")).join(", "));
   if (report.challengePacket) {
     lines.push(`challenge packet: ${report.challengePacket}`);
   }
@@ -90,9 +93,10 @@ export function formatReport(report: LoopReport): string {
   }
 
   if (report.baseline) {
-    lines.push(
-      `baseline: checks ${report.baseline.satisfied ? "ALREADY PASS ⚠ (likely vacuous)" : "fail as expected"} — ${report.baseline.reason}`,
-    );
+    const { status, satisfied, reason } = report.baseline;
+    const label = status === "broken" || status === "inconclusive" ? status
+      : satisfied ? "ALREADY PASS ⚠ (likely vacuous)" : "fail as expected";
+    lines.push(`baseline: checks ${label} — ${reason}`);
   }
 
   lines.push(`iterations: ${report.iterations.length}, time: ${(report.durationMs / 1000).toFixed(1)}s`);

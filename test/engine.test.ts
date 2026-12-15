@@ -123,6 +123,7 @@ describe("LoopEngine", () => {
   });
 
   it("honors a score-based success criterion via the experiment evaluator", async () => {
+    writeFileSync(path.join(workdir, "metrics.json"), JSON.stringify({value: 0.2}));
     const spec = parseSpec({
       name: "metric",
       requirements: "emit a good metric",
@@ -174,6 +175,9 @@ describe("diff-in-feedback (roadmap #1)", () => {
     expect(prompts.length).toBeGreaterThanOrEqual(2);
     expect(prompts[0]).not.toContain("Changes you made last iteration"); // nothing changed yet
     expect(prompts[1]).toContain("Changes you made last iteration");
+    expect(prompts[0]).toContain("Baseline before any edits");
+    expect(prompts[1]).toContain(spec.requirements);
+    expect(prompts[1]).toContain("Iterations left including this one: 2");
     expect(prompts[1]).toContain("answer.txt");
     expect(prompts[1]).toContain("```diff");
   });
@@ -202,6 +206,9 @@ describe("diff-in-feedback (roadmap #1)", () => {
     await new LoopEngine(regs, silentLogger).run(spec, { baseDir: workdir });
     expect(prompts.length).toBeGreaterThanOrEqual(2);
     expect(prompts[1]).toContain("Changes you made last iteration");
+    expect(prompts[0]).toContain("Baseline before any edits");
+    expect(prompts[1]).toContain(spec.requirements);
+    expect(prompts[1]).toContain("Iterations left including this one: 2");
     expect(prompts[1]).toContain("answer.txt");
     expect(prompts[1]).not.toContain("```diff"); // unified diff is git-only
   });

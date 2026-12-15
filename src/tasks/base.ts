@@ -88,7 +88,7 @@ export function createTaskType(config: {
         "",
         "Operating rules:",
         "- Confine all edits to the workspace directory.",
-        "- Make concrete edits and run commands yourself; do not ask the user questions.",
+        "- Choose the implementation approach. Preserve behavior outside the requirements. If blocked, end with BLOCKED: followed by the decision needed and supporting evidence.",
         "- Prefer minimal, correct changes. Do not weaken or delete checks to make them pass.",
         "- When you receive feedback, fix the failing checks without regressing the passing ones.",
         ...config.guidance.map((g) => `- ${g}`),

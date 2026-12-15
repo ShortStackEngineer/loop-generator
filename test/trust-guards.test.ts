@@ -137,8 +137,8 @@ describe("spec-tamper policy (#2)", () => {
     expect(report.warnings.join("\n")).not.toMatch(/modified the loop spec file/);
   });
 
-  it("error: tampering on a failing (max-iterations) run stays red, with the warning", async () => {
-    // Tamper must not *upgrade* an already-red outcome — it only blocks a green.
+  it("error: tampering stops before executing the check", async () => {
+
     const specFile = path.join(workdir, "my.loop.yaml");
     writeFileSync(specFile, "original: true\n");
     const spec = parseSpec({
@@ -149,8 +149,8 @@ describe("spec-tamper policy (#2)", () => {
       limits: { maxIterations: 1, specGuard: "error", baseline: false },
     });
     const report = await engine().run(spec, { baseDir: workdir, specFile });
-    expect(report.outcome).toBe("max-iterations");
-    expect(report.success).toBe(false);
+    expect(report.outcome).toBe("spec-tampered");
+    expect(report.iterations[0]?.evaluations).toEqual([]);
     expect(report.warnings.join("\n")).toMatch(/modified the loop spec file/);
   });
 

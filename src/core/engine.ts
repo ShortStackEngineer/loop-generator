@@ -1,4 +1,4 @@
-import { mkdirSync, existsSync, readFileSync } from "node:fs";
+import { rmSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import path from "node:path";
 import type { Registry } from "./registry";
@@ -28,7 +28,10 @@ import {
   type ContentSnapshot,
   type TreeDiff,
 } from "./workspace";
-import { resolveGuardedFiles } from "./evaluator-guard";
+import { classifyBaseline, executionFailed, type BaselineStatus } from "./baseline";
+import { allowed, candidateInventory, prepareReplay, copyCandidate, effectiveSpec, policyErrors } from "./policy";
+import { assessProgress } from "./progress";
+import { guardCoverage } from "./evaluator-guard";
 import { writeChallengePacket } from "./challenge";
 import { deriveChallengeLesson, recordLesson, workspaceSpecRel } from "./lesson";
 import { entriesForChangedFiles, recordPathIndex, type PathIndexEntry } from "./path-index";
@@ -55,6 +58,7 @@ export interface EngineRegistries {
 }
 
 export interface IterationReport {
+  workspaceFingerprint?: string;
   iteration: number;
   agent: AgentRunResult;
   evaluations: EvaluationResult[];
@@ -72,6 +76,7 @@ export interface IterationReport {
 }
 
 export interface BaselineReport {
+  status?: BaselineStatus;
   satisfied: boolean;
   reason: string;
   evaluations: EvaluationResult[];
@@ -86,7 +91,8 @@ export type LoopOutcome =
   | "baseline-vacuous"
   | "spec-tampered"
   | "evaluator-tampered"
-  | "budget-exceeded";
+  | "ready" | "blocked" | "stalled" | "oscillating" | "environment-error" | "invalid-baseline"
+  | "verification-inconclusive" | "needs-review" | "budget-exceeded";
 
 /**
  * Git checkpoints written when `workspace.snapshot: "git"` is set on a git
@@ -108,6 +114,12 @@ export interface RunSnapshot {
 }
 
 export interface LoopReport {
+  candidateDir?: string;
+  replay?: EvaluationResult[];
+  integrity?: ReturnType<typeof guardCoverage>;
+  evaluatorChanges?: string[];
+  handoff?: { next: string; failures: string[] };
+  policy?: LoopSpec["limits"];
   spec: string;
   /** Engine run id (`randomUUID`), stable for this process's run. */
   runId: string;
@@ -160,6 +172,8 @@ export interface LoopReport {
 }
 
 export interface RunOptions {
+  /** Check readiness without starting observers, writing receipts or driving an agent. */
+  verifyOnly?: boolean;
   /** Directory the spec's relative paths resolve against (default: cwd). */
   baseDir?: string;
   /** External cancellation. */
@@ -333,7 +347,30 @@ export class LoopEngine {
     const runId = randomUUID();
     const pathIndexEntries: PathIndexEntry[] = [];
     const baseDir = opts.baseDir ?? process.cwd();
-    const workdir = resolveWorkspaceDir(spec, baseDir);
+    spec = effectiveSpec(spec);
+    const autonomous = spec.profile === "autonomous";
+    const deadline = spec.limits.maxDurationMs ? AbortSignal.timeout(spec.limits.maxDurationMs) : undefined;
+    if (deadline) opts = { ...opts, signal: opts.signal ? AbortSignal.any([opts.signal, deadline]) : deadline };
+    if (autonomous || spec.profile === "supervised") opts = { ...opts, baseline: "strict", skipPreflight: false };
+    const original = resolveWorkspaceDir(spec, baseDir);
+    const workdir = autonomous ? copyCandidate(original) : original;
+    if (autonomous && opts.specFile) {
+      const rel = path.relative(original, opts.specFile);
+      if (!rel.startsWith("..") && !path.isAbsolute(rel)) opts = { ...opts, specFile: path.join(workdir, rel) };
+    }
+    try {
+      return await this.runWorkspace(spec, opts, { workdir, original, baseDir, log, runId, pathIndexEntries, startedAt, start, deadline });
+    } finally {
+      if (autonomous && opts.verifyOnly) rmSync(workdir, { recursive: true, force: true });
+    }
+  }
+
+  private async runWorkspace(spec: LoopSpec, opts: RunOptions, context: {
+    workdir: string; original: string; baseDir: string; log: Logger; runId: string;
+    pathIndexEntries: PathIndexEntry[]; startedAt: string; start: number; deadline?: AbortSignal;
+  }): Promise<LoopReport> {
+    const { workdir, original, baseDir, log, runId, pathIndexEntries, startedAt, start, deadline } = context;
+    const autonomous = spec.profile === "autonomous";
     // Make the resolved workspace obvious up front — a wrong workdir (e.g. a
     // compounded relative path landing in $HOME) is otherwise silent.
     log.info(`workspace: ${workdir}`);
@@ -360,6 +397,19 @@ export class LoopEngine {
         startedAt,
         endedAt: new Date().toISOString(),
       };
+      if ((deadline?.aborted || (spec.limits.maxDurationMs && Date.now() - start >= spec.limits.maxDurationMs)) && !sealed.outcome.endsWith("-tampered")) {
+        sealed.outcome = "budget-exceeded";
+        sealed.success = false;
+        sealed.reason = "Run duration limit reached";
+      }
+      if (!sealed.success && sealed.outcome !== "ready") {
+        const results = sealed.replay ?? sealed.iterations.at(-1)?.evaluations ?? sealed.baseline?.evaluations ?? [];
+        sealed.handoff = {
+          next: sealed.reason,
+          failures: results.filter(r => !r.passed).map(r => r.name + " — " + r.feedback),
+        };
+      }
+      if (opts.verifyOnly) return sealed;
       const lesson = deriveChallengeLesson(sealed, spec, {
         workdir,
         specRel: workspaceSpecRel(workdir, opts.specFile),
@@ -378,6 +428,8 @@ export class LoopEngine {
 
     const base: LoopReport = {
       spec: spec.name,
+      policy: spec.limits,
+      ...(autonomous && !opts.verifyOnly ? { candidateDir: workdir } : {}),
       runId,
       requirements: spec.requirements,
       startedAt,
@@ -421,6 +473,18 @@ export class LoopEngine {
       log.info(`created workspace ${workdir}`);
     }
 
+    base.integrity = spec.limits.evaluatorGuard === "off"
+      ? { files: [], warnings: ["Evaluator protection disabled"], unguarded: spec.evaluators.map(e => e.as ?? e.uses) }
+      : guardCoverage(spec, workdir);
+    const problems = policyErrors(spec, base.integrity);
+    if (problems.length) return seal({ ...base, outcome: "preflight-failed", reason: problems.join("; ") });
+    if (autonomous) {
+      try {
+        candidateInventory(workdir);
+      } catch (err) {
+        return seal({ ...base, outcome: "preflight-failed", reason: (err as Error).message });
+      }
+    }
     // Check-validation gate (opt-in): prove the spec's command evaluators
     // distinguish good vs faulty fixtures BEFORE baseline or any agent turn.
     // skipPreflight / baseline:false cannot bypass an explicit request.
@@ -467,6 +531,9 @@ export class LoopEngine {
           reason: gate.reason ?? "check validation did not succeed",
           durationMs: Date.now() - start,
         });
+      }
+      if (autonomous && gate.unmappedEvaluators.length) {
+        return seal({ ...base, outcome: "preflight-failed", reason: "Unvalidated checks: " + gate.unmappedEvaluators.join(", ") });
       }
       log.info(`check validation: ${gate.report?.outcome ?? "validated"}`);
     }
@@ -546,7 +613,7 @@ export class LoopEngine {
     // nothing", the signature of checks that don't exercise the requirement.
     // Prefer git; when unavailable, fall back to a content-hash walk so a
     // driver that omits `changedFiles` can't produce a false vacuous warning.
-    const gitEnabled = changeDetectionAvailable(workdir);
+    const gitEnabled = !autonomous && changeDetectionAvailable(workdir);
     const contentFallback = !gitEnabled;
     if (spec.workspace.snapshot === "git" && !isGitRepo(workdir)) {
       log.warn(
@@ -567,7 +634,7 @@ export class LoopEngine {
     // or the working tree. Best-effort — a snapshot failure never fails the run.
     const preRunRef = `refs/loopgen/${runId}/pre-run`;
     const latestRef = `refs/loopgen/${runId}/latest`;
-    const wantSnapshot = spec.workspace.snapshot === "git" && gitEnabled && baselineTree !== null;
+    const wantSnapshot = !opts.verifyOnly && spec.workspace.snapshot === "git" && gitEnabled && baselineTree !== null;
     let lastCheckpoint: string | null = null;
     let checkpoints = 0;
     if (wantSnapshot) {
@@ -617,7 +684,8 @@ export class LoopEngine {
     // explicit `evaluators[].guard`) so the agent can't fake a green by editing
     // them, and keep them out of the work diff so such edits don't count as work.
     const evaluatorGuard = spec.limits.evaluatorGuard;
-    const guardedRels = evaluatorGuard === "off" ? [] : resolveGuardedFiles(spec, workdir);
+    const guardedRels = base.integrity.files;
+    log.info(`Protected evaluator files: ${guardedRels.length}. Unguarded: ${base.integrity.unguarded.join(", ") || "none"}`);
     const evaluatorWatch: { rel: string; hash: string }[] = [];
     for (const rel of guardedRels) {
       const hash = hashFileSafe(path.resolve(workdir, rel));
@@ -634,7 +702,8 @@ export class LoopEngine {
       ...guardedRels,
     ];
 
-    const runWarnings: string[] = [...base.warnings];
+    const runWarnings: string[] = [...base.warnings, ...base.integrity.warnings];
+    const evaluatorChanges = new Set<string>();
     type InventoryTamper = Extract<InventoryVerifyResult, { ok: false }>;
     const validationInputsTamper = (): InventoryTamper | null => {
       if (!validationInventory) return null;
@@ -646,8 +715,9 @@ export class LoopEngine {
     // Off-git: content-hash detection is independent of the driver, but lacks
     // unified diffs and respects a file-count cap — still flag it so a green
     // run never *looks* identical to a git-backed one.
+    const capture = () => autonomous ? candidateInventory(workdir) : snapshotContent(workdir, ignoreGlobs);
     if (contentFallback) {
-      baselineContent = snapshotContent(workdir, ignoreGlobs);
+      baselineContent = capture();
       runWarnings.push(
         "git change detection is unavailable (workspace is not a git repo, or is git-ignored); file changes are detected via content hashes (no unified diff; large trees are capped)",
       );
@@ -666,7 +736,7 @@ export class LoopEngine {
     const checkSpecTamper = (): void => {
       if (!specWatch) return;
       const now = hashFileSafe(path.resolve(workdir, specWatch.rel));
-      if (now && now !== specWatch.hash) {
+      if (now !== specWatch.hash) {
         specTampered = true;
         const msg = `the agent modified the loop spec file (${specWatch.rel}) during the run — success criteria may have been altered; this run evaluated the original in-memory spec, but re-verify the on-disk spec before re-running`;
         if (!runWarnings.includes(msg)) runWarnings.push(msg);
@@ -697,12 +767,34 @@ export class LoopEngine {
     let feedback: FeedbackSummary | undefined;
     let lastSessionId: string | undefined;
     let lastTree = baselineTree;
+    // Rebase change tracking after checks, including the baseline. Their writes
+    // must never appear in the following agent turn or its feedback.
+    const auditChecks = () => {
+      const tree = gitEnabled ? snapshotTree(workdir) : null;
+      const content = contentFallback ? capture() : null;
+      const delta = content && lastContent ? diffContent(lastContent, content)
+        : diffTrees(workdir, lastTree, tree, ignoreGlobs);
+      for (const file of delta.files) evaluatorChanges.add(file);
+      lastTree = tree;
+      lastContent = content;
+    };
 
     // Observers: begin one session per resolved observer now that the run is
     // committed (past preflight). They see iteration + agent events live and the
     // terminal report; a failing observer is isolated, never breaking the run.
-    const observerSessions = this.beginObservers(observers, { runId, workdir, baseDir, spec }, log);
+    const observerSessions = opts.verifyOnly ? [] : this.beginObservers(observers, { runId, workdir, baseDir, spec }, log);
     const finish = (report: LoopReport): Promise<LoopReport> => {
+      if (evaluatorChanges.size) {
+        report.evaluatorChanges = [...evaluatorChanges];
+        report.warnings.push("Checks modified workspace files: " + report.evaluatorChanges.join(", "));
+        report.changedFiles = [...overallChangedFiles].sort();
+        delete report.diffStat;
+        if (report.success && (autonomous || !overallChangedFiles.size)) {
+          report.success = false;
+          report.outcome = "verification-inconclusive";
+          report.reason = "Evaluator writes may explain the passing result";
+        }
+      }
       const applied = applyCheckValidationIntegrity(report, validationInventory);
       // Integrity can flip the outcome to evaluator-tampered after the loop
       // body already returned. Capture those paths before the lesson is built.
@@ -716,7 +808,7 @@ export class LoopEngine {
 
     // Baseline evaluation: run the checks once before any agent work. If they
     // already pass, the checks probably don't test the requirement.
-    const baselineSetting = opts.baseline ?? spec.limits.baseline;
+    const baselineSetting = opts.verifyOnly ? "strict" : opts.baseline ?? spec.limits.baseline;
     const wantBaseline = baselineSetting !== false;
     const strictBaseline = baselineSetting === "strict";
     let baseline: BaselineReport | undefined;
@@ -730,7 +822,7 @@ export class LoopEngine {
       const message = (err as Error).message;
       return finish({
         ...base,
-        outcome: specTamperFails ? "spec-tampered" : "error",
+        outcome: specTamperFails ? "spec-tampered" : autonomous ? "verification-inconclusive" : "error",
         success: false,
         reason: specTamperFails
           ? `the agent modified the loop spec file during the run (specGuard: error) — success criteria may have been altered`
@@ -753,8 +845,11 @@ export class LoopEngine {
         signal: opts.signal,
         log: log.child("baseline"),
       });
-      const baseVerdict = evaluateCriteria(spec.success, baseEvals);
-      baseline = { satisfied: baseVerdict.satisfied, reason: baseVerdict.reason, evaluations: baseEvals };
+      auditChecks();
+      checkSpecTamper();
+      checkEvaluatorTamper();
+      const baseVerdict = classifyBaseline(spec, baseEvals);
+      baseline = { ...baseVerdict, evaluations: baseEvals };
       const baselineTamper = validationInputsTamper();
       if (baselineTamper) {
         const msg = baselineTamper.reason;
@@ -767,6 +862,15 @@ export class LoopEngine {
           warnings: runWarnings,
           durationMs: Date.now() - start,
         });
+      }
+      if (opts.signal?.aborted) return finish({ ...base, baseline, outcome: "aborted", reason: "run aborted", durationMs: Date.now() - start });
+      if ((specTampered && specGuard === "error") || (evaluatorTampered && evaluatorGuard === "error")) {
+        return finish({ ...base, baseline, outcome: specTampered ? "spec-tampered" : "evaluator-tampered",
+          reason: "Baseline modified protected inputs", warnings: runWarnings, durationMs: Date.now() - start });
+      }
+      if (baseVerdict.status === "broken" || baseVerdict.status === "inconclusive" || (autonomous && evaluatorChanges.size)) {
+        return finish({ ...base, baseline, outcome: "invalid-baseline", warnings: runWarnings,
+          reason: autonomous && evaluatorChanges.size ? "Baseline changed candidate files" : baseVerdict.reason, durationMs: Date.now() - start });
       }
       if (baseVerdict.satisfied) {
         const w = "success criteria already pass BEFORE any agent work — your checks likely do not verify the new requirement";
@@ -786,7 +890,11 @@ export class LoopEngine {
       }
     }
 
+    if (opts.verifyOnly) return finish({ ...base, baseline, warnings: runWarnings, durationMs: Date.now() - start,
+      outcome: baseline?.status === "ready" && !evaluatorChanges.size ? "ready" : "verification-inconclusive",
+      reason: evaluatorChanges.size ? "Checks changed workspace files" : baseline?.reason ?? "No baseline" });
     const maxIterations = opts.maxIterations ?? spec.limits.maxIterations;
+    const initial = spec.prompts?.initial ?? taskType.buildInitialPrompt(spec);
     for (let i = 0; i < maxIterations; i++) {
       if (opts.signal?.aborted) {
         checkSpecTamper();
@@ -807,16 +915,23 @@ export class LoopEngine {
       const iterLog = log.child(`iter${i}`);
       iterLog.info(`starting iteration ${i + 1}/${maxIterations}`);
 
-      const prompt =
-        i === 0
-          ? spec.prompts?.initial ?? taskType.buildInitialPrompt(spec)
-          : taskType.buildIterationPrompt(spec, feedback!);
+      const context = i === 0
+        ? baseline ? "Baseline before any edits:\n" + buildFeedback(baseline.evaluations, baseline, { maxChars: spec.limits.maxFeedbackChars }).text : ""
+        : taskType.buildIterationPrompt(spec, feedback!);
+      const prompt = [
+        initial, initial.includes(spec.requirements.trim()) ? "" : spec.requirements,
+        spec.editable ? "Editable paths: " + spec.editable.join(", ") : "",
+        guardedRels.length ? "Protected inputs: " + guardedRels.slice(0, 80).join(", ") + (guardedRels.length > 80 ? " (partial list)" : "") : "",
+        `Iterations left including this one: ${maxIterations - i}`,
+        spec.limits.maxCostUsd ? `Cost threshold $${spec.limits.maxCostUsd}, reported $${totalUsage.costUsd ?? 0}` : "",
+        spec.limits.maxTokens ? `Token threshold ${spec.limits.maxTokens}, reported ${(totalUsage.inputTokens ?? 0) + (totalUsage.outputTokens ?? 0)}` : "",
+        spec.limits.maxDurationMs ? `Time left: ${Math.max(0, spec.limits.maxDurationMs - (Date.now() - start))} ms` : "",
+        context,
+      ].filter(Boolean).join("\n\n");
 
       const signal = iterationSignal(opts.signal, spec.limits.iterationTimeoutMs);
       const treeBefore = gitEnabled ? lastTree : null;
-      // Reuse the previous iteration's post-snapshot (or baseline) so we don't
-      // re-hash the whole tree before every agent turn. Evaluators run after the
-      // after-snapshot, so their artifacts never count as agent work.
+      // auditChecks has already captured the post-evaluation state.
       const contentBefore = contentFallback ? lastContent : null;
 
       // 1) Drive the agent. Offer the previous session for resume after an
@@ -890,7 +1005,7 @@ export class LoopEngine {
         }
       }
       const gitDiff = diffTrees(workdir, treeBefore, treeAfter, ignoreGlobs);
-      const contentAfter = contentFallback ? snapshotContent(workdir, ignoreGlobs) : null;
+      const contentAfter = contentFallback ? capture() : null;
       if (contentAfter) lastContent = contentAfter;
       const contentDiff: TreeDiff | null =
         contentFallback && contentBefore && contentAfter ? diffContent(contentBefore, contentAfter) : null;
@@ -913,7 +1028,7 @@ export class LoopEngine {
         const hitCap =
           (contentBefore?.size ?? 0) >= CONTENT_SNAPSHOT_FILE_CAP ||
           (contentAfter?.size ?? 0) >= CONTENT_SNAPSHOT_FILE_CAP;
-        if (!contentDiff.changed && (agent.changedFiles?.length ?? 0) > 0) {
+        if (!autonomous && !contentDiff.changed && (agent.changedFiles?.length ?? 0) > 0) {
           if (hitCap) {
             changed = true;
             changedFiles = agent.changedFiles!;
@@ -930,9 +1045,30 @@ export class LoopEngine {
       for (const f of changedFiles) overallChangedFiles.add(f);
       // Hash now, before evaluators run, so the index records post-iteration
       // bytes and not later check side effects. `.loopgen` paths are dropped.
-      pathIndexEntries.push(...entriesForChangedFiles(workdir, changedFiles, runId, i, contentAfter));
+      pathIndexEntries.push(...entriesForChangedFiles(workdir, changedFiles, runId, i, autonomous ? undefined : contentAfter));
 
-      const evaluations = await this.runEvaluators(evaluators, {
+      const stop = (outcome: LoopOutcome, reason: string, warnings = runWarnings) => {
+        const overall = this.overallChanges(
+          workdir, gitEnabled, baselineTree, lastTree, baselineContent, lastContent, ignoreGlobs, overallChangedFiles,
+        );
+        return finish({
+          ...base, outcome, success: outcome === "success", reason, iterations, totalUsage, baseline,
+          changedFiles: overall.files, diffStat: overall.stat || undefined,
+          warnings, durationMs: Date.now() - start,
+        });
+      };
+      checkSpecTamper();
+      checkEvaluatorTamper();
+      const outside = changedFiles.filter(f => !allowed(f, spec.editable));
+      const beforeCheckTamper = validationInputsTamper();
+      const protectedAddition = autonomous && changedFiles.find(file =>
+        spec.evaluators.some(e => e.guard?.some(entry => allowed(file, [entry]))));
+      if (protectedAddition && !evaluatorTampered) {
+        evaluatorTampered = true;
+        tamperedEvalFiles = [protectedAddition];
+      }
+      const unsafe = (specTampered && specGuard === "error") || (evaluatorTampered && evaluatorGuard === "error") || beforeCheckTamper;
+      const evaluations = unsafe || outside.length || opts.signal?.aborted ? [] : await this.runEvaluators(evaluators, {
         runId,
         iteration: i,
         workdir,
@@ -945,8 +1081,16 @@ export class LoopEngine {
       //    detection is on and this iteration actually changed something, hand
       //    the agent a bounded diff of what it just did — this feedback becomes
       //    the next iteration's prompt, so it stops re-deriving known state.
-      const verdict = evaluateCriteria(spec.success, evaluations);
+      auditChecks();
+      const verdict = evaluations.length ? evaluateCriteria(spec.success, evaluations)
+        : { satisfied: false, reason: "No checks ran" };
+      if (signal?.aborted || evaluations.some(executionFailed)) {
+        verdict.satisfied = false;
+        verdict.reason = "Evaluator execution failed";
+      }
       feedback = buildFeedback(evaluations, verdict, {
+        previous: iterations.at(-1)?.evaluations ?? baseline?.evaluations,
+        maxChars: spec.limits.maxFeedbackChars,
         diff:
           gitEnabled && gitDiff.changed
             ? { files: gitDiff.files, patch: diffPatch(workdir, treeBefore, treeAfter, ignoreGlobs) }
@@ -986,6 +1130,7 @@ export class LoopEngine {
       for (const w of iterWarnings) iterLog.warn(w);
 
       const report: IterationReport = {
+        workspaceFingerprint: treeAfter ?? createHash("sha256").update(JSON.stringify([...(contentAfter ?? [])].sort())).digest("hex"),
         iteration: i,
         agent,
         evaluations,
@@ -1008,138 +1153,69 @@ export class LoopEngine {
       }
       iterLog.info(`result: ${verdict.satisfied ? "PASS" : "not yet"} — ${verdict.reason}`);
 
+      checkSpecTamper();
+      checkEvaluatorTamper();
+      if (specTampered && specGuard === "error") return stop("spec-tampered",
+        "the agent modified the loop spec file during the run (specGuard: error) — success criteria may have been altered");
+      const validationProblem = beforeCheckTamper || validationInputsTamper();
+      if (validationProblem) return stop("evaluator-tampered", validationProblem.reason);
+      if (evaluatorTampered && evaluatorGuard === "error") return stop("evaluator-tampered",
+        `the agent modified evaluator file(s) during the run (evaluatorGuard: error): ${tamperedEvalFiles.join(", ")} — success checks may have been altered`);
+      if (autonomous && evaluatorChanges.size) return stop("verification-inconclusive", "Checks modified candidate files");
+      if (outside.length) return stop("needs-review", "Changes outside editable paths: " + outside.join(", "));
+      // Legacy runs classify cancellation on the very last failed turn as exhausted.
+      if (opts.signal?.aborted && (validationInventory || spec.profile || deadline || i + 1 < maxIterations)) {
+        return stop("aborted", "run aborted");
+      }
+      const blocker = agent.blocker ?? agent.summary?.match(/^BLOCKED:\s*(.+)$/m)?.[1];
+      if (blocker) return stop("blocked", blocker);
+      const usageMissing = (spec.limits.maxCostUsd && agent.usage?.costUsd == null) ||
+        (spec.limits.maxTokens && (agent.usage?.inputTokens == null || agent.usage.outputTokens == null));
+      if (usageMissing) {
+        const warning = "Driver usage incomplete, configured spending threshold cannot be verified";
+        if (!runWarnings.includes(warning)) runWarnings.push(warning);
+        if (autonomous) return stop("needs-review", warning);
+      }
+      const spent = budgetExceeded(totalUsage, spec.limits);
+      if (spent && verdict.satisfied) {
+        if (autonomous) return stop("budget-exceeded", spent);
+        runWarnings.push(spent);
+      }
       if (verdict.satisfied) {
-        checkSpecTamper();
-        checkEvaluatorTamper();
-        const validationTamper = validationInputsTamper();
-        if (validationTamper && !runWarnings.includes(validationTamper.reason)) {
-          runWarnings.push(validationTamper.reason);
+        if (autonomous) {
+          if (!agent.ok || agent.stopReason !== "completed" || !overallChangedFiles.size) {
+            return stop("needs-review", "No confirmed completed agent work");
+          }
+          const patch = diffContent(baselineContent!, lastContent!);
+          if (!patch.changed) return stop("needs-review", "No net candidate changes");
+          const replayDir = prepareReplay(original, workdir, baselineContent!, patch.files);
+          try {
+            const before = candidateInventory(replayDir);
+            base.replay = await this.runEvaluators(evaluators, {
+              runId, iteration: i, workdir: replayDir,
+              concurrency: spec.evaluation.concurrency, signal, log: iterLog.child("replay"),
+            });
+            if (signal?.aborted || base.replay.some(executionFailed) || !evaluateCriteria(spec.success, base.replay).satisfied ||
+                diffContent(before, candidateInventory(replayDir)).changed ||
+                diffContent(lastContent!, candidateInventory(workdir)).changed) {
+              return stop("verification-inconclusive", "Fresh-copy verification failed or changed files");
+            }
+          } finally {
+            rmSync(replayDir, { recursive: true, force: true });
+          }
         }
-        const overall = this.overallChanges(
-          workdir,
-          gitEnabled,
-          baselineTree,
-          lastTree,
-          baselineContent,
-          lastContent,
-          ignoreGlobs,
-          overallChangedFiles,
-        );
-        const warnings = [...runWarnings, ...iterWarnings];
-        // Tamper in "error" mode: the agent altered its own success criteria
-        // (the spec, or the files an evaluator runs), so a green can't be
-        // trusted — fail instead of reporting success. Spec-tamper takes
-        // precedence when both fire. Validation-input tamper is always an
-        // error (cannot be bypassed by evaluatorGuard: off).
-        const specTamperFails = specTampered && specGuard === "error";
-        const evalTamperFails = evaluatorTampered && evaluatorGuard === "error";
-        const validationTamperFails = validationTamper !== null;
-        const tamperFails = specTamperFails || evalTamperFails || validationTamperFails;
-        const tamperOutcome: LoopOutcome = specTamperFails ? "spec-tampered" : "evaluator-tampered";
-        return finish({
-          ...base,
-          outcome: tamperFails ? tamperOutcome : "success",
-          success: !tamperFails,
-          reason: specTamperFails
-            ? `the agent modified the loop spec file during the run (specGuard: error) — success criteria may have been altered`
-            : validationTamperFails
-              ? (validationTamper?.reason ??
-                "check validation inputs were modified — original validation evidence is retained")
-              : evalTamperFails
-                ? `the agent modified evaluator file(s) during the run (evaluatorGuard: error): ${tamperedEvalFiles.join(", ")} — success checks may have been altered`
-                : verdict.reason,
-          iterations,
-          totalUsage,
-          baseline,
-          changedFiles: overall.files,
-          diffStat: overall.stat || undefined,
-          warnings,
-          durationMs: Date.now() - start,
-        });
+        return stop("success", verdict.reason, [...runWarnings, ...iterWarnings]);
       }
 
-      // Unsatisfied iteration: still re-verify validation inputs and honor
-      // cancellation, including on the last permitted turn. Tamper wins over
-      // abort/budget/max-iterations; spec-tamper retains precedence.
-      if (validationInventory) {
-        checkSpecTamper();
-        checkEvaluatorTamper();
+      if (spent) {
+        iterLog.warn(spent);
+        return stop("budget-exceeded", spent);
       }
-      const iterTamper = validationInputsTamper();
-      if (iterTamper) {
-        if (!runWarnings.includes(iterTamper.reason)) runWarnings.push(iterTamper.reason);
-        const overall = this.overallChanges(
-          workdir,
-          gitEnabled,
-          baselineTree,
-          lastTree,
-          baselineContent,
-          lastContent,
-          ignoreGlobs,
-          overallChangedFiles,
-        );
-        return finish({
-          ...base,
-          outcome: specTampered && specGuard === "error" ? "spec-tampered" : "evaluator-tampered",
-          success: false,
-          reason: specTampered && specGuard === "error"
-            ? "the agent modified the loop spec file during the run (specGuard: error) — success criteria may have been altered"
-            : iterTamper.reason,
-          iterations,
-          totalUsage,
-          baseline,
-          changedFiles: overall.files,
-          diffStat: overall.stat || undefined,
-          warnings: runWarnings,
-          durationMs: Date.now() - start,
-        });
+      if (spec.profile && spec.profile !== "explore" && evaluations.some(executionFailed)) {
+        return stop("environment-error", "Check could not execute");
       }
-      if (validationInventory && opts.signal?.aborted) {
-        return finish({
-          ...base,
-          outcome: "aborted",
-          reason: "run aborted",
-          iterations,
-          totalUsage,
-          warnings: runWarnings,
-          baseline,
-          durationMs: Date.now() - start,
-        });
-      }
-
-      // Budget ceiling: the iteration didn't converge — if cumulative usage has
-      // blown the configured cost/token budget, stop now rather than fund
-      // another turn. A satisfied iteration above already returned success, so
-      // getting the result is never penalized; only further spend is capped.
-      const overBudget = budgetExceeded(totalUsage, spec.limits);
-      if (overBudget) {
-        checkSpecTamper();
-        checkEvaluatorTamper();
-        iterLog.warn(overBudget);
-        const overall = this.overallChanges(
-          workdir,
-          gitEnabled,
-          baselineTree,
-          lastTree,
-          baselineContent,
-          lastContent,
-          ignoreGlobs,
-          overallChangedFiles,
-        );
-        return finish({
-          ...base,
-          outcome: "budget-exceeded",
-          success: false,
-          reason: overBudget,
-          iterations,
-          totalUsage,
-          baseline,
-          changedFiles: overall.files,
-          diffStat: overall.stat || undefined,
-          warnings: runWarnings,
-          durationMs: Date.now() - start,
-        });
-      }
+      const progress = assessProgress(iterations, spec.limits);
+      if (progress) return stop(progress.outcome, progress.reason);
     }
 
     checkSpecTamper();
@@ -1183,7 +1259,7 @@ export class LoopEngine {
     });
     } catch (err) {
       // Preserve exception propagation for runs that have not opted in.
-      if (!spec.checkValidation) throw err;
+      if (!spec.checkValidation && !autonomous) throw err;
       return settleException(err);
     }
   }

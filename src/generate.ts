@@ -1,3 +1,5 @@
+import { classifyBaseline, type BaselineStatus } from "./core/baseline";
+import type { EvaluationResult } from "./evaluators/types";
 import { randomUUID } from "node:crypto";
 import { stringify as stringifyYaml } from "yaml";
 import { genericTask } from "./tasks/builtin";
@@ -107,26 +109,12 @@ export function specToYaml(spec: LoopSpec): string {
 }
 
 /** One evaluator's outcome from a standalone RED check. */
-export interface RedCheckEvaluation {
-  /** Instance name: the spec's `as`, falling back to `uses`. */
-  name: string;
-  /** The evaluator type (`uses`). */
-  type: string;
-  /** Did the check meet its bar? */
-  passed: boolean;
-  /** False if the evaluator could not run at all (missing binary, unknown type). */
-  ok: boolean;
-  /** Human/agent-readable feedback (or the error, when it couldn't run). */
-  feedback: string;
-  error?: string;
-}
+export type RedCheckEvaluation = EvaluationResult;
 
 export interface RedCheckResult {
-  /**
-   * True when at least one evaluator did NOT pass — i.e. the checks start RED,
-   * as an unmet requirement should. False means the checks are already GREEN
-   * (the vacuous-baseline smell) or there was nothing to run.
-   */
+  status: BaselineStatus;
+  reason: string;
+  /** True only for an executable, unmet success rule with matching evidence. */
   startsRed: boolean;
   /** True when the spec declares no evaluators, so RED can't be proven. */
   noEvaluators: boolean;
@@ -150,8 +138,7 @@ export interface RedCheckOptions {
  *
  * Evaluators run sequentially (like the engine's default concurrency of 1) so
  * checks sharing external state can't race. An evaluator that throws or can't be
- * resolved is recorded as `ok: false` and, being non-passing, still contributes
- * to a RED result — but the caller can inspect `ok` to surface a misconfiguration.
+ * resolved is recorded as `ok: false` and makes the baseline invalid.
  */
 export async function runRedCheck(spec: LoopSpec, opts: RedCheckOptions): Promise<RedCheckResult> {
   const registry = opts.registry ?? createEvaluatorRegistry();
@@ -163,11 +150,12 @@ export async function runRedCheck(spec: LoopSpec, opts: RedCheckOptions): Promis
     const name = e.as ?? e.uses;
     const type = e.uses;
 
+    const start = Date.now();
     let evaluator: Evaluator;
     try {
       evaluator = registry.get(e.uses);
     } catch (err) {
-      evaluations.push({ name, type, passed: false, ok: false, feedback: (err as Error).message, error: (err as Error).message });
+      evaluations.push({ name, type, durationMs: 0, passed: false, ok: false, feedback: (err as Error).message, error: (err as Error).message });
       continue;
     }
 
@@ -183,7 +171,8 @@ export async function runRedCheck(spec: LoopSpec, opts: RedCheckOptions): Promis
       evaluations.push({
         name,
         type,
-        passed: outcome.passed,
+        durationMs: Date.now() - start,
+        ...outcome,
         ok: outcome.ok ?? true,
         feedback: outcome.feedback,
         error: outcome.error,
@@ -192,6 +181,7 @@ export async function runRedCheck(spec: LoopSpec, opts: RedCheckOptions): Promis
       evaluations.push({
         name,
         type,
+        durationMs: Date.now() - start,
         passed: false,
         ok: false,
         feedback: `Evaluator threw: ${(err as Error).message}`,
@@ -201,8 +191,8 @@ export async function runRedCheck(spec: LoopSpec, opts: RedCheckOptions): Promis
   }
 
   const noEvaluators = evaluations.length === 0;
-  const startsRed = !noEvaluators && evaluations.some((r) => !r.passed);
-  return { startsRed, noEvaluators, evaluations };
+  const { status, reason } = classifyBaseline(spec, evaluations);
+  return { status, reason, startsRed: status === "ready", noEvaluators, evaluations };
 }
 
 export interface VerifyResult {
@@ -234,7 +224,10 @@ export async function verifySpec(spec: LoopSpec, opts: VerifyOptions): Promise<V
   const lint = lintSpec(spec, { workdir: opts.workdir, file: opts.file, known: defaultKnownPlugins() });
   const lintErrors = lint.filter((f) => f.severity === "error").length;
   const lintWarnings = lint.filter((f) => f.severity === "warn").length;
-  const red = await runRedCheck(spec, opts);
+  const red: RedCheckResult = lintErrors ? {
+    status: "inconclusive", reason: "Skipped because lint failed", evaluations: [],
+    startsRed: false, noEvaluators: !spec.evaluators.length,
+  } : await runRedCheck(spec, opts);
   const lintOk = lintErrors === 0 && !(opts.strict === true && lintWarnings > 0);
   return { lint, lintErrors, lintWarnings, red, ok: lintOk && red.startsRed };
 }

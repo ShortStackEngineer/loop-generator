@@ -102,23 +102,37 @@ function addGuardEntry(set: Set<string>, workdir: string, entry: string, budget:
  * exist yet can't be watched). Result is sorted for stable ordering.
  */
 export function resolveGuardedFiles(spec: LoopSpec, workdir: string): string[] {
+  return guardCoverage(spec, workdir).files;
+}
+
+export function guardCoverage(spec: LoopSpec, workdir: string) {
+  const warnings: string[] = [];
+  const unguarded: string[] = [];
   const set = new Set<string>();
   const budget = { n: 5000 }; // cap recursive directory scans
   for (const ev of spec.evaluators) {
-    for (const entry of ev.guard ?? []) addGuardEntry(set, workdir, entry, budget);
+    const local = new Set<string>();
+    for (const entry of ev.guard ?? []) {
+      const paths = new Set<string>();
+      addGuardEntry(paths, workdir, entry, budget);
+      if (!paths.size) warnings.push("Missing, empty or unavailable guard: " + entry);
+      for (const file of paths) local.add(file);
+    }
 
     const command = ev.options?.command;
-    if (typeof command !== "string") continue;
-    for (const token of tokenize(command)) {
+    for (const token of typeof command === "string" ? tokenize(command) : []) {
       const rel = toRel(token);
       if (!rel) continue;
       const abs = path.resolve(workdir, rel);
       if (within(workdir, abs) && isTestLikePath(rel) && existsSync(abs) && statSync(abs).isFile()) {
-        set.add(rel);
+        local.add(rel);
       }
     }
+    if (!local.size) unguarded.push(ev.as ?? ev.uses);
+    for (const file of local) set.add(file);
   }
-  return [...set].sort();
+  if (!budget.n) warnings.push("Guard scan reached the 5000-file limit");
+  return { files: [...set].sort(), warnings, unguarded };
 }
 
 /**
@@ -135,8 +149,7 @@ export function declaredEvaluatorPaths(spec: LoopSpec): string[] {
       if (rel) set.add(rel);
     }
     const command = ev.options?.command;
-    if (typeof command !== "string") continue;
-    for (const token of tokenize(command)) {
+    for (const token of typeof command === "string" ? tokenize(command) : []) {
       const rel = toRel(token);
       if (rel && isTestLikePath(rel)) set.add(rel);
     }

@@ -26,6 +26,7 @@ export const specEvaluatorSchema = z.object({
    * (directories watch their test-like files recursively). Use this when the
    * check's contract isn't obvious from the command alone.
    */
+  expectedFailure: z.string().min(1).optional(),
   guard: z.array(z.string()).optional(),
 });
 
@@ -81,6 +82,8 @@ export const loopSpecSchema = z
       })
       .default({ dir: ".", snapshot: "none", ignore: [] }),
 
+    profile: z.enum(["explore", "supervised", "autonomous"]).optional(),
+    editable: z.array(z.string().min(1)).min(1).optional(),
     requirements: z.string().min(1),
 
     driver: z.object({
@@ -95,16 +98,21 @@ export const loopSpecSchema = z
     limits: z
       .object({
         maxIterations: z.number().int().positive().default(5),
+        maxDurationMs: z.number().int().positive().max(2147483647).optional(),
+        maxStagnantIterations: z.number().int().positive().optional(),
+        maxRepeatedFailures: z.number().int().positive().optional(),
+        maxDriverErrors: z.number().int().positive().optional(),
+        maxFeedbackChars: z.number().int().min(512).optional(),
         iterationTimeoutMs: z.number().int().positive().optional(),
         /**
-         * Hard cost ceiling for the whole run, in USD. When cumulative
+         * Post-turn cost threshold for the whole run, in USD. When cumulative
          * driver-reported cost exceeds this, the loop stops with outcome
          * `budget-exceeded` instead of starting another iteration. Only
          * enforceable when the driver reports `usage.costUsd`.
          */
         maxCostUsd: z.number().positive().optional(),
         /**
-         * Hard token ceiling for the whole run, counted as cumulative input +
+         * Post-turn token threshold for the whole run, counted as cumulative input +
          * output tokens. When exceeded, the loop stops with outcome
          * `budget-exceeded`. Only enforceable when the driver reports token usage.
          */

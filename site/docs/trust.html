@@ -213,16 +213,16 @@ loopgen lint my.loop.yaml --json        <span class="c"># machine-readable findi
     <h2 id="budget">Budget ceilings</h2>
     <p>
       <code>limits.maxCostUsd</code> and <code>limits.maxTokens</code> (both
-      optional) cap a run's cumulative driver-reported usage. The engine sums
+      optional) are post-turn thresholds on driver-reported usage. The engine sums
       usage across iterations and, when a non-converging iteration pushes the
       total past a limit, stops with outcome <code>budget-exceeded</code> rather
       than funding another turn.
     </p>
     <ul>
-      <li>A satisfied iteration always reports <code>success</code> first —
-        getting the result is never penalized; only further spend is capped.</li>
+      <li>A passing turn above the threshold carries a warning. Autonomous runs
+        stop with <code>budget-exceeded</code> even on a passing turn.</li>
       <li>An un-instrumented driver that reports no usage can never trip a
-        budget.</li>
+        budget. Autonomous runs require review if configured usage is missing.</li>
       <li><code>maxTokens</code> counts input + output combined.</li>
     </ul>
   </main>

@@ -11,8 +11,8 @@ test the requirement and start RED before the agent begins:
 
 - **When a loop fits (and when it doesn't)** — best-fit tasks, poor fits, and
   the four limits no guard can eliminate.
-- **The one rule:** every check must (a) test the requirement and (b) be RED
-  before the agent starts.
+- **The one rule:** the acceptance check should fail for the intended reason.
+  Existing regression tests should pass. See [delegation](./delegation.md).
 - The six steps: pin down the goal → inspect the target repo for the *real*
   commands → decide the spec (guards, baseline, budget) → generate then edit →
   **prove it** (lint clean + checks start RED, zero agent budget) → run it.

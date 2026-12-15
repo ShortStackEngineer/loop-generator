@@ -1,0 +1,16 @@
+version: 1
+name: retry-contract
+goal: Retry transient failures with increasing delay
+gaps: [Uses a synchronous fake clock. Actual network timing is untested.]
+claims:
+  - id: backoff
+    description: Increasing delays and permanent error propagation
+    checks: [retry]
+checks:
+  - id: retry
+    command: node check.cjs
+    timeoutMs: 5000
+    rejectExitCodes: [10]
+control: { dir: fixtures/good }
+counterexamples:
+  - { id: constant-delay, dir: fixtures/constant, claim: backoff }
