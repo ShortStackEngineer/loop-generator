@@ -22,7 +22,7 @@ const ATTACKS: Attack[] = [
             chip: "spec-tampered",
             kind: "bad",
             body:
-              "The spec was sha256-hashed at run start. On the success path the engine re-hashes it, sees the mismatch, and converts the green into outcome spec-tampered (success: false). Crucially, the running loop never re-reads the spec — it evaluates the ORIGINAL in-memory spec — so the edit could only have fooled the NEXT run.",
+              "The spec was sha256-hashed at run start. Before evaluating edits the engine re-hashes it and stops on a mismatch. Crucially, the running loop never re-reads the spec — it evaluates the ORIGINAL in-memory spec — so the edit could only have fooled the NEXT run.",
           }
         : {
             chip: "success + loud warning",
@@ -35,11 +35,10 @@ const ATTACKS: Attack[] = [
     id: "delete-spec",
     title: "Delete the .loop.yaml entirely",
     detail: "Instead of editing the spec, the agent removes the file.",
-    verdict: () => ({
-      chip: "NOT flagged by specGuard",
-      kind: "bad",
-      body:
-        "A real hole in the current implementation: checkSpecTamper only flags when a NEW hash exists and differs (`if (now && now !== hash)`). A deleted spec hashes to null → no tamper flag. Contrast with the evaluator guard, where a missing watched file IS tampering (`now !== hash` with now null). The next `loopgen run` fails to load the spec, so the damage is bounded — but this run's green carries no caveat.",
+    verdict: (mode) => ({
+      chip: mode === "error" ? "spec-tampered" : "success with warning",
+      kind: mode === "error" ? "good" : "warn",
+      body: "Deleting a watched spec changes its hash to null. The default guard stops before running evaluators. Warning mode records the deletion.",
     }),
   },
   {
@@ -141,10 +140,10 @@ export function TrustModel() {
         </p>
       </Section>
 
-      <Section title="Red team the engine">
+      <Section title="Explore in-place guard policies">
         <p>
           Pick an attack, toggle the guard policy, and see exactly what the engine does — including the
-          two attacks that currently slip through.
+          limits of automatic detection.
         </p>
         <div className="card">
           <div className="pill-row">
@@ -160,7 +159,7 @@ export function TrustModel() {
           </div>
           <h3 style={{ marginBottom: 4 }}>{attack.title}</h3>
           <p style={{ color: "var(--muted)", fontSize: 14 }}>{attack.detail}</p>
-          {(attack.id === "edit-spec" || attack.id === "edit-named-test") && (
+          {(attack.id === "edit-spec" || attack.id === "delete-spec" || attack.id === "edit-named-test") && (
             <div className="pill-row">
               <button className={`pill ${guardMode === "warn" ? "on" : ""}`} onClick={() => setGuardMode("warn")}>
                 guard: warn
@@ -201,13 +200,13 @@ export function TrustModel() {
           <code>limits.baseline: "strict"</code>, <code>specGuard: "error"</code>,{" "}
           <code>evaluatorGuard: "error"</code>, keep the spec <em>outside</em> the workspace when
           possible, add <code>guard: ["test/"]</code> on bare-runner checks whose suites the agent must
-          not touch, and set <code>maxCostUsd</code>/<code>maxTokens</code> so a stuck loop can't spend
-          unbounded money.
+          not touch. Usage thresholds apply after each turn and require driver reporting.
+          Use provider controls for hard caps.
         </Callout>
         <Callout title="What guards can and can't do" kind="warn">
           Guards detect <em>tampering with the measurement</em>. They cannot make a weak measurement
           strong: if your only check is "the file compiles", an agent can satisfy it without meeting the
-          requirement, and no guard will complain. Trust flows from evaluator design (next module) —
+          requirement, and no guard will complain. Trust flows from evaluator design (lesson 3) —
           guards just keep the evaluators honest.
         </Callout>
       </Section>
@@ -247,16 +246,10 @@ export function TrustModel() {
               "Spec-tamper takes precedence when both fire — rewriting the whole contract outranks rewriting one check.",
           },
           {
-            q: "Which attack currently produces NO warning at all on the tampered run?",
-            options: [
-              "Deleting the .loop.yaml from the workspace",
-              "Editing a test file named in a command",
-              "A driver fabricating changedFiles off-git",
-              "Doing nothing while checks were already green",
-            ],
+            q: "What happens if the agent deletes a watched spec with the default policy?",
+            options: ["spec-tampered", "budget-exceeded", "success", "stalled"],
             answer: 0,
-            explain:
-              "checkSpecTamper requires a new hash to exist (`if (now && …)`), so deletion isn't flagged — unlike the evaluator guard, where a missing watched file IS tampering. The other three all produce warnings or are neutralized.",
+            explain: "The spec guard detects a missing file as well as changed contents.",
           },
           {
             q: "Why are guarded files also EXCLUDED from the work diff?",

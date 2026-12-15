@@ -1,42 +1,60 @@
-# Loop Generator Workshop
+# Build a trustworthy loop
 
-An interactive course teaching how `loop-generator` works: the engine mechanics, the trust model,
-how the LLM is prompted initially vs. each iteration, and how to design evaluators.
+[Open the workshop](https://shortstackengineer.github.io/loop-generator/course/)
+or [read the delegation guide](../docs/delegation.md). The workshop takes about
+35 minutes. Exercises run in your browser without an API key.
 
-## Run it
+One retry client carries through eight lessons.
+
+1. **Your first loop** — discover why a broken client passes a count-only test.
+2. **Define done** — set the expected delays and compare two implementations.
+3. **Break your checks** — expose hard-coded timing and a permanent-error regression.
+4. **Verify your checks** — combine a working control with faulty fixtures.
+5. **Help the agent** — edit the task and compare first-turn and retry prompts.
+6. **Delegate responsibly** — set the profile, edit scope and protected inputs.
+7. **Know when to stop** — distinguish idle runs, repeated states and blockers.
+8. **Earn your green** — repair the contract for a sustained outage. Pass the
+   challenge to download your spec, checks, fixtures and a scripted mock fix.
+
+Exercises determine completion. Optional quizzes and playgrounds let you
+explore further. Your draft and progress stay in browser storage. Resetting
+clears this workshop's draft. A direct link to a later lesson offers a way to
+load its prerequisites without marking prior exercises complete.
+
+## Run from a checkout
+
+With Node 20 or newer, run these commands at the repository root.
 
 ```bash
-npm install      # repo root first — the course imports engine source from ../src
-cd course
-npm install
-npm run dev      # local dev server
-npm run build    # typecheck (strict) + production build to dist/
+npm ci
+npm ci --prefix course
+npm --prefix course run dev
+npm --prefix course run build
+npm --prefix course test
 ```
 
-## What's inside
+The root provides the CLI, shared engine dependencies and Vitest. Pages serves
+the production bundle at `/course/` next to `/docs/`. The development server
+links to the published guides.
 
-Seven modules, each ending in a quiz (70% marks it complete; progress persists in localStorage):
+## Use the download
 
-1. **The Big Picture** — clickable architecture diagram: spec → engine → the four plug-in points.
-2. **Anatomy of a .loop.yaml** — field-by-field spec explorer + a success-criteria playground
-   running the real `evaluateCriteria` logic.
-3. **Inside the Engine Loop** — step-through simulator of six scripted runs (happy path, vacuous
-   baseline, no-op green, spec tamper, budget exceeded, max-iterations).
-4. **How the LLM Is Prompted** — live prompt builder using the exact assembly logic from
-   `src/tasks/base.ts`: system vs. initial vs. iteration-feedback prompts.
-5. **The Trust Model** — red-team playground: pick an attack, toggle guard policies, see what the
-   engine does (including the two attacks that currently slip through).
-6. **Designing Evaluators** — command/experiment evaluators in full, plus a "trustworthy or
-   fake-able?" judging game.
-7. **Capstone** — predict the outcome of six runs, then a final exam.
+Build and link this branch's CLI with `npm run build && npm link` at the repo
+root. Extract the ZIP and run these commands inside `my-first-loop/`.
 
-The demos don't call any API: `evaluateCriteria`, `buildFeedback`, and the prompt builders are
-imported directly from the engine source (`../src`, via the `@src` Vite/TS alias — see
-`src/sim/`), so everything shown is real engine behavior by construction, and the course build
-breaks if those contracts change.
+```bash
+loopgen verify task.loop.yaml
+loopgen run task.loop.yaml --report run.loop.report.json
+loopgen review run.loop.report.json
+```
 
-## Deployment
+The browser executes the same retry implementations and fake-clock checks as
+the ZIP. It shares the engine's criteria, baseline classification, prompt
+assembly, validation outcomes, guard decisions and progress detection.
+Filesystem activity, clock time and driver edits are simulated. The CLI
+executes trusted commands and replays the patch in a separate project copy.
+It retains host permissions.
 
-`.github/workflows/pages.yml` builds the course and deploys it at `/course/` alongside the docs
-site in `site/`. The course reuses the docs site's design language (palette, typography, dark code
-blocks) and cross-links with the docs pages.
+The [parity suite](./test/parity.test.ts) extracts a generated ZIP, runs its
+spec through the engine and compares outcomes, prompts, fixture evidence,
+tamper detection and stop conditions with the browser model.

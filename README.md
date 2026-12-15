@@ -7,6 +7,12 @@ that distinguish a real fix from a plausible mistake. loop-generator runs those
 checks before work begins, gives the agent feedback after each turn, and
 records the evidence behind its decision.
 
+## Choose how to learn
+
+| [Read the guide](./docs/delegation.md) | [Take the interactive workshop](https://shortstackengineer.github.io/loop-generator/course/) |
+| --- | --- |
+| Follow the CLI examples, compare profiles and look up individual settings. | Build a retry loop in eight browser exercises. Catch faulty patches and download your working project. Allow about 35 minutes. No installation or API key required. |
+
 ## Try an unattended run offline
 
 A client retries a transient error three times but waits the same amount each
@@ -224,8 +230,9 @@ agent drift *visible*; they don't eliminate them. The full fit guide is in
   pass them in; the engine — and its guards — never change. New drivers are
   gated by a conformance harness (`loopgen verify-driver`).
 - **[The interactive workshop](https://shortstackengineer.github.io/loop-generator/course/)** —
-  seven modules that run the real engine code in the browser: step through
-  scripted runs, build the prompts, red-team the guards.
+  follow one retry task from an already-passing test to an autonomous
+  contract with protected inputs, counterexamples and a runnable ZIP.
+  [Run the workshop locally](./course/README.md).
 
 ## Examples
 

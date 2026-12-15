@@ -50,10 +50,7 @@
     </p>
 
     <div class="callout">
-      <strong>New to the concepts?</strong> The interactive workshop builds the
-      mental model first — clickable architecture, a step-through engine
-      simulator, quizzes: <a href="../course/#/big-picture">start with
-      Module 1 · The Big Picture</a>.
+      <strong>Learn by doing.</strong> Start with <a href="../course/#/big-picture">Your first loop</a>. Watch a weak test pass, then make it catch the bug. Finish with a <a href="../course/#/capstone">downloadable project</a>.
     </div>
 
     <h2 id="delegate">Try a bounded task</h2>
@@ -139,12 +136,12 @@ npm run loopgen -- run examples/building-blocks/opencode-feature.loop.yaml</code
 npm run loopgen -- generate -i --verify  <span class="c"># …and prove it's lint-clean + starts RED</span>
 npm run loopgen -- run my-loop.loop.yaml</code></pre>
     <p>
-      <code>--verify</code> encodes the authoring contract: after writing the
-      spec it lints it and runs the checks once with no agent turns, confirming
-      they start <span class="pill red">RED</span> — a green check before any
-      work probably doesn't test the requirement. Exit codes match
-      <code>lint</code>: <code>2</code> on lint errors, <code>1</code> on a
-      vacuous/GREEN check set, else <code>0</code>.
+      <code>generate --verify</code> lints the generated spec and checks the
+      baseline without an agent. It exits with <code>2</code> for lint errors
+      or <code>1</code> for failed verification. Confirm that the new behavior
+      fails for the expected reason and regression checks still pass. Use
+      <code>loopgen verify</code> on an existing spec to include preflight and
+      configured fixture validation.
     </p>
     <p>
       Add <code>--trace &lt;file&gt;</code> to any run to write a JSONL

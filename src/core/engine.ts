@@ -29,7 +29,9 @@ import {
   type TreeDiff,
 } from "./workspace";
 import { classifyBaseline, executionFailed, type BaselineStatus } from "./baseline";
-import { allowed, candidateInventory, prepareReplay, copyCandidate, effectiveSpec, policyErrors } from "./policy";
+import { candidateInventory, prepareReplay, copyCandidate } from "./policy";
+import { allowed, effectiveSpec, integrityOutcome, policyErrors, reportedBlocker } from "./rules";
+import { buildTurnPrompt } from "./turn-prompt";
 import { assessProgress } from "./progress";
 import { guardCoverage } from "./evaluator-guard";
 import { writeChallengePacket } from "./challenge";
@@ -915,19 +917,10 @@ export class LoopEngine {
       const iterLog = log.child(`iter${i}`);
       iterLog.info(`starting iteration ${i + 1}/${maxIterations}`);
 
-      const context = i === 0
-        ? baseline ? "Baseline before any edits:\n" + buildFeedback(baseline.evaluations, baseline, { maxChars: spec.limits.maxFeedbackChars }).text : ""
-        : taskType.buildIterationPrompt(spec, feedback!);
-      const prompt = [
-        initial, initial.includes(spec.requirements.trim()) ? "" : spec.requirements,
-        spec.editable ? "Editable paths: " + spec.editable.join(", ") : "",
-        guardedRels.length ? "Protected inputs: " + guardedRels.slice(0, 80).join(", ") + (guardedRels.length > 80 ? " (partial list)" : "") : "",
-        `Iterations left including this one: ${maxIterations - i}`,
-        spec.limits.maxCostUsd ? `Cost threshold $${spec.limits.maxCostUsd}, reported $${totalUsage.costUsd ?? 0}` : "",
-        spec.limits.maxTokens ? `Token threshold ${spec.limits.maxTokens}, reported ${(totalUsage.inputTokens ?? 0) + (totalUsage.outputTokens ?? 0)}` : "",
-        spec.limits.maxDurationMs ? `Time left: ${Math.max(0, spec.limits.maxDurationMs - (Date.now() - start))} ms` : "",
-        context,
-      ].filter(Boolean).join("\n\n");
+      const prompt = buildTurnPrompt({
+        spec, taskType, initial, iteration: i, maxIterations, guardedRels, totalUsage,
+        elapsedMs: Date.now() - start, baseline, feedback,
+      });
 
       const signal = iterationSignal(opts.signal, spec.limits.iterationTimeoutMs);
       const treeBefore = gitEnabled ? lastTree : null;
@@ -1067,7 +1060,7 @@ export class LoopEngine {
         evaluatorTampered = true;
         tamperedEvalFiles = [protectedAddition];
       }
-      const unsafe = (specTampered && specGuard === "error") || (evaluatorTampered && evaluatorGuard === "error") || beforeCheckTamper;
+      const unsafe = integrityOutcome(spec.limits, specTampered, evaluatorTampered) || beforeCheckTamper;
       const evaluations = unsafe || outside.length || opts.signal?.aborted ? [] : await this.runEvaluators(evaluators, {
         runId,
         iteration: i,
@@ -1167,7 +1160,7 @@ export class LoopEngine {
       if (opts.signal?.aborted && (validationInventory || spec.profile || deadline || i + 1 < maxIterations)) {
         return stop("aborted", "run aborted");
       }
-      const blocker = agent.blocker ?? agent.summary?.match(/^BLOCKED:\s*(.+)$/m)?.[1];
+      const blocker = reportedBlocker(agent);
       if (blocker) return stop("blocked", blocker);
       const usageMissing = (spec.limits.maxCostUsd && agent.usage?.costUsd == null) ||
         (spec.limits.maxTokens && (agent.usage?.inputTokens == null || agent.usage.outputTokens == null));

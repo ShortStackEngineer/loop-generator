@@ -1,62 +1,29 @@
-/** Tiny localStorage-backed progress store (per-module quiz completion). */
+import { z } from "zod";
+import { settings, starter } from "./lab/model";
 
-const KEY = "loopgen-course-progress-v1";
+const key = "loopgen-retry-workshop-v2";
+const schema = z.object({
+  draft: settings,
+  completed: z.array(z.number().int().min(0).max(7)),
+  current: z.number().int().min(0).max(7),
+});
+export type Progress = z.infer<typeof schema>;
+export const empty: Progress = { draft: starter, completed: [], current: 0 };
 
-export interface Progress {
-  /** moduleId -> best quiz score as a fraction 0..1 (1 = completed). */
-  quizzes: Record<string, number>;
-  /** moduleIds the learner marked as read/visited. */
-  visited: string[];
-}
-
-function load(): Progress {
+export function load(): Progress {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw) as Progress;
+    const parsed = schema.parse(JSON.parse(localStorage.getItem(key) ?? "null"));
+    return { ...parsed, completed: [...new Set(parsed.completed)] };
   } catch {
-    /* ignore */
+    return empty;
   }
-  return { quizzes: {}, visited: [] };
 }
 
-let state = load();
-const listeners = new Set<() => void>();
-
-function save() {
+export function save(progress: Progress) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(key, JSON.stringify(progress));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
-  listeners.forEach((l) => l());
-}
-
-export function getProgress(): Progress {
-  return state;
-}
-
-export function recordQuiz(moduleId: string, score: number) {
-  const prev = state.quizzes[moduleId] ?? 0;
-  state = { ...state, quizzes: { ...state.quizzes, [moduleId]: Math.max(prev, score) } };
-  save();
-}
-
-export function recordVisit(moduleId: string) {
-  if (state.visited.includes(moduleId)) return;
-  state = { ...state, visited: [...state.visited, moduleId] };
-  save();
-}
-
-export function isModuleDone(moduleId: string): boolean {
-  return (state.quizzes[moduleId] ?? 0) >= 0.7;
-}
-
-export function resetProgress() {
-  state = { quizzes: {}, visited: [] };
-  save();
-}
-
-export function subscribe(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
 }
