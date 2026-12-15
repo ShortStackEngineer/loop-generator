@@ -82,4 +82,11 @@ export const lessons: Lesson[] = [
     intro:
       "A new outage lasts longer than three retries. The client must stop and propagate the last error. Run the challenge, inspect what escapes and repair your contract.",
   },
+  {
+    id: "challenge",
+    title: "Break a passing solution",
+    minutes: 6,
+    doc: "challenge.html",
+    intro: "The client must throw the last error after four failed attempts. Can you prove which one it threw?",
+  },
 ];

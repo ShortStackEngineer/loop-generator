@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { lessons } from "./modules";
 import { empty, load, save } from "./progress";
 import { Assisted } from "./lab/Assisted";
 import { Lab } from "./lab/Lab";
 import { prerequisites, type Draft } from "./lab/model";
+
+const ChallengeLesson = lazy(() => import("./lab/ChallengeLesson"));
 
 function route(fallback: number) {
   const index = lessons.findIndex((m) => "#/" + m.id === location.hash);
@@ -26,6 +28,8 @@ export function App() {
   const Extra = lesson.extra?.[1];
   const done = completed.includes(current);
   const next = lessons[current + 1];
+  const bonus = lesson.id === "challenge";
+  const core = lessons.filter(m => m.id !== "challenge");
   useEffect(() => {
     setStored(save(state));
   }, [state]);
@@ -93,11 +97,11 @@ export function App() {
           <div className="rail-head">
             <strong>Build a trustworthy loop</strong>
             <div className="track">
-              {lessons.map((m, i) => (
+              {core.map((m, i) => (
                 <i key={m.id} className={completed.includes(i) ? "filled" : ""} />
               ))}
             </div>
-            <small>{completed.length} of 8 complete · 36 min workshop</small>
+            <small>{completed.filter(i => i < core.length).length} of {core.length} complete · 36 min workshop</small>
           </div>
           <nav aria-label="Workshop lessons">
             {lessons.map((m, i) => (
@@ -110,7 +114,7 @@ export function App() {
                 <span className={completed.includes(i) ? "number earned" : "number"}>
                   {completed.includes(i) ? "✓" : i + 1}
                 </span>
-                {m.title}
+                {m.id === "challenge" ? <span><small>Optional</small><br />{m.title}</span> : m.title}
               </a>
             ))}
           </nav>
@@ -121,7 +125,7 @@ export function App() {
         </aside>
         <main tabIndex={-1} key={lesson.id + revision}>
           <div className="eyeline">
-            <span>Lesson 0{current + 1} / 08</span> <b>·</b> {lesson.minutes} min
+            <span>{bonus ? "Optional · 09" : `Lesson 0${current + 1} / 08`}</span> <b>·</b> {lesson.minutes} min
             <a href={guideBase + lesson.doc}>Read the guide ↗</a>
           </div>
           <h1>{lesson.title}</h1>
@@ -141,12 +145,12 @@ export function App() {
           </div>
           {state.assisted ? (
             <p className="hint">
-              Scripted practice · No model calls. Both paths share your draft and progress.
+              Scripted practice · No model calls. {bonus ? "This example leaves your draft intact." : "Both paths share your draft and progress."}
             </p>
           ) : (
             <p className="intro">{lesson.intro}</p>
           )}
-          {current >= 2 && (current < 7 || state.assisted) && !completed.includes(current - 1) && !done && (
+          {!bonus && current >= 2 && (current < 7 || state.assisted) && !completed.includes(current - 1) && !done && (
             <details className="catchup">
               <summary>Joining at this lesson?</summary>
               <p>
@@ -164,7 +168,11 @@ export function App() {
               </button>
             </details>
           )}
-          {state.assisted ? (
+          {bonus ? (
+            <Suspense fallback={<p role="status">Loading the retry example…</p>}>
+              <ChallengeLesson assisted={state.assisted} done={done} complete={complete} draft={draft} />
+            </Suspense>
+          ) : state.assisted ? (
             <Assisted index={current} draft={draft} update={update} complete={complete} done={done} />
           ) : (
             <Lab index={current} draft={draft} update={update} complete={complete} done={done} />
@@ -173,7 +181,7 @@ export function App() {
             <span aria-live="polite">{done ? "✓ Exercise complete" : "Try the exercise above"}</span>
             {next && (
               <a className={done ? "btn" : "skip"} href={"#/" + next.id}>
-                {done ? "Next" : "Preview"} · {next.title} →
+                {next.id === "challenge" ? "Optional" : done ? "Next" : "Preview"} · {next.title} →
               </a>
             )}
             {!next && <a href="#/big-picture">Back to the first loop ↑</a>}

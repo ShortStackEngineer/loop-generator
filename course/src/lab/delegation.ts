@@ -89,6 +89,11 @@ export const reviews = [
       "Audit the loop for a sustained outage. Show any escaping patch, strengthen the contract and verify again.",
     proposal: "I’ve tested eventual success and permanent errors. Is this ready for a prolonged outage?",
   },
+  {
+    skill: "author-loop",
+    request: "Find an executable counterexample to a passing retry client and propose a guarded regression.",
+    proposal: "The client threw an error after four attempts. I’d accept it.",
+  },
 ] as const;
 
 export function revision(index: number, d: Draft): Partial<Draft> {
@@ -172,6 +177,7 @@ const instructions = [
   "Propose protected inputs, editable paths and a profile. Explain replay prerequisites.",
   "Diagnose the available evidence. Recommend when to stop and which decisions to escalate.",
   "Audit the contract for an untested edge case. Strengthen the checks and verify again.",
+  "Challenge a passing implementation. Show the probe, replay evidence and a plan to validate the regression.",
 ];
 
 export function localPrompt(index: number, goal: string) {

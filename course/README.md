@@ -24,6 +24,13 @@ One retry client carries through eight lessons.
 8. **Earn your green** — repair the contract for a sustained outage. Pass the
    challenge to download your spec, checks, fixtures and a scripted mock fix.
 
+**Optional lesson 9 · [Break a passing solution](https://shortstackengineer.github.io/loop-generator/course/#/challenge)**
+takes another six minutes. Distinguish the first error from the last,
+replay a repair and validate a promoted regression. This separate exercise
+leaves the eight-lesson draft and download intact. Its ZIP includes the
+[offline example](../examples/retry-challenge/README.md) and a strengthened
+version. Use each folder’s README to run it locally.
+
 Exercises determine completion. Optional quizzes and playgrounds let you
 explore further. Your draft and progress stay in browser storage. Resetting
 clears this workshop's draft. A direct link to a later lesson offers a way to
