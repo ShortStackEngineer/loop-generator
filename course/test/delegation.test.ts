@@ -53,6 +53,12 @@ describe("skill-assisted workshop", () => {
     save({ ...load(), assisted: false });
     expect(load()).toMatchObject({ draft: starter, assisted: false });
   });
+  it("restores optional completion without changing the eight core lessons", () => {
+    const progress = { current: 8, completed: [0, 7, 8], draft: starter, assisted: false };
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(progress) });
+    expect(load()).toEqual(progress);
+    expect(lessons[8]?.id).toBe("challenge");
+  });
   it("requires both outage repairs before the same project can be exported", () => {
     expect(canAccept(3, { ...starter, ...revision(3, starter) })).toBe(false);
     let d = starter;

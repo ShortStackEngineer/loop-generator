@@ -31,6 +31,7 @@ export function project(files) {
   const result = {
     "task.loop.yaml": json(spec),
     "checks.yaml": json(manifest),
+    "binding.mjs": files["binding.mjs"],
     "bind.mjs": files["bind.mjs"],
     "README.md": files["README.md"],
   };

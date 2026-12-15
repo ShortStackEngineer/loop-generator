@@ -5,7 +5,7 @@ import { TakeHome, type Props } from "./Lab";
 import { contract, grade, starter } from "./model";
 import { canAccept, evidence, localPrompt, reviews, revision } from "./delegation";
 
-function TryLocally({ index, draft }: Props) {
+export function TryLocally({ index, draft }: Pick<Props, "index" | "draft">) {
   const [goal, setGoal] = useState(draft.requirements);
   const [status, setStatus] = useState("");
   const text = localPrompt(index, goal);
