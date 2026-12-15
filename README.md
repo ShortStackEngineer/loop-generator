@@ -1,99 +1,73 @@
 # loop-generator
 
-**Write the definition of done. Any agent does the work. You get the receipt.**
+**Delegate a coding task. Check the result before you accept it.**
 
-loop-generator is a definition-of-done engine for coding agents. You write the
-checks — tests, type checks, a metric with a threshold — that are RED today and
-go GREEN only when the work is really finished. Claude, Grok, Copilot, or a
-local model works until they pass. And the run ends in a report you can hand
-to a reviewer, not the agent's word that it's done.
+Describe the behavior you need, give the agent a workspace, and choose checks
+that distinguish a real fix from a plausible mistake. loop-generator runs those
+checks before work begins, gives the agent feedback after each turn, and
+records the evidence behind its decision.
 
-```
-$ npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml
+## Try an unattended run offline
 
-[loopgen] running baseline evaluation (no agent) — disable with limits.baseline: false
-[loopgen:iter0] starting iteration 1/5
-  iter 1: retry — agent ok — ✗ answer-check · 1 file(s)
-[loopgen:iter0] result: not yet — failing: answer-check
-[loopgen:iter1] starting iteration 2/5
-  iter 2: PASS — agent ok — ✓ answer-check · 1 file(s)
-[loopgen:iter1] result: PASS — all checks passed
-
-✓ SUCCESS — mock-demo
-outcome: success — all checks passed
-baseline: checks fail as expected — failing: answer-check
-iterations: 2, time: 0.0s
-changed: 1 file(s)
-```
-
-That's the offline demo — no API key, a scripted `mock` agent — and it is the
-shape of the whole product: a check fails, the agent gets the failure back, the
-check passes, and the run ends in an outcome you didn't have to take on faith.
-(Abridged: the real run also prints a warning that its workspace isn't a git
-repo, so change detection fell back to content hashes and there's no unified
-diff. That caveat is part of the receipt — a thinner receipt says so.)
-
-**Docs:** the full detail lives at
-**<https://shortstackengineer.github.io/loop-generator/>** — this README is the
-short version.
-
-## How it works
-
-```
-.loop.yaml ─► drive agent ─► audit work ─► run checks ─► fold feedback ─► LoopReport
- task+checks    any backend   diff+guards   the gate      + last diff      the verdict
-```
-
-**You write what done means.** A `.loop.yaml` is the contract: the task, the
-workspace the agent may edit, and the checks that must go from RED to GREEN. If
-you can't write a check that's red today and green only when the requirement is
-met, the work isn't ready for an agent yet — and `loopgen lint` plus
-`--verify` tell you that before a token is spent.
-
-**Any agent grinds toward it.** The agent is a plug-in, held to the same
-contract whichever one you pick: `claude-agent-sdk`, `grok`, `github-copilot`,
-`opencode` (including local models), or the scripted `mock`. Each round it sees
-which checks still fail and what it changed last time, and tries again until
-the checks pass or the budget runs out.
-
-**You get the report.** A run ends in a `LoopReport`, not a claim. It shows
-what the agent changed, which checks it passed, what it cost, and whether
-anything it wasn't allowed to touch was touched. If the green wasn't earned, the
-report says so in one word — `baseline-vacuous`, `spec-tampered`,
-`evaluator-tampered`, `budget-exceeded` — and says why.
-
-## Why the green is earned
-
-Reward hacking isn't hypothetical: [frontier coding models have been caught
-special-casing tests, hard-coding expected values, and editing the very test
-files that grade them](https://www.anthropic.com/research/emergent-misalignment-reward-hacking).
-Most loop runners take the agent's word for it. This one treats every green as
-a claim to be checked — and the report tells you what it checked.
-
-All of it is on by default. The one thing you have to add yourself is a spend
-ceiling, because only you know the number.
-
-| The report can tell you… | How | If it isn't true |
-|--------------------------|-----|------------------|
-| The checks were RED before the work began | Baseline evaluation (`baseline: strict`, default) | run fails before any agent turn: `baseline-vacuous` |
-| The tests the checks run were not edited | Evaluator-integrity guard (hash-watched; `error`, default) | run fails: `evaluator-tampered` |
-| The success criteria were not rewritten | Spec-integrity guard (hash-watched; `error`, default) | run fails: `spec-tampered` |
-| Real files changed, not just build output | Workspace change detection (git-index diff) | warning on the green run |
-| The agent actually finished its last turn | Honest `stopReason` from the driver | warning on the green run |
-| Spend stayed under a ceiling you set | `maxCostUsd` / `maxTokens` (opt-in) | run stops: `budget-exceeded` |
-
-Each guard can be loosened per spec — `baseline: false` when your checks have
-side effects that must not run twice, `warn` when you want the caveat without
-the failure — and the report says which posture the run used.
-
-"Done" is a rule over *your* check results, never the model's opinion. How each
-guard works — and where each has honest limits — is in
-[why the green is earned](https://shortstackengineer.github.io/loop-generator/docs/trust.html).
-
-## Install
+A client retries a transient error three times but waits the same amount each
+time. The [retry example](./examples/retry/retry.loop.yaml) requires delays of
+100, 200 and 400 ms. It also checks that permanent errors still propagate
+immediately. From a checkout with Node 20 or newer, run
 
 ```bash
 npm install
+npm run loopgen -- verify examples/retry/retry.loop.yaml
+npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
+npm run loopgen -- review retry.loop.report.json
+```
+
+**What to look for** — verification accepts a known-good fixture, rejects a
+constant-delay implementation and finds the expected failure in the starting
+code. A scripted mock makes the edit in a temporary project copy. The engine
+replays the patch against the original checks in another copy. Review the
+candidate path in the report. The source stays untouched, so you can rerun
+this example.
+
+The result covers the supplied cases. The example uses a fake clock and
+leaves real network behavior untested.
+
+## Write a loop for your own project
+
+1. Run `loopgen init path/to/project` to draft a supervised loop. Fill in
+   the acceptance check, good and bad fixtures, and expected diagnostic.
+   Choose a real driver or script the mock.
+2. Run `loopgen verify path/to/project/loop-contract/task.loop.yaml`.
+   Confirm that the acceptance check fails for the intended reason and
+   regression checks pass. Review the protected files and effective limits.
+3. Run `loopgen run path/to/project/loop-contract/task.loop.yaml --report run.loop.report.json`.
+   Supervised runs edit the workspace directly. Start from a clean checkout.
+4. Run `loopgen review run.loop.report.json` to inspect the outcome, changes,
+   limitations and remaining failures.
+
+After `npm run build && npm link`, use `loopgen` directly. From this checkout,
+`npm run loopgen --` runs the source CLI.
+
+## Choose how much to delegate
+
+| Profile | Use it for | What the engine requires |
+|---|---|---|
+| `explore` or omitted | Iterating on a check | Configurable baseline and guards, strict by default |
+| `supervised` | A task you can review in place | Strict baseline, named failure evidence, integrity guards and progress limits |
+| `autonomous` | A self-contained task in a project copy | Supervised controls, explicit edit scope, protected and fixture-validated commands, timeouts and clean replay |
+
+**Trust boundary** — commands and drivers run with your host permissions.
+A project copy separates normal edits from your checkout. Use a separate
+sandbox for untrusted code. Cost and token thresholds are checked after a
+turn and depend on driver reporting. A turn can overshoot.
+
+Read the [delegation guide](./docs/delegation.md) for exact limits, recovery
+and promotion, the [authoring guide](https://shortstackengineer.github.io/loop-generator/docs/authoring.html)
+for check design, and the [spec reference](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#spec)
+for driver and evaluator options.
+
+## Configure a driver
+
+```bash
 # The Claude Agent SDK, Grok Build CLI, GitHub Copilot CLI, and opencode are optional backends.
 # For real agent runs, set credentials for the driver you use:
 export ANTHROPIC_API_KEY=...   # for claude-agent-sdk (or Claude login / Bedrock / Vertex)
@@ -123,7 +97,7 @@ Studio shows up as a preflight warning. loop-generator will not grow an
 in-tree HTTP coding agent — if you need to own the tool loop, that is a
 separate project.
 
-## Quick start
+## More offline examples
 
 Run the offline demo (no API key needed; it uses the scripted `mock` driver):
 
@@ -153,57 +127,24 @@ classify as errors. Details: [Validating the checks](./docs/check-validation.md)
 evidence before an ordinary `loopgen run`, set `checkValidation.manifest` on
 the spec ([inside a loop](./docs/check-validation-integration.md)).
 
-Write a loop of your own and run it:
+## The contract
 
-```bash
-npm run loopgen -- generate -i --verify   # interactive; proves it's lint-clean + starts RED
-npm run loopgen -- run my-loop.loop.yaml
-npm run loopgen -- run my-loop.loop.yaml --trace trace.jsonl   # + a full execution trace
-```
-
-`--verify` encodes the authoring contract: after writing the spec it lints it
-and runs the checks once with no agent turns, confirming they start **RED** — a
-green check before any work probably doesn't test the requirement.
-
-(After `npm run build && npm link` — or a global install — use the `loopgen`
-binary directly instead of `npm run loopgen -- <args>`.)
-
-## The spec
+The [runnable spec](./examples/retry/retry.loop.yaml) uses this evaluator.
 
 ```yaml
-version: 1
-name: add-retry-to-fetchUser
-task: { type: function }
-stack: { language: typescript, packageManager: npm }
-workspace:
-  dir: ./target          # the directory the agent edits (relative to this file)
-requirements: |
-  Add exponential backoff (max 3 retries) to fetchUser(). Keep the signature.
-driver:
-  uses: claude-agent-sdk
-  options: { model: claude-opus-4-8, maxTurns: 30 }
 evaluators:
   - uses: command
-    as: tests
-    options: { command: npm test }
-  - uses: command
-    as: typecheck
-    options: { command: npx tsc --noEmit }
-success:
-  type: all-pass         # all evaluators must pass
-limits:
-  maxIterations: 6
-  baseline: strict       # fail if the checks were already green before any work
-  specGuard: error       # fail if the agent edits this spec
-  evaluatorGuard: error  # fail if the agent edits a check's test files
-  maxCostUsd: 5.0        # stop (budget-exceeded) past this cumulative spend
+    as: retry
+    guard: [check.cjs]
+    expectedFailure: expected delays 100,200,400
+    options: { command: node check.cjs, timeoutMs: 5000 }
 ```
 
-The three guard lines are the schema defaults, spelled out; `loopgen generate`
-writes them so the spec reads as a contract without consulting the docs. Drop
-`baseline` to `false` only when your checks have side effects that must not run
-twice. Every field, evaluator option, and success rule is documented in
-[the spec reference](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#spec).
+The guard watches the named file. A suite command like `npm test` alone
+doesn't identify the tests, package scripts or configuration it runs. List
+those inputs explicitly. The [fixture manifest](./examples/retry/checks.yaml)
+uses exit code 10 for a rejected implementation so a crash exiting 1 is
+treated as an error during validation.
 
 ## From one loop to a whole app
 

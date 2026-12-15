@@ -51,9 +51,9 @@ describe("engine resolution + preflight paths", () => {
       limits: { maxIterations: 1 },
     });
     const report = await engine().run(spec, { baseDir: workdir, skipPreflight: true });
-    // It runs, but the evaluator throws on parse → ok:false, never satisfied.
-    expect(report.outcome).toBe("max-iterations");
-    expect(report.iterations[0]!.evaluations[0]!.ok).toBe(false);
+    expect(report.outcome).toBe("invalid-baseline");
+    expect(report.iterations).toHaveLength(0);
+    expect(report.baseline?.evaluations[0]!.ok).toBe(false);
   });
 
   it("reports task validation errors", async () => {

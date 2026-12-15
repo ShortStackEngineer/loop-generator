@@ -50,11 +50,13 @@ function reportVerify(spec: LoopSpec, workdir: string, result: VerifyResult): nu
       const status = e.passed ? "✓ pass" : e.ok ? "✗ fail" : "✗ could not run";
       console.log(`    ${status}: ${e.name}`);
     }
-    if (result.red.startsRed) {
-      console.log("    ✓ checks start RED as expected — at least one fails before any agent work");
+    if (result.red.status === "broken" || result.red.status === "inconclusive") {
+      console.log(`    ✗ ${result.red.status} — ${result.red.reason}`);
+    } else if (result.red.startsRed) {
+      console.log("    ✓ checks start RED as expected — success criteria unmet before any agent work");
     } else {
       console.log(
-        "    ⚠ ALL checks already PASS before any agent work — they probably do not test the requirement (vacuous baseline)",
+        "    ⚠ Success criteria already PASS before any agent work — they probably do not test the requirement (vacuous baseline)",
       );
     }
   }

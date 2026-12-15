@@ -61,6 +61,12 @@
       Inside the Engine Loop</a>.
     </div>
 
+    <p>Start with <code>loopgen review run.loop.report.json</code>.
+      For <code>invalid-baseline</code>, fix the check or its expected evidence.
+      For <code>blocked</code>, <code>stalled</code> or <code>oscillating</code>,
+      inspect the last failures and resolve the decision or repeated state.
+      Treat <code>needs-review</code> and <code>verification-inconclusive</code>
+      as incomplete evidence. Inspect the candidate and replay before accepting edits.</p>
     <h2 id="mindset">The mindset</h2>
     <ul>
       <li><strong>The checks are the contract.</strong> A run "passes" only if

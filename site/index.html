@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>loop-generator — write the definition of done, any agent does the work, you get the receipt</title>
+<title>loop-generator — delegate coding tasks with verifiable outcomes</title>
 <meta name="description" content="A definition-of-done engine for coding agents. You write the checks; Claude, Grok, Copilot, or a local model works until they pass; the run ends in a report you can hand to a reviewer — not the agent's word that it's finished.">
 <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -29,11 +29,11 @@
 <section class="hero">
   <div class="wrap">
     <div class="kicker">A definition-of-done engine for coding agents</div>
-    <h1>Write the definition of done.<br>Any agent does the work.<br><span class="green">You get the receipt.</span></h1>
+    <h1>Delegate a coding task.<br><span class="green">Check the result before you accept it.</span></h1>
     <p class="lead">
-      You write the checks; Claude, Grok, Copilot, or a local model works until
-      they pass; and the run ends in a report you can hand to a reviewer — not
-      the agent's word that it's finished.
+      Test your checks against a plausible mistake. Give your agent the
+      failure evidence and a bounded workspace. Review the changes, what
+      passed and what still needs your judgment.
     </p>
     <div class="cta-row">
       <a class="btn primary" href="docs/getting-started.html">Get started</a>
@@ -163,8 +163,8 @@ changed: 1 file(s)</code></pre>
       special-casing tests, hard-coding expected values, and editing the very
       test files that grade them</a>. Most loop runners take the agent's word
       for it. This one treats every green as a claim to be checked — and the
-      report tells you what it checked. All of it is on by default; the one thing
-      you add yourself is a spend ceiling, because only you know the number.
+      report tells you what it checked. Review the files each guard covers with <code>loopgen verify</code>.
+      Choose a profile and limits before leaving a run unattended.
     </p>
     <div class="threat">
       <div class="card">
@@ -296,6 +296,7 @@ changed: 1 file(s)</code></pre>
 <span class="k">evaluators:</span>
   - <span class="k">uses:</span> command
     <span class="k">as:</span> tests
+    <span class="k">guard:</span> [test, package.json]
     <span class="k">options:</span> { command: npm test }
   - <span class="k">uses:</span> command
     <span class="k">as:</span> typecheck
@@ -313,8 +314,7 @@ changed: 1 file(s)</code></pre>
     - <span class="k">uses:</span> otlp           <span class="c"># stream the run as spans to any OTLP collector</span>
       <span class="k">options:</span> { endpoint: http://localhost:4318/v1/traces }</code></pre>
     <p style="color:var(--ink-soft); font-size:0.95rem">
-      The guards are three lines of YAML. Everything after that is the engine's
-      problem — including proving it to whoever reads the report.
+      List the actual test paths and configuration for your project. A suite command alone does not identify protected files.
     </p>
   </div>
 </section>
@@ -465,7 +465,7 @@ changed: 1 file(s)</code></pre>
 
 <footer class="site-footer">
   <div class="inner">
-    <span>loop-generator — write the definition of done, any agent does the work, you get the receipt.</span>
+    <span>loop-generator — delegate coding tasks with verifiable outcomes.</span>
     <span>
       <a href="docs/trust.html">Why the green is earned</a> ·
       <a href="docs/getting-started.html">Docs</a> ·

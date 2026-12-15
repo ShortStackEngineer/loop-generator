@@ -33,14 +33,28 @@ export interface FeedbackDiff {
 export function buildFeedback(
   results: EvaluationResult[],
   verdict: CriteriaVerdict,
-  opts: { maxCharsPerCheck?: number; diff?: FeedbackDiff } = {},
+  opts: { maxCharsPerCheck?: number; maxChars?: number; previous?: EvaluationResult[]; diff?: FeedbackDiff } = {},
 ): FeedbackSummary {
   const maxPer = opts.maxCharsPerCheck ?? DEFAULT_MAX_FEEDBACK_CHARS;
   const failing = results.filter((r) => !r.passed);
+  const previouslyPassed = new Set(opts.previous?.filter(r => r.passed).map(r => r.name));
+  failing.sort((a, b) => Number(previouslyPassed.has(b.name)) - Number(previouslyPassed.has(a.name)));
   const passing = results.filter((r) => r.passed);
 
   const lines: string[] = [];
   lines.push(`Overall: ${verdict.satisfied ? "PASS" : "NOT YET"} — ${verdict.reason}`);
+
+  if (failing.length) {
+    lines.push("");
+    lines.push("## Failing checks (fix these)");
+    for (const r of failing) {
+      lines.push("");
+      lines.push(`### ${previouslyPassed.has(r.name) ? "Regression: " : ""}${r.name} [${r.type}]${r.ok ? "" : " (could not run)"}`);
+      if (typeof r.score === "number") lines.push(`score: ${r.score}`);
+      if (r.error) lines.push(`error: ${r.error}`);
+      lines.push(truncate(r.feedback.trim() || "(no detail)", maxPer));
+    }
+  }
 
   if (opts.diff && opts.diff.files.length) {
     lines.push("");
@@ -55,18 +69,6 @@ export function buildFeedback(
     }
   }
 
-  if (failing.length) {
-    lines.push("");
-    lines.push("## Failing checks (fix these)");
-    for (const r of failing) {
-      lines.push("");
-      lines.push(`### ${r.name} [${r.type}]${r.ok ? "" : " (could not run)"}`);
-      if (typeof r.score === "number") lines.push(`score: ${r.score}`);
-      if (r.error) lines.push(`error: ${r.error}`);
-      lines.push(truncate(r.feedback.trim() || "(no detail)", maxPer));
-    }
-  }
-
   if (passing.length) {
     lines.push("");
     lines.push("## Passing checks (keep these green)");
@@ -76,10 +78,13 @@ export function buildFeedback(
     }
   }
 
+  const maxChars = opts.maxChars ?? 16000;
+  const text = lines.join("\n");
   return {
+    maxChars,
     passed: verdict.satisfied,
     reason: verdict.reason,
-    text: lines.join("\n"),
+    text: text.length <= maxChars ? text : text.slice(0, maxChars - 32) + "\n… see full run report",
     evaluations: results,
   };
 }

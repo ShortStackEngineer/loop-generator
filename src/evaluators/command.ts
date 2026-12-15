@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import { runCheckCommand } from "../check-validation/exec";
 import { runCommand, tail } from "../core/exec";
 import { preflightFail, preflightOk } from "../core/preflight";
 import type { EvaluationContext, EvaluationOutcome, Evaluator } from "./types";
@@ -59,7 +60,9 @@ export const commandEvaluator: Evaluator = {
 
     let result;
     try {
-      result = await runCommand(opts.command, {
+      result = opts.timeoutMs ? await runCheckCommand(opts.command, {
+        cwd, env: opts.env, timeoutMs: opts.timeoutMs, signal: ctx.signal,
+      }) : await runCommand(opts.command, {
         cwd,
         env: opts.env,
         timeoutMs: opts.timeoutMs,

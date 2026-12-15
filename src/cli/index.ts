@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { registerWorkflow } from "./workflow";
 import { Command } from "commander";
 import { registerGenerate } from "./generate";
 import { registerRun } from "./run";
@@ -17,6 +18,7 @@ program
   .description("Write the definition of done; any agent does the work; you get a report you can review.")
   .version("0.1.0");
 
+registerWorkflow(program);
 registerGenerate(program);
 registerRun(program);
 registerBatch(program);

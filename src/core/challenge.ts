@@ -49,6 +49,9 @@ export interface ChallengeIteration {
  * so an auditor can open it later without `--report`, `--trace`, or the process.
  */
 export interface ChallengePacket {
+  handoff?: LoopReport["handoff"];
+  replay?: ChallengeCheck[];
+  evaluatorChanges?: string[];
   kind: "loopgen.challenge";
   version: 1;
   runId: string;
@@ -115,6 +118,9 @@ export function buildChallengePacket(report: LoopReport, lesson?: ChallengeLesso
       checks: toChecks(report.baseline.evaluations),
     };
   }
+  if (report.handoff) packet.handoff = report.handoff;
+  if (report.replay) packet.replay = toChecks(report.replay);
+  if (report.evaluatorChanges) packet.evaluatorChanges = report.evaluatorChanges;
   if (lesson) packet.lesson = lesson;
   return packet;
 }

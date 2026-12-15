@@ -48,6 +48,7 @@ export type AgentEvent =
 
 /** Consolidated feedback from the previous iteration, handed to the agent. */
 export interface FeedbackSummary {
+  maxChars?: number;
   /** Whether the previous iteration satisfied the success criteria. */
   passed: boolean;
   /** One-line reason from the criteria evaluation. */
@@ -91,6 +92,8 @@ export interface AgentInvocation {
 }
 
 export interface AgentRunResult {
+  /** Explicit request for human input. */
+  blocker?: string;
   /** False means the driver itself failed (not that the code is wrong). */
   ok: boolean;
   /**

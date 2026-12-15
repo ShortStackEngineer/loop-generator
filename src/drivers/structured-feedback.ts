@@ -55,6 +55,11 @@ export function augmentPromptWithStructuredFeedback(
 ): string {
   if (!feedback?.evaluations?.length) return prompt;
   const payload = structuredFeedbackPayload(feedback);
+  const remaining = (feedback.maxChars ?? 16000) - feedback.text.length;
+  for (const r of payload.evaluations) {
+    if (prompt.includes(r.feedback)) r.feedback = "";
+    if (r.error && prompt.includes(r.error)) delete r.error;
+  }
   const block = [
     "",
     `<!-- ${STRUCTURED_FEEDBACK_MARKER} -->`,
@@ -63,7 +68,7 @@ export function augmentPromptWithStructuredFeedback(
     JSON.stringify(payload, null, 2),
     "```",
   ].join("\n");
-  return `${prompt}${block}`;
+  return block.length <= remaining ? prompt + block : prompt;
 }
 
 /** Emit a single trajectory event carrying the structured payload for observers. */

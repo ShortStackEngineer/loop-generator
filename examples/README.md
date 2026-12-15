@@ -4,6 +4,10 @@ A guided tour of loop-generator, ordered so you can learn by running: start with
 the offline demo, work through one mechanism at a time, then see full loop
 patterns and self-contained projects.
 
+For a repeatable unattended run, try the [retry task](./retry/retry.loop.yaml).
+It catches a constant delay, checks permanent errors and replays the mock's
+patch in a fresh project copy. See the [delegation guide](../docs/delegation.md).
+
 Examples come in two shapes:
 
 - **Single-file specs** (`*.loop.yaml`, `*.batch.yaml`) — illustrative specs you

@@ -67,11 +67,9 @@
 
     <h2 id="one-rule">The one rule that matters most</h2>
     <div class="callout danger">
-      <strong>Every check must (a) test the requirement and (b) be
-      <span class="pill red">RED</span> before the agent starts.</strong>
-      A loop is only as good as its evaluators — "all checks passed" means
-      nothing if the checks don't exercise the new behavior or were already
-      green on the untouched workspace. Step 5 confirms exactly that.
+      <strong>The new behavior should fail for a known reason.</strong>
+      Existing regression tests should stay green. Verify the success rule as a
+      whole, then inspect which checks failed and what they reported.
     </div>
 
     <h2 id="fit">When a loop fits (and when it doesn't)</h2>
@@ -306,20 +304,12 @@ RED-able slices   falsifiable         .loop.yaml,      run goes sideways)
 
     <h3>b. The checks start RED for the right reason</h3>
     <p>
-      There is no agent-free "baseline only" run mode, so verify directly: run
-      each evaluator's command yourself in the target workspace and confirm it
-      <strong>fails because the requirement isn't met yet</strong> — not because
-      a binary is missing, the working directory is wrong, or the command is
-      bogus.
-    </p>
-<pre><code><span class="c"># in the target repo, on an untouched checkout:</span>
-npm test              <span class="c"># should FAIL (the new behavior isn't implemented yet)</span>
-npx tsc --noEmit      <span class="c"># should pass or fail per the real baseline</span></code></pre>
-    <p>
-      If a check passes on the untouched workspace, it doesn't test the
-      requirement — fix the check before continuing. This is the same contract
-      <code>limits.baseline: strict</code> enforces at runtime; you're
-      confirming it up front so a run doesn't waste budget discovering it.
+      Run <code>loopgen verify ./loops/add-retry.loop.yaml</code>. It lints the
+      spec, validates any supplied fixtures, runs preflight and evaluates the
+      baseline without an agent turn. Commands execute with host permissions.
+      Set <code>expectedFailure</code> to a distinctive diagnostic in the
+      acceptance evaluator. Confirm regression checks still pass and inspect
+      the protected inputs. A failing command alone cannot prove intent.
     </p>
 
     <h2 id="run">6. Run it</h2>

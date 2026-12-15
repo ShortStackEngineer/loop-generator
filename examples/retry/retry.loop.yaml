@@ -1,0 +1,31 @@
+version: 1
+name: retry-backoff
+profile: autonomous
+workspace: { dir: app }
+editable: [retry.cjs]
+requirements: |
+  Retry transient errors up to three times with 100, 200 and 400 ms delays.
+  Preserve the synchronous API and propagate permanent errors immediately.
+driver:
+  uses: mock
+  options:
+    steps:
+      - files:
+          retry.cjs: |
+            module.exports = function retry(operation, wait) {
+              for (let i = 0; ; i++) {
+                try { return operation(); }
+                catch (error) {
+                  if (!error.transient || i >= 3) throw error;
+                  wait(100 * 2 ** i);
+                }
+              }
+            };
+checkValidation: { manifest: checks.yaml }
+evaluators:
+  - uses: command
+    as: retry
+    guard: [check.cjs]
+    expectedFailure: expected delays 100,200,400
+    options: { command: node check.cjs, timeoutMs: 5000 }
+limits: { maxIterations: 3, maxDurationMs: 30000 }
