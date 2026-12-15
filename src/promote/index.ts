@@ -678,6 +678,15 @@ function toReport(plan: PromotionPlan, source: string, dryRun: boolean, specUpda
   };
 }
 
+function resolveBoundaryRoot(plan: PromotionPlan): string {
+  if (plan.workspaceDir) return plan.workspaceDir;
+  const rel = path.relative(path.resolve(plan.cwd), path.resolve(plan.destinationDir));
+  if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
+    return plan.cwd;
+  }
+  return plan.destinationDir;
+}
+
 /**
  * Check every destination and spec alias, then write. A conflict or a dry run
  * leaves the filesystem untouched. A write failure rolls back files this call
@@ -687,7 +696,7 @@ export function applyPromotion(plan: PromotionPlan, options: PromotionApplyOptio
   const force = options.force ?? plan.force;
   const dryRun = options.dryRun === true;
   const source = options.source ?? "";
-  const boundaryRoot = plan.workspaceDir ?? plan.destinationDir;
+  const boundaryRoot = resolveBoundaryRoot(plan);
 
   const fileConflicts: string[] = [];
   for (const file of plan.files) {

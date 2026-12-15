@@ -832,5 +832,14 @@ describe("promote CLI", () => {
     const plan3 = planPromotion(rep, { to: path.join(ws3, "test/promoted"), cwd: ws3 });
     expect(() => applyPromotion(plan3, { force: true })).toThrow(/symlink/i);
     expect(existsSync(path.join(outside, "dangling.cjs"))).toBe(false);
+
+    // 4. Without --spec: symlinked ancestor (`cwd/test -> outside`) with nonexistent `promoted/` child.
+    const ws4 = path.join(root, "sym-ws4");
+    mkdirSync(ws4, { recursive: true });
+    symlinkSync(outside, path.join(ws4, "test"));
+    const plan4 = planPromotion(rep, { cwd: ws4 }); // default --to test/promoted
+    expect(() => applyPromotion(plan4, { dryRun: true })).toThrow(/symlink/i);
+    expect(() => applyPromotion(plan4, { force: true })).toThrow(/symlink/i);
+    expect(existsSync(path.join(outside, "promoted"))).toBe(false);
   });
 });
