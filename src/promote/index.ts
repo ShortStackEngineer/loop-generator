@@ -255,11 +255,14 @@ function toPosixPath(value: string): string {
   return value.split(path.sep).join("/");
 }
 
+function escapesRoot(rel: string): boolean {
+  // path.relative can return an absolute path across Windows drives.
+  return rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+
 function displayPath(cwd: string, abs: string): string {
   const rel = path.relative(cwd, abs);
-  // `path.relative` is absolute only across Windows drives; keep that path intact.
-  if (rel.startsWith("..") || path.isAbsolute(rel)) return toPosixPath(abs);
-  return toPosixPath(rel);
+  return toPosixPath(escapesRoot(rel) ? abs : rel);
 }
 
 function workspacePosix(workspaceDir: string, absTarget: string): string {
@@ -491,11 +494,6 @@ function lstatOrNull(target: string): ReturnType<typeof lstatSync> | null {
   }
 }
 
-function isWithinResolved(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-}
-
 /**
  * Reject symlinks anywhere along `boundaryRoot` -> `targetPath` (including
  * dangling symlinks at the target itself) and verify the deepest existing
@@ -505,7 +503,7 @@ function assertSafeDestinationPath(targetPath: string, boundaryRoot: string): vo
   const root = path.resolve(boundaryRoot);
   const target = path.resolve(targetPath);
   const rel = path.relative(root, target);
-  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
+  if (rel === "" || escapesRoot(rel)) {
     throw new PromotionInputError(`Promoted target "${target}" escapes destination root "${root}"`);
   }
 
@@ -531,7 +529,7 @@ function assertSafeDestinationPath(targetPath: string, boundaryRoot: string): vo
   if (rootStat && deepestExisting) {
     const realRoot = realpathSync(root);
     const realAncestor = realpathSync(deepestExisting);
-    if (!isWithinResolved(realRoot, realAncestor)) {
+    if (escapesRoot(path.relative(realRoot, realAncestor))) {
       throw new PromotionInputError(
         `Promoted target "${target}" resolves outside "${root}" (real path "${realAncestor}")`,
       );
@@ -680,11 +678,7 @@ function toReport(plan: PromotionPlan, source: string, dryRun: boolean, specUpda
 
 function resolveBoundaryRoot(plan: PromotionPlan): string {
   if (plan.workspaceDir) return plan.workspaceDir;
-  const rel = path.relative(path.resolve(plan.cwd), path.resolve(plan.destinationDir));
-  if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
-    return plan.cwd;
-  }
-  return plan.destinationDir;
+  return escapesRoot(path.relative(plan.cwd, plan.destinationDir)) ? plan.destinationDir : plan.cwd;
 }
 
 /**

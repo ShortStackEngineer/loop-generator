@@ -791,6 +791,28 @@ describe("promote CLI", () => {
     expect(loadSpecFile(allPassSpecFile).spec.success).toEqual({ type: "all-pass" });
   });
 
+  it("checks symlink ancestors even when the directory name starts with two dots", () => {
+    const outside = path.join(root, "outside");
+    const cwd = path.join(root, "workspace");
+    mkdirSync(outside);
+    mkdirSync(cwd);
+    symlinkSync(outside, path.join(cwd, "..cache"));
+    const plan = planPromotion(report([round({ round: 0 })]), { cwd, to: "..cache/promoted" });
+    for (const options of [{ dryRun: true }, {}, { force: true }]) {
+      expect(() => applyPromotion(plan, options)).toThrow(/symlink/i);
+    }
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it("allows a real directory named ..cache and reports a relative path", () => {
+    mkdirSync(path.join(root, "..cache"));
+    const plan = planPromotion(report([round({ round: 0 })]), { cwd: root, to: "..cache/promoted" });
+    const result = applyPromotion(plan);
+    const target = "..cache/promoted/answer-check-round-0/probe.cjs";
+    expect(result.files[0]?.targetPath).toBe(target);
+    expect(readFileSync(path.join(root, target), "utf8")).toBe("probe\n");
+  });
+
   it("refuses to write through symlinks in destination ancestors or at the target path", () => {
     const ws = path.join(root, "sym-ws");
     const outside = path.join(root, "outside");
