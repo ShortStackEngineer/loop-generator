@@ -10,7 +10,7 @@ patch in a fresh project copy. See the [delegation guide](../docs/delegation.md)
 
 To give the same task to OpenAI Codex, use the [Codex loop](./retry/codex.loop.yaml).
 It requires the authenticated Codex CLI and uses your account quota.
-See [setup and commands](../README.md#run-with-openai-codex).
+See [setup and commands](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#codex).
 
 Examples come in two shapes:
 
