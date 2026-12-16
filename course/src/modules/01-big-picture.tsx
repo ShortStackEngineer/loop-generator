@@ -29,7 +29,7 @@ const PARTS: Part[] = [
     title: "AgentDriver",
     color: "var(--blue)",
     body:
-      "The coding agent, behind a uniform contract (src/drivers/types.ts): name, optional preflight, and run(invocation) → AgentRunResult. Built-ins: mock (scripted, for offline runs and tests), claude-agent-sdk, grok, acp, codex, github-copilot, opencode. The stopReason (completed | max_turns | aborted | error) lets the engine attach honest warnings to green runs where the agent didn't actually finish.",
+      "The coding agent, behind a uniform contract (src/drivers/types.ts): name, optional preflight, and run(invocation) → AgentRunResult. Built-ins: mock (scripted, for offline runs and tests), claude-agent-sdk, grok, acp, codex, github-copilot, opencode, antigravity, cursor. The stopReason (completed | max_turns | aborted | error) lets the engine attach honest warnings to green runs where the agent didn't actually finish.",
   },
   {
     id: "evaluators",

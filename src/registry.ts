@@ -13,6 +13,8 @@ import { acpDriver } from "./drivers/acp";
 import { codexDriver } from "./drivers/codex";
 import { githubCopilotDriver } from "./drivers/github-copilot";
 import { opencodeDriver } from "./drivers/opencode";
+import { antigravityDriver } from "./drivers/antigravity";
+import { cursorDriver } from "./drivers/cursor";
 import { commandEvaluator } from "./evaluators/command";
 import { experimentEvaluator } from "./evaluators/experiment";
 import { builtinTaskTypes } from "./tasks/builtin";
@@ -26,6 +28,8 @@ export function createDriverRegistry(): Registry<AgentDriver> {
   r.register(codexDriver);
   r.register(githubCopilotDriver);
   r.register(opencodeDriver);
+  r.register(antigravityDriver);
+  r.register(cursorDriver);
   return r;
 }
 

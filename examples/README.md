@@ -16,6 +16,12 @@ To try an Agent Client Protocol v1 agent, use the [ACP loop](./retry/acp.loop.ya
 It launches OpenCode over stdio. See [ACP setup and permission policies](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#acp)
 before switching to another agent.
 
+The [Antigravity loop](./retry/antigravity.loop.yaml) and
+[Cursor loop](./retry/cursor.loop.yaml) exercise the same retry checks.
+See [Antigravity setup](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#antigravity)
+and [Cursor CLI selection](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#cursor)
+before using a hosted account.
+
 Examples come in two shapes:
 
 - **Single-file specs** (`*.loop.yaml`, `*.batch.yaml`) — illustrative specs you

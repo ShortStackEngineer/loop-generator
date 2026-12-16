@@ -264,8 +264,8 @@ export function extractUsage(objs: JsonObject[]): AgentUsage | undefined {
     const hasCost = o.total_cost_usd != null || o.cost_usd != null;
     if (u || hasCost || o.num_turns != null) {
       return {
-        inputTokens: numberOr(u?.input_tokens, o.inputTokens),
-        outputTokens: numberOr(u?.output_tokens, o.outputTokens),
+        inputTokens: numberOr(u?.input_tokens, u?.inputTokens, o.inputTokens),
+        outputTokens: numberOr(u?.output_tokens, u?.outputTokens, o.outputTokens),
         costUsd: numberOr(o.total_cost_usd, u?.cost_usd, o.cost_usd),
         turns: numberOr(u?.turns, o.turns, o.num_turns),
       };

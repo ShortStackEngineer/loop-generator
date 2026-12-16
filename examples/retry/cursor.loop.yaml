@@ -1,0 +1,17 @@
+version: 1
+name: cursor-retry-backoff
+profile: autonomous
+workspace: { dir: app }
+editable: [retry.cjs]
+requirements: |
+  Retry transient errors up to three times with 100, 200 and 400 ms delays.
+  Preserve the synchronous API and propagate permanent errors immediately.
+driver: { uses: cursor }
+checkValidation: { manifest: checks.yaml }
+evaluators:
+  - uses: command
+    as: retry
+    guard: [check.cjs]
+    expectedFailure: expected delays 100,200,400
+    options: { command: node check.cjs, timeoutMs: 5000 }
+limits: { maxIterations: 3, maxDurationMs: 600000 }
