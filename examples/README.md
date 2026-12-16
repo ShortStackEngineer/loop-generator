@@ -8,6 +8,10 @@ For a repeatable unattended run, try the [retry task](./retry/retry.loop.yaml).
 It catches a constant delay, checks permanent errors and replays the mock's
 patch in a fresh project copy. See the [delegation guide](../docs/delegation.md).
 
+To give the same task to OpenAI Codex, use the [Codex loop](./retry/codex.loop.yaml).
+It requires the authenticated Codex CLI and uses your account quota.
+See [setup and commands](../README.md#run-with-openai-codex).
+
 Examples come in two shapes:
 
 - **Single-file specs** (`*.loop.yaml`, `*.batch.yaml`) — illustrative specs you

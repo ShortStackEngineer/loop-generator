@@ -182,6 +182,9 @@
           <td><strong>Fine-grained, live.</strong> Model messages, tool calls and
           results — each stamped with its agent turn, so the OTLP tree nests
           run → iteration → turn → tool.</td></tr>
+        <tr><td><code>codex</code></td>
+          <td>After each invocation, the driver reports turn boundaries, assistant
+          messages, token usage when available and any terminal error.</td></tr>
         <tr><td><code>github-copilot</code></td>
           <td>Coarser post-parse trajectory; model output is turn-tagged, so it
           gets turn spans.</td></tr>

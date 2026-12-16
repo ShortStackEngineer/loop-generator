@@ -64,6 +64,18 @@ npm run loopgen -- review retry.loop.report.json
 Look for `READY` before the run and `Replay checks: retry ✓` in the report.
 The original example stays unchanged.
 
+## Run with OpenAI Codex
+
+After building, install the optional CLI with `npm install -g @openai/codex`
+and sign in with `codex login`. The [Codex example](./examples/retry/codex.loop.yaml)
+uses the same checks as the offline demo. Running it consumes Codex quota or API
+credits. See [driver options](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#codex).
+
+```bash
+npm run loopgen -- verify examples/retry/codex.loop.yaml
+npm run loopgen -- run examples/retry/codex.loop.yaml
+```
+
 ## Learn more
 
 - [Write your own checks](https://shortstackengineer.github.io/loop-generator/docs/authoring.html) · [Test them against mistakes](./docs/check-validation.md)

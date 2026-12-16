@@ -22,7 +22,7 @@ Non-obvious notes:
 - The offline smoke path needs no API key: it uses the scripted `mock` driver.
   Run it with `node dist/cli/index.js run examples/building-blocks/mock-demo.loop.yaml`
   (or `npm run dev -- run ...`). This is the canonical end-to-end check.
-- Real agent drivers (`claude-agent-sdk`, `grok`, `github-copilot`, `opencode`)
+- Real agent drivers (`claude-agent-sdk`, `grok`, `codex`, `github-copilot`, `opencode`)
   are optional and require credentials/CLIs that are NOT installed here
   (`ANTHROPIC_API_KEY`, `XAI_API_KEY`, or the respective CLIs). Everything else —
   typecheck, the full test suite, build, lint, and the mock loop — runs offline.
