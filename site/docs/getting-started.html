@@ -83,6 +83,56 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
       <code>opencode</code> against a local model (below).
     </div>
 
+    <h2 id="acp">Agent Client Protocol (ACP)</h2>
+    <p>Use <code>acp</code> with an
+      <a href="https://agentclientprotocol.com/get-started/agents">ACP v1 agent</a>
+      that runs over stdio and provides its own tools. Loopgen leaves filesystem
+      and terminal operations to the agent. Install and authenticate the agent
+      first, and configure its model. The optional <code>@agentclientprotocol/sdk</code>
+      ships with a normal npm install. If you omitted optional packages, run
+      <code>npm install --include=optional</code>.</p>
+    <p>The retry example uses OpenCode. To try another agent, change
+      <code>command</code> and <code>args</code> to match its ACP launch command.</p>
+<pre><code>driver:
+  uses: acp
+  options:
+    command: opencode
+    args: [acp, --pure]
+    permissions: workspace-edits</code></pre>
+    <p>Only use trusted specs. Even preflight launches the configured executable
+      in the workspace, with inherited environment variables and the current
+      user's permissions. It checks the protocol handshake without sending a
+      prompt. Authentication can still fail when the agent opens a session.</p>
+<pre><code>npm run loopgen -- verify examples/retry/acp.loop.yaml
+npm run loopgen -- verify-driver acp --spec examples/retry/acp.loop.yaml
+npm run loopgen -- run examples/retry/acp.loop.yaml</code></pre>
+    <p><code>verify-driver</code> takes only the matching driver's options from
+      the spec and runs conformance tasks in temporary directories. The loop's
+      limits and checks do not apply to those tasks. Both <code>verify-driver</code>
+      and <code>run</code> send prompts and may incur charges.</p>
+    <p><code>command</code> is required. Use an executable on PATH or an absolute
+      path. <code>args</code> defaults to an empty list and goes directly to the
+      executable. <code>env</code> overrides inherited variables and defaults to
+      an empty map. Keep secrets out of specs. Each iteration starts a new
+      process. Set <code>resume: true</code> to load the previous session if
+      the agent supports <code>session/load</code>. Resume is off by default.</p>
+    <h3>Permission requests</h3>
+    <ul>
+      <li><code>deny</code> (default) declines requests.</li>
+      <li><code>workspace-edits</code> allows a one-time edit when the agent
+        supplies absolute paths inside the workspace through locations or diffs.
+        It rejects shell requests, symlink paths and ambiguous edits.</li>
+      <li><code>allow-all</code> grants any one-time request, including shell
+        commands. Use this only in a trusted, isolated environment.</li>
+    </ul>
+    <p>Loopgen never grants persistent approvals. These policies apply only
+      when the agent asks. An agent can act on its own permissions and the paths
+      it reports may be incomplete. Use external isolation for untrusted code.
+      <code>editable</code> checks changes after the agent runs.</p>
+    <p>Use time and iteration limits. ACP context occupancy does not measure
+      tokens consumed. Loopgen counts USD cost only for fresh sessions that report
+      it, since a resumed session can repeat earlier charges.</p>
+
     <h2 id="codex">OpenAI Codex CLI</h2>
     <p>Install the optional CLI and sign in. From a built checkout, try the
       retry loop. It gives Codex up to three attempts to fix the delay schedule
@@ -193,7 +243,7 @@ npm run loopgen -- verify-driver mock</code></pre>
         <tr>
           <td><strong>Driver</strong></td>
           <td>Wraps a coding agent behind one interface</td>
-          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>codex</code>, <code>github-copilot</code>, <code>opencode</code>, <code>mock</code></td>
+          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>acp</code>, <code>codex</code>, <code>github-copilot</code>, <code>opencode</code>, <code>mock</code></td>
         </tr>
         <tr>
           <td><strong>Evaluator</strong></td>
