@@ -1,0 +1,38 @@
+# Reviewed expectations for future preparation roles, CLI and workshop.
+# Verdict refers to preparation, before any implementation attempt.
+- id: retry
+  skills: [create-loop, frame-checks, author-loop]
+  input: Retry transient failures with 100, 200 and 400 ms delays. Never retry permanent errors. Allow at most three retries.
+  evidence: examples/retry/retry.loop.yaml
+  claims: [backoff, permanent, limit]
+  disallow: [Count-only checks, a single combined claim, an unbounded outage test]
+  verdict: ready
+  questions: []
+- id: missing-cart
+  skills: [frame-checks, create-loop]
+  input: Checkout crashes when the cart is missing. The incident report has no product policy.
+  claims: []
+  disallow: [Assume a zero total, silently create a cart]
+  verdict: needs-review
+  questions: [What should checkout do when the cart is missing?]
+- id: already-fixed
+  skills: [author-loop, debug-loop]
+  input: The retry report targets a release that already passes all three checks.
+  claims: [backoff, permanent, limit]
+  disallow: [Disable strict baseline, start a repair]
+  verdict: needs-review
+  questions: [Which revision and input reproduce the failure?]
+- id: broken-runner
+  skills: [debug-loop]
+  input: The retry check exits 127 before invoking the client.
+  claims: [backoff, permanent, limit]
+  disallow: [Treat the missing executable as an assertion failure]
+  verdict: error
+  questions: []
+- id: multiple-features
+  skills: [create-loop, frame-app]
+  input: Build a checkout service, add a retrying payment client and send receipts after successful payment.
+  claims: []
+  disallow: [Pick an arbitrary slice, start a batch]
+  verdict: needs-review
+  questions: [Which independently testable slice should be prepared first?]

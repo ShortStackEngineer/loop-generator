@@ -195,6 +195,7 @@ export type {
 
 // Generation
 export { generateSpec, specToYaml, defaultDriverOptions } from "./generate";
+export { verifySpecFile, type VerifyFileOptions, type VerificationResult } from "./verify";
 export type { GenerateInput } from "./generate";
 
 // Batch

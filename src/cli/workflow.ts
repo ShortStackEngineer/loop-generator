@@ -3,24 +3,17 @@ import path from "node:path";
 import { input } from "@inquirer/prompts";
 import type { Command } from "commander";
 import { stringify } from "yaml";
-import { LoopEngine, type LoopReport } from "../core/engine";
-import { silentLogger } from "../core/logger";
-import { loadSpecFile } from "../core/spec";
-import { createDefaultRegistries } from "../registry";
-import { lintPath } from "../lint";
+import type { LoopReport } from "../core/engine";
+import { verifySpecFile } from "../verify";
 import { formatReport } from "./run";
 
 export function registerWorkflow(program: Command) {
   program.command("verify <spec>").description("Lint, preflight and run checks without an agent. Executes trusted commands.")
     .option("--strict", "reject lint warnings").option("--json", "print readiness evidence")
     .action(async (file: string, flags: { strict?: boolean; json?: boolean }) => {
-      const { spec, baseDir, file: specFile } = loadSpecFile(file);
-      const { findings } = lintPath(file);
-      const skip = findings.some(f => f.severity === "error" || flags.strict && f.severity === "warn");
-      const report = skip ? undefined : await new LoopEngine(createDefaultRegistries(), silentLogger)
-        .run(spec, { baseDir, specFile, verifyOnly: true });
-      const ready = report?.outcome === "ready";
-      if (flags.json) console.log(JSON.stringify({ ready, findings, report }, null, 2));
+      const result = await verifySpecFile(file, { strict: flags.strict });
+      const { ready, findings, report } = result;
+      if (flags.json) console.log(JSON.stringify(result, null, 2));
       else {
         for (const f of findings) console.log(f.severity, f.ruleId, f.message);
         if (report) {
