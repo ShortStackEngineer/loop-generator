@@ -168,6 +168,15 @@ function walkTree(absDir: string, acc: WalkAcc, limits: InventoryLimits): string
   return undefined;
 }
 
+/** Use the same bounded, no-links walk when staging a preparation snapshot. */
+export function treeHashes(root: string): Record<string, string> {
+  const acc: WalkAcc = { hashes: {}, directories: [], entries: 0, bytes: 0 };
+  const problem = walkTree(root, acc, DEFAULT_INVENTORY_LIMITS);
+  if (problem) throw new Error(problem);
+  return Object.fromEntries(Object.entries(acc.hashes).map(([file, hash]) =>
+    [path.relative(root, file).split(path.sep).join("/"), hash]));
+}
+
 function uniqueRoots(manifest: ChecksManifest, fixtureBaseDir: string): string[] {
   const roots = [path.resolve(fixtureBaseDir, manifest.control.dir)];
   for (const ce of manifest.counterexamples) {
