@@ -18,6 +18,28 @@ Use `npm run loopgen -- <args>` to run the CLI from source.
 The [retry walkthrough](./README.md#try-it-locally) exercises verification,
 an autonomous mock run and report review.
 
+## Changing preparation
+
+Keep executable rules in `src/prepare/`, role instructions and response
+contracts in `src/prepare/prompts/`, and conversational guidance in
+`.agents/skills/`. Bump the affected prompt revision when its contract
+changes. Update the reviewed scenarios under `test/fixtures/prepare/` and
+the scripted role responses under `examples/prepare-retry/` together.
+Check that the tarball still works without an installed skill pack.
+
+```sh
+npm run test:acceptance
+node scripts/prepare-examples.mjs --write
+node scripts/prepare-examples.mjs
+npm ci --prefix course
+npm --prefix course test
+npm --prefix course run build
+```
+
+Review both generated Pages summaries under `site/examples/` before committing.
+The summary generator omits local paths and run IDs. The
+[workshop setup](./course/README.md) covers testing the assembled site.
+
 ## Additional checks
 
 | Command | What it checks |

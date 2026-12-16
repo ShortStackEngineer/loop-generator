@@ -28,6 +28,7 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
+    <a href="#prepare">Prepare a retry contract</a>
     <a href="#one-rule">The one rule</a>
     <a href="#fit">When a loop fits</a>
     <a href="#skills">The skill pipeline</a>
@@ -130,6 +131,70 @@
       only when the requirement is met, the task isn't ready for a loop. The
       steps below are how you get it ready — and prove it.
     </div>
+
+    <h2 id="prepare">Prepare a retry contract</h2>
+    <p>The first adapter handles one self-contained Node project with
+    <code>retry.cjs</code> and a synchronous wait callback. Start with the
+    <a href="getting-started.html#prepare">checkout quick start</a> or the
+    <a href="../course/#/capstone">workshop download</a>. Use a build whose help
+    lists <code>prepare</code>. Skills are optional.</p>
+<pre><code>loopgen prepare issue.md --config prepare.yaml --out prepared --json</code></pre>
+    <p>Run this inside <code>examples/prepare-retry/</code> with a linked CLI.
+    Choose a new output directory with an existing parent outside the source
+    and control. The issue and output paths resolve from your working directory.
+    The runner, source and control paths resolve from the configuration file.</p>
+    <h3>What the configuration controls</h3>
+    <ul>
+      <li><code>sourceDir</code> contains the failing client. <code>controlDir</code>
+      contains a reviewed working version. Use separate directories without
+      links, installed dependencies or Git metadata. Inspect <code>runnerFile</code>
+      before use. It reads typed cases and reserves exit 10 for failed assertions.</li>
+      <li><code>project.outcomes</code> names the requested behaviors.
+      <code>project.sources</code> supplies cited requirements and observations.
+      Check whether each excerpt supports the claim. A matching quote alone
+      cannot establish product intent. Declare <code>editable</code>,
+      <code>protectedInputs</code> and any <code>approvedExclusions</code>
+      explicitly. The runner and cases are guarded automatically.</li>
+      <li><code>author.driver</code> runs preparation. Entries under
+      <code>author.roles</code> override the default. The example scripts each
+      response. For real authoring replace the mock default and remove or
+      replace the scripted overrides. <code>project.driver</code> is the
+      separate implementation driver. Inspect its options before sharing the spec.</li>
+      <li>Investigation gathers evidence. Framing splits the issue into claims.
+      The author gives each claim an executable case. The challenger proposes
+      a constant delay, changed retry limit, retry on permanent failure or a
+      wait before propagation. The adapter requires the corresponding expression
+      in the supplied reference client. For other implementations use the
+      <a href="#goal">manual workflow</a>.</li>
+    </ul>
+    <h3>Review the evidence</h3>
+    <p>Compare <a href="../examples/prepare-needs-review.json">the escaped wait</a>
+    with <a href="../examples/prepare-ready.json">the repaired checks</a>.
+    Both summaries come from scripted runs. To reproduce the first, set
+    <code>author.maxRefinements</code> to zero in a copy of the configuration
+    beside the original. Use a fresh output path for each run.</p>
+    <table><thead><tr><th>Claim</th><th>Original</th><th>Fault to catch</th></tr></thead><tbody>
+      <tr><td>100, 200, 400 ms waits</td><td>Fails</td><td>Constant delay</td></tr>
+      <tr><td>Immediate permanent error</td><td>Passes</td><td>Wait before throwing</td></tr>
+      <tr><td>Three retries</td><td>Passes</td><td>Fourth retry</td></tr>
+    </tbody></table>
+    <p>Exit 0 means <strong>ready</strong>. Inspect <code>claims.json</code>,
+    <code>evidence.json</code>, <code>rounds/</code>, <code>readiness.json</code>
+    and the published manifest and spec. Exit 1 means <strong>needs-review</strong>.
+    Exit 2 signals an <strong>error</strong> during preparation. Read the
+    returned reason even when no directory was published. See
+    <a href="debugging.html#prepare">how to respond</a>.</p>
+    <p>For library use pass the parsed configuration with file paths resolved
+    and the issue text supplied as a string. The optional second argument
+    accepts registries and an abort signal.</p>
+<pre><code>import { prepare } from "loop-generator";
+const result = await prepare({ ...config, issue, outputDir: "prepared" });
+console.log(result.status, result.reason);</code></pre>
+    <p>Review <a href="trust.html#prepare">permissions and limits</a> before
+    running the verified contract. Preparing never starts implementation.</p>
+<pre><code>loopgen verify prepared/task.loop.yaml --json
+loopgen run prepared/task.loop.yaml --report run.json
+loopgen review run.json</code></pre>
 
     <h2 id="skills">Describe your goal to your agent</h2>
     <p>The <a href="../course/">workshop</a> starts with

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "status": "ready",
+  "reason": "All fixture and baseline checks reproduced twice",
+  "rounds": [
+    {
+      "round": 0,
+      "decision": {
+        "action": "author-checks",
+        "reason": "check validation did not succeed (outcome: gaps): counterexample \"unwanted-wait\" escaped",
+        "gaps": [
+          "unwanted-wait"
+        ]
+      },
+      "claims": [
+        "backoff",
+        "permanent",
+        "limit"
+      ],
+      "faults": [
+        "constant-delay",
+        "unwanted-wait",
+        "fourth-retry"
+      ],
+      "observations": [
+        {
+          "outcome": "preflight-failed",
+          "escaped": [
+            "unwanted-wait"
+          ]
+        },
+        {
+          "outcome": "preflight-failed",
+          "escaped": [
+            "unwanted-wait"
+          ]
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "decision": {
+        "action": "ready",
+        "reason": "All fixture and baseline checks reproduced twice",
+        "gaps": []
+      },
+      "claims": [
+        "backoff",
+        "permanent",
+        "limit"
+      ],
+      "faults": [
+        "constant-delay",
+        "unwanted-wait",
+        "fourth-retry"
+      ],
+      "observations": [
+        {
+          "outcome": "ready",
+          "escaped": []
+        },
+        {
+          "outcome": "ready",
+          "escaped": []
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Real network timing is untested."
+  ]
+}

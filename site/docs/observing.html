@@ -28,6 +28,7 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
+    <a href="#prepare">Preparation receipts</a>
     <a href="#layers">Three layers of evidence</a>
     <a href="#trace">The --trace flag</a>
     <a href="#observers">Observers in the spec</a>
@@ -46,6 +47,15 @@
       outcomes plus the agent's inner trajectory — to a JSONL file, to standard
       OTLP spans, or to an observer you write yourself.
     </p>
+
+    <h2 id="prepare">Preparation receipts</h2>
+    <p>Inspect <code>readiness.json</code> before looking for a run report.
+    Each call records the prompt revision, hash, driver and elapsed time.
+    Missing usage means unknown. Defaults allow two refinements after the first
+    attempt and five minutes overall. A configured cost limit stops authoring
+    if cost data is missing. Follow the escaped IDs across the
+    <a href="../examples/prepare-ready.json">two example rounds</a>. Only a
+    separate <code>run --report</code> records implementation and replay.</p>
 
     <h2 id="layers">Three layers of evidence</h2>
     <p>A run produces evidence at three depths. Each answers a different question:</p>

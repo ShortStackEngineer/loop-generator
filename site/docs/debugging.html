@@ -28,6 +28,7 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
+    <a href="#prepare">Preparation failures</a>
     <a href="#mindset">The mindset</a>
     <a href="#evidence">1. Gather evidence</a>
     <a href="#classify">2. Classify by outcome</a>
@@ -63,6 +64,15 @@
       inspect the last failures and resolve the decision or repeated state.
       Treat <code>needs-review</code> and <code>verification-inconclusive</code>
       as incomplete evidence. Inspect the candidate and replay before accepting edits.</p>
+    <h2 id="prepare">Preparation failures</h2>
+    <p>Read the <code>prepare --json</code> response first. Missing controls
+    need a known-good implementation. For an escaped fault such as
+    <code>unwanted-wait</code>, inspect the mapped case and assert zero waits
+    on permanent failure. For a broken runner, check preflight, paths and the
+    actual exit code. Exit 127 cannot establish a rejected fault. Reproduce
+    with a fresh output directory and the same approved settings. Never treat
+    a failed preparation as permission to start implementation.</p>
+
     <h2 id="mindset">The mindset</h2>
     <ul>
       <li><strong>The checks are the contract.</strong> A run "passes" only if
