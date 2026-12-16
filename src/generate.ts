@@ -36,6 +36,8 @@ export interface GenerateInput {
  */
 export function defaultDriverOptions(driver: string): Record<string, unknown> {
   switch (driver) {
+    case "acp":
+      return { command: "opencode", args: ["acp", "--pure"], permissions: "deny" };
     case "opencode":
       return { dangerouslySkipPermissions: true };
     default:

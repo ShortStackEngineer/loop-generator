@@ -71,14 +71,14 @@ LoopSpec (.loop.yaml) → parseSpec → LoopEngine.run() → loop until success/
 - **Plug-in contracts** are the `types.ts` in each plug-in dir — read these
   before implementing one:
   - `src/drivers/types.ts` — `AgentDriver` (`name`, optional `preflight`, `run`).
-    Built-ins: `mock`, `claude-agent-sdk`, `grok`, `codex`, `github-copilot`, `opencode`.
+    Built-ins: `mock`, `claude-agent-sdk`, `grok`, `acp`, `codex`, `github-copilot`, `opencode`.
     `run` returns an `AgentRunResult` with a `stopReason`
     (`completed|max_turns|aborted|error`) that the engine turns into honest
     warnings on otherwise-green runs. Drivers may also emit `AgentEvent`s (the
     inner trajectory: turn markers, model messages, tool calls/results, usage,
     errors) via `invocation.emit` — the engine forwards them crash-proofed to
     `RunOptions.onAgentEvent` and to observers, tagged `{runId, iteration}`.
-    The SDK driver emits fine-grained, turn-stamped events; the CLI drivers
+    The Claude SDK and ACP drivers emit live, turn-stamped events. The CLI drivers
     (grok/codex/copilot/opencode) emit a coarser post-parse trajectory. New CLI
     drivers should build on **`src/drivers/cli.ts`** (shared binary resolution,
     spawn/collect with abort handling, JSON(L) parsing, text shaping) instead of

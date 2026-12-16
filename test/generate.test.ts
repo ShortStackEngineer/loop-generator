@@ -97,6 +97,10 @@ describe("generateSpec safer defaults", () => {
     expect(spec.driver.options.dangerouslySkipPermissions).toBe(false);
   });
 
+  it("seeds an ACP launch command without granting permissions", () => {
+    expect(defaultDriverOptions("acp")).toEqual({ command: "opencode", args: ["acp", "--pure"], permissions: "deny" });
+  });
+
   it("does not seed options for other drivers", () => {
     expect(defaultDriverOptions("claude-agent-sdk")).toEqual({});
     expect(defaultDriverOptions("mock")).toEqual({});

@@ -12,6 +12,6 @@ export default defineConfig({
   dts: true,
   clean: true,
   sourcemap: true,
-  // The Claude Agent SDK is optional and imported dynamically; never bundle it.
-  external: ["@anthropic-ai/claude-agent-sdk"],
+  // Keep optional agent SDKs out of the core bundle.
+  external: ["@agentclientprotocol/sdk", "@anthropic-ai/claude-agent-sdk"],
 });

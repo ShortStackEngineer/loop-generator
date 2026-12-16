@@ -67,7 +67,7 @@ description: Add a fixed-window rate limiter to the API.`,
     maxTurns: 30`,
     title: "driver — which coding agent does the work",
     explain:
-      "uses is resolved against the driver registry (mock, claude-agent-sdk, grok, codex, github-copilot, opencode). A typo fails fast before any work. options is an open object passed to the driver verbatim; the CLI can override with `loopgen run -d <name>`.",
+      "uses is resolved against the driver registry (mock, claude-agent-sdk, grok, acp, codex, github-copilot, opencode). A typo fails fast before any work. options is an open object passed to the driver verbatim; the CLI can override with `loopgen run -d <name>`.",
   },
   {
     id: "evaluators",

@@ -9,6 +9,7 @@ import { otlpObserver } from "./observers/otlp";
 import { mockDriver } from "./drivers/mock";
 import { claudeAgentSdkDriver } from "./drivers/claude-agent-sdk";
 import { grokDriver } from "./drivers/grok";
+import { acpDriver } from "./drivers/acp";
 import { codexDriver } from "./drivers/codex";
 import { githubCopilotDriver } from "./drivers/github-copilot";
 import { opencodeDriver } from "./drivers/opencode";
@@ -21,6 +22,7 @@ export function createDriverRegistry(): Registry<AgentDriver> {
   r.register(mockDriver);
   r.register(claudeAgentSdkDriver);
   r.register(grokDriver);
+  r.register(acpDriver);
   r.register(codexDriver);
   r.register(githubCopilotDriver);
   r.register(opencodeDriver);

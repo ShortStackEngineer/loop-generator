@@ -12,6 +12,10 @@ To give the same task to OpenAI Codex, use the [Codex loop](./retry/codex.loop.y
 It requires the authenticated Codex CLI and uses your account quota.
 See [setup and commands](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#codex).
 
+To try an Agent Client Protocol v1 agent, use the [ACP loop](./retry/acp.loop.yaml).
+It launches OpenCode over stdio. See [ACP setup and permission policies](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#acp)
+before switching to another agent.
+
 Examples come in two shapes:
 
 - **Single-file specs** (`*.loop.yaml`, `*.batch.yaml`) — illustrative specs you
