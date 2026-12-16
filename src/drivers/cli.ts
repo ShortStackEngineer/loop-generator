@@ -251,6 +251,7 @@ export async function spawnCollect(
     cwd: string;
     env?: NodeJS.ProcessEnv;
     signal?: AbortSignal;
+    stdin?: string;
     onStdout?: (chunk: string) => void;
     onStderr?: (chunk: string) => void;
   },
@@ -265,10 +266,15 @@ export async function spawnCollect(
     const child = spawn(bin.command, [...bin.argsPrefix, ...args], {
       cwd: opts.cwd,
       env: opts.env,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [opts.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       signal: opts.signal,
     });
 
+    if (child.stdin) {
+      // An early CLI exit (e.g. invalid flags) can close the pipe before the write.
+      child.stdin.on("error", (err) => { spawnError = err.message; });
+      child.stdin.end(opts.stdin);
+    }
     child.stdout?.on("data", (chunk: Buffer) => {
       const text = chunk.toString();
       stdout += text;

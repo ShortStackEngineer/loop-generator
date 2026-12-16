@@ -67,7 +67,7 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
     <h2 id="install">Install</h2>
 <pre><code>npm install</code></pre>
     <p>
-      The Claude Agent SDK, Grok Build CLI, GitHub Copilot CLI, and opencode
+      The Claude Agent SDK, Grok Build CLI, OpenAI Codex CLI, GitHub Copilot CLI, and opencode
       are <em>optional</em> backends. For real agent runs, set credentials for
       the driver you use:
     </p>
@@ -82,6 +82,34 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
       any credentials. For a real agent with no API key, use
       <code>opencode</code> against a local model (below).
     </div>
+
+    <h2 id="codex">OpenAI Codex CLI</h2>
+    <p>Install the optional CLI and sign in. From a built checkout, try the
+      retry loop. It gives Codex up to three attempts to fix the delay schedule
+      in a project copy and checks the patch again in a fresh copy.</p>
+<pre><code>npm install -g @openai/codex
+codex login
+npm run loopgen -- verify examples/retry/codex.loop.yaml
+npm run loopgen -- run examples/retry/codex.loop.yaml</code></pre>
+    <p><code>verify</code> checks the baseline without calling the model.
+      Both <code>run</code> and <code>loopgen verify-driver codex</code>
+      use your Codex quota or incur API charges. For automation, see
+      <a href="https://developers.openai.com/codex/noninteractive/">Codex authentication and non-interactive mode</a>.
+      Keep credentials out of loop files.</p>
+<pre><code>driver: { uses: codex, options: { reasoningEffort: high, resume: true } }</code></pre>
+    <p>All options are optional. <code>model</code> and <code>reasoningEffort</code>
+      default to the CLI settings. Choose an effort supported by your model
+      (<code>none</code>, <code>minimal</code>, <code>low</code>, <code>medium</code>,
+      <code>high</code> or <code>xhigh</code>). Each iteration starts fresh unless
+      <code>resume: true</code> and a previous thread ID is available.
+      <code>env</code> adds or overrides child environment variables and defaults
+      to an empty map. Set <code>CODEX_BIN</code> in the parent environment to
+      override the executable on PATH.</p>
+    <p>The driver sends the prompt and evaluator feedback over stdin to
+      <code>codex exec --json</code>. It sets the working directory and
+      <code>workspace-write</code> sandbox on every invocation and skips the Git
+      repository check to support temporary copies. Use trusted projects and
+      checks. The Codex sandbox does not apply to loopgen evaluator commands.</p>
 
     <h2 id="local-models">Local models (LM Studio / Ollama)</h2>
     <p>
@@ -165,7 +193,7 @@ npm run loopgen -- verify-driver mock</code></pre>
         <tr>
           <td><strong>Driver</strong></td>
           <td>Wraps a coding agent behind one interface</td>
-          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>github-copilot</code>, <code>opencode</code>, <code>mock</code></td>
+          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>codex</code>, <code>github-copilot</code>, <code>opencode</code>, <code>mock</code></td>
         </tr>
         <tr>
           <td><strong>Evaluator</strong></td>
