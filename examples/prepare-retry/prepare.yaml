@@ -1,0 +1,257 @@
+sourceDir: source
+controlDir: control
+runnerFile: check.cjs
+project:
+  version: 1
+  name: retry
+  editable:
+    - retry.cjs
+  sources:
+    - id: policy
+      kind: requirement
+      content: |
+        Retry transient errors up to three times with 100, 200 and 400 ms delays.
+        Preserve the synchronous API and propagate permanent errors immediately.
+  outcomes:
+    - id: delays
+      description: Wait 100, 200 and 400 ms before the fourth successful call.
+    - id: errors
+      description: Propagate the original permanent error without waiting.
+    - id: budget
+      description: Propagate the last transient error after three retries.
+  approvedExclusions:
+    - Real network timing is untested.
+  driver:
+    uses: mock
+    options:
+      steps:
+        - files:
+            retry.cjs: |
+              module.exports = function retry(operation, wait) {
+                for (let i = 0; ; i++) {
+                  try { return operation(); }
+                  catch (error) {
+                    if (!error.transient || i >= 3) throw error;
+                    wait(100 * 2 ** i);
+                  }
+                }
+              };
+author:
+  maxRefinements: 2
+  driver:
+    uses: mock
+    options:
+      steps:
+        - files:
+            result.json: |
+              {
+                "observations": [],
+                "contradictions": [],
+                "questions": []
+              }
+  roles:
+    frame-checks:
+      uses: mock
+      options:
+        steps:
+          - files:
+              result.json: |
+                {
+                  "version": 1,
+                  "assumptions": [
+                    "The client exposes a synchronous wait callback."
+                  ],
+                  "exclusions": [
+                    "Real network timing is untested."
+                  ],
+                  "claims": [
+                    {
+                      "id": "backoff",
+                      "outcome": "delays",
+                      "description": "Wait 100, 200 and 400 ms before the fourth successful call.",
+                      "kind": "behavior",
+                      "evidence": [
+                        {
+                          "source": "policy",
+                          "excerpt": "100, 200 and 400 ms delays"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "permanent",
+                      "outcome": "errors",
+                      "description": "Propagate the original permanent error without waiting.",
+                      "kind": "invariant",
+                      "evidence": [
+                        {
+                          "source": "policy",
+                          "excerpt": "propagate permanent errors immediately"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "limit",
+                      "outcome": "budget",
+                      "description": "Propagate the last transient error after three retries.",
+                      "kind": "invariant",
+                      "evidence": [
+                        {
+                          "source": "policy",
+                          "excerpt": "up to three times"
+                        }
+                      ]
+                    }
+                  ]
+                }
+    author-checks:
+      uses: mock
+      options:
+        steps:
+          - files:
+              result.json: |
+                {
+                  "cases": [
+                    {
+                      "id": "backoff",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "transient",
+                          "transient",
+                          "transient"
+                        ],
+                        "expected": {
+                          "result": "ok",
+                          "calls": 4,
+                          "delays": [
+                            100,
+                            200,
+                            400
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "id": "permanent",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "permanent"
+                        ],
+                        "expected": {
+                          "result": "permanent",
+                          "calls": 1
+                        }
+                      }
+                    },
+                    {
+                      "id": "limit",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "transient",
+                          "transient",
+                          "transient",
+                          "transient"
+                        ],
+                        "expected": {
+                          "result": "transient",
+                          "calls": 4
+                        }
+                      }
+                    }
+                  ]
+                }
+          - files:
+              result.json: |
+                {
+                  "cases": [
+                    {
+                      "id": "backoff",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "transient",
+                          "transient",
+                          "transient"
+                        ],
+                        "expected": {
+                          "result": "ok",
+                          "calls": 4,
+                          "delays": [
+                            100,
+                            200,
+                            400
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "id": "permanent",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "permanent"
+                        ],
+                        "expected": {
+                          "result": "permanent",
+                          "calls": 1,
+                          "delays": []
+                        }
+                      }
+                    },
+                    {
+                      "id": "limit",
+                      "case": {
+                        "operation": "retry",
+                        "input": [
+                          "transient",
+                          "transient",
+                          "transient",
+                          "transient"
+                        ],
+                        "expected": {
+                          "result": "transient",
+                          "calls": 4
+                        }
+                      }
+                    }
+                  ]
+                }
+    challenge:
+      uses: mock
+      options:
+        steps:
+          - files:
+              result.json: |
+                {
+                  "missing": [],
+                  "faults": [
+                    {
+                      "id": "constant-delay",
+                      "description": "Always wait 100 ms.",
+                      "claim": "backoff",
+                      "mutation": {
+                        "type": "constant-delay",
+                        "milliseconds": 100
+                      }
+                    },
+                    {
+                      "id": "unwanted-wait",
+                      "description": "Wait before propagating a permanent error.",
+                      "claim": "permanent",
+                      "mutation": {
+                        "type": "wait-on-permanent"
+                      }
+                    },
+                    {
+                      "id": "fourth-retry",
+                      "description": "Allow one extra retry.",
+                      "claim": "limit",
+                      "mutation": {
+                        "type": "retry-limit",
+                        "retries": 4
+                      }
+                    }
+                  ]
+                }
