@@ -79,7 +79,7 @@ function observations({ report }: VerificationResult) {
 }
 
 // The fixture gate records absolute paths. Its files move together at publication.
-function relocateProvenance(result: VerificationResult, stage: string, output: string) {
+export function relocateProvenance(result: VerificationResult, stage: string, output: string) {
   const inputs = result.report?.checkValidationInputs;
   if (!inputs) return;
   const relocate = (file: string) => path.join(output, path.relative(stage, file));
