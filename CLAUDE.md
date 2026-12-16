@@ -35,7 +35,7 @@ npx vitest run -t "spec-tamper"               # by test name
 npm run test:watch                            # watch mode
 ```
 
-`loopgen` subcommands: `generate` (scaffold a spec, `-i` for interactive),
+`loopgen` subcommands: `prepare` (author and validate a retry contract), `generate` (scaffold a spec, `-i` for interactive),
 `run` (`-d`/`--driver` overrides `driver.uses`), `batch` (same `--driver`),
 `lint`, `list`, `verify-driver`, `init-target` (RED `./target` scaffolds for
 illustrative examples). The offline smoke path that needs no API key is
@@ -196,10 +196,21 @@ and `test/conformance.test.ts`. This is the gate for any new driver.
 
 ## In-repo skills (`.agents/skills/`)
 
-The six shared skills are available through the project skills link.
+The six shared skills are optional conversational guides. The CLI and library
+use the versioned prompts in `src/prepare/prompts/` and enforce policy in
+TypeScript. They require no skill installation. Only the self-contained Node
+retry.cjs adapter is supported for preparation. Check `loopgen prepare --help`.
+Run the scripted example with a fresh output path and stop before implementation.
 
-- **create-loop** — take a goal through planning, checks, authoring and
-  verification. Stop for review unless execution is explicitly authorized.
+```sh
+loopgen prepare examples/prepare-retry/issue.md --config examples/prepare-retry/prepare.yaml --out prepared --json
+```
+
+Review claims and limitations in the output. Keep needs-review and error
+verdicts intact. Manual authoring remains available for other stacks,
+custom runners, supervised work, and older CLIs.
+
+- **create-loop** — choose the supported preparation path or the manual workflow. Stop for review unless execution is explicitly authorized.
 - **frame-app** — decompose a whole app spec into a dependency-ordered DAG of
   RED-able vertical slices (a "loop of loops"): sort fragments into
   node/artifact/cross-cutting/gate, wire setup-dependency edges, name the two

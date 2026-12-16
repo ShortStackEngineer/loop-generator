@@ -5,6 +5,13 @@ description: Diagnose loop-generator verification failures, stalled or oscillati
 
 # Diagnose a loop
 
+For preparation, inspect readiness.json or the CLI JSON directly. Compare
+rounds, escaped fault IDs and both validation attempts. A preparation
+needs-review verdict calls for evidence or a decision. For error, inspect
+the failing runner, preflight or input integrity. A successful preparation
+only authorizes review. Keep the run report instructions below for actual
+implementation runs.
+
 1. Start from the existing full report with `loopgen review run.loop.report.json`.
    Read outcome, reason, warnings, baseline, validation, changed files, last
    evaluations, agent stop and replay. For verify JSON or terminal output

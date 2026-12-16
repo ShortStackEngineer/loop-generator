@@ -5,6 +5,11 @@ description: Turn a vague request into falsifiable acceptance criteria or a test
 
 # frame-checks
 
+Use this rubric independently for PR criteria and test plans, even without a
+CLI. For executable preparation with a supported retry project, hand the
+evidence to [create-loop](../create-loop/SKILL.md). Only the actual verification
+report establishes readiness. Keep empirical or manual decisions visible.
+
 Return each claim with a concrete observation, known-good control, plausible
 bad implementation, expected diagnostic and protected inputs. Separate
 observed results from predictions. Inspect commands before executing them.
