@@ -1,0 +1,40 @@
+version: 1
+assumptions: [The client exposes a synchronous wait callback.]
+exclusions: [Real network timing is untested.]
+claims:
+  - id: backoff
+    outcome: delays
+    description: Wait 100, 200 and 400 ms before the fourth successful call.
+    kind: behavior
+    evidence:
+      - { source: policy, excerpt: "100, 200 and 400 ms delays" }
+    case:
+      operation: retry
+      input: [transient, transient, transient]
+      expected: { result: ok, calls: 4, delays: [100, 200, 400] }
+    faults:
+      - { id: constant-delay, description: Always wait 100 ms. }
+  - id: permanent
+    outcome: errors
+    description: Propagate the original permanent error without waiting.
+    kind: invariant
+    evidence:
+      - { source: policy, excerpt: "propagate permanent errors immediately" }
+    case:
+      operation: retry
+      input: [permanent]
+      expected: { result: permanent, calls: 1, delays: [] }
+    faults:
+      - { id: retry-permanent, description: Retry a permanent error. }
+  - id: limit
+    outcome: budget
+    description: Propagate the last transient error after three retries.
+    kind: invariant
+    evidence:
+      - { source: policy, excerpt: "up to three times" }
+    case:
+      operation: retry
+      input: [transient, transient, transient, transient]
+      expected: { result: transient, calls: 4 }
+    faults:
+      - { id: fourth-retry, description: Allow one extra retry. }
