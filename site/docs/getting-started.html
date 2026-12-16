@@ -67,7 +67,8 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
     <h2 id="install">Install</h2>
 <pre><code>npm install</code></pre>
     <p>
-      The Claude Agent SDK, Grok Build CLI, OpenAI Codex CLI, GitHub Copilot CLI, and opencode
+      The Claude Agent SDK, Grok Build CLI, OpenAI Codex CLI, GitHub Copilot CLI,
+      <a href="#antigravity">Antigravity CLI</a>, <a href="#cursor">Cursor Agent</a> and OpenCode
       are <em>optional</em> backends. For real agent runs, set credentials for
       the driver you use:
     </p>
@@ -161,6 +162,75 @@ npm run loopgen -- run examples/retry/codex.loop.yaml</code></pre>
       repository check to support temporary copies. Use trusted projects and
       checks. The Codex sandbox does not apply to loopgen evaluator commands.</p>
 
+    <h2 id="antigravity">Google Antigravity CLI</h2>
+    <p>Install <a href="https://antigravity.google/docs/cli/headless/">Antigravity CLI</a>
+      and open <code>agy</code> once to sign in. Check that <code>agy --version</code>
+      works. Set <code>AGY_BIN</code> to select a different executable.</p>
+<pre><code>npm run loopgen -- verify examples/retry/antigravity.loop.yaml
+npm run loopgen -- run examples/retry/antigravity.loop.yaml
+npm run loopgen -- verify-driver antigravity</code></pre>
+    <p>The example allows three attempts to correct retry delays in a copy.
+      <code>verify</code> checks the CLI and the failing baseline without a model
+      turn. Both <code>run</code> and <code>verify-driver</code> send prompts and
+      may use your quota or incur charges.</p>
+<pre><code>driver:
+  uses: antigravity
+  options:
+    mode: accept-edits
+    effort: high
+    resume: true</code></pre>
+    <p>Loopgen runs <code>agy -p</code> in the workspace with JSON output and
+      slash commands disabled. The default <code>mode</code>, <code>accept-edits</code>,
+      allows workspace edits while keeping CLI command permissions in effect.
+      <code>auto</code> uses the CLI's automatic approval policy where available.
+      <code>plan</code> may leave files unchanged. A <code>WAITING</code> result
+      blocks the loop for human input. To request terminal restrictions, set
+      <code>sandbox: true</code>. By default loopgen leaves sandbox settings alone.</p>
+    <p>Omit <code>model</code> and <code>effort</code> for the CLI defaults.
+      Efforts are <code>low</code>, <code>medium</code>, <code>high</code>,
+      <code>xhigh</code> and <code>max</code>, subject to model support.
+      <code>resume</code> defaults to false. Enable it to reuse the previous
+      conversation ID. <code>env</code> is an optional map of environment overrides.</p>
+
+    <h2 id="cursor">Cursor Agent and Grok Build</h2>
+    <p>Install and sign in to the CLI you intend to use. The
+      <a href="https://docs.grok.com/build/whats-new">Grok Build CLI transition</a>
+      means <code>agent</code> and <code>cursor-agent</code> can expose different
+      flags on the same machine. With <code>cli: auto</code> (default), loopgen
+      checks <code>agent</code>, <code>cursor-agent</code>, then <code>cursor agent</code>
+      using <code>--help</code>. The first compatible executable receives the prompt.
+      Pin the executable if you have multiple accounts or installations.</p>
+<pre><code>driver:
+  uses: cursor
+  options:
+    cli: cursor-agent
+    sandbox: enabled</code></pre>
+    <p>Set <code>cli</code> to <code>agent</code>, <code>cursor-agent</code>,
+      <code>cursor</code> (runs <code>cursor agent</code>), or <code>grok</code>
+      (runs Grok Build directly). Set <code>CURSOR_AGENT_BIN</code> for a standalone
+      agent, <code>CURSOR_BIN</code> for the Cursor wrapper or <code>GROK_BIN</code>
+      for explicit Grok selection. In auto mode the standalone override takes
+      precedence over the wrapper override. The separate <code>grok</code>
+      driver remains available with its own options.</p>
+    <p>Grok Build gets <code>--cwd</code> and, when supported, the
+      <code>acceptEdits</code> permission mode. Legacy Cursor gets
+      <code>--workspace</code>. Only legacy Cursor accepts <code>trust: true</code>
+      for workspace trust and <code>approveMcps: true</code> for MCP approvals.
+      Both default to false. Legacy installations may require explicit approval
+      to edit in print mode. <code>force: true</code> enables broad tool and
+      command approval via <code>--force</code> or <code>--always-approve</code>.
+      It defaults to false. Use it only in a trusted, isolated environment.</p>
+    <p>Leave <code>model</code> and <code>sandbox</code> unset for CLI defaults.
+      Sandbox values are <code>enabled</code> and <code>disabled</code>.
+      <code>resume: true</code> continues a previous session when available.
+      Sessions start fresh by default. <code>env</code> overrides inherited
+      environment variables. Keep secrets out of specs.</p>
+<pre><code>npm run loopgen -- verify examples/retry/cursor.loop.yaml
+npm run loopgen -- run examples/retry/cursor.loop.yaml
+npm run loopgen -- verify-driver cursor</code></pre>
+    <p>Only <code>verify</code> avoids sending prompts. The conformance command
+      uses automatic CLI selection with the parent environment's overrides.</p>
+
     <h2 id="local-models">Local models (LM Studio / Ollama)</h2>
     <p>
       LM Studio and Ollama are <em>inference servers</em> — they return tokens.
@@ -243,7 +313,7 @@ npm run loopgen -- verify-driver mock</code></pre>
         <tr>
           <td><strong>Driver</strong></td>
           <td>Wraps a coding agent behind one interface</td>
-          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>acp</code>, <code>codex</code>, <code>github-copilot</code>, <code>opencode</code>, <code>mock</code></td>
+          <td><code>claude-agent-sdk</code>, <code>grok</code>, <code>acp</code>, <code>codex</code>, <code>github-copilot</code>, <code>antigravity</code>, <code>cursor</code>, <code>opencode</code>, <code>mock</code></td>
         </tr>
         <tr>
           <td><strong>Evaluator</strong></td>

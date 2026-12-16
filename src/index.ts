@@ -127,6 +127,8 @@ export { acpDriver } from "./drivers/acp";
 export { codexDriver } from "./drivers/codex";
 export { githubCopilotDriver } from "./drivers/github-copilot";
 export { opencodeDriver } from "./drivers/opencode";
+export { antigravityDriver } from "./drivers/antigravity";
+export { cursorDriver } from "./drivers/cursor";
 export { commandEvaluator } from "./evaluators/command";
 export { experimentEvaluator } from "./evaluators/experiment";
 export {
