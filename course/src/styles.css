@@ -491,3 +491,9 @@ main > details { margin-top:10px; }
 .conversation .choices button { margin: 0; text-align: left; justify-content: flex-start; white-space: normal; }
 .conversation .choices [aria-pressed=true] { border-color: var(--green); background: var(--green-bg); }
 .conversation pre.codeblock, .extra pre.codeblock { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; }
+
+.preparation { border-left: 3px solid var(--green); padding: 12px 16px; background: var(--bg-alt); }
+.preparation summary { font-weight: 650; color: var(--green-dark); }
+.preparation .option { gap: 8px; margin-block: 10px; }
+.prepare-result { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.prepare-result strong { font-family: var(--mono); }

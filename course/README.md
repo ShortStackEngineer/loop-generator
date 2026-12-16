@@ -12,6 +12,12 @@ the browser. Expand **Try this with your agent** to download the skill pack and 
 [Set up the project skills](../README.md#start-with-a-conversation)
 to work with a real assistant.
 
+Each lesson includes a **Prepare** panel for both paths. Separate a reported
+symptom from a cited policy, identify an unsupported request and try the
+permanent-error fault in lessons 3 and 4. One call can still hide a wait.
+Require zero waits, then simulate a broken runner. These controls only
+change the practice verdict. They leave the shared workshop draft intact.
+
 One retry client carries through eight lessons.
 
 1. **Your first loop** — discover why a broken client passes a count-only test.
@@ -45,6 +51,15 @@ The root provides the CLI, shared engine dependencies and Vitest. Pages serves
 the production bundle at `/course/` next to `/docs/`. The development server
 links to the published guides.
 
+## Check the assembled site
+
+After the course build, run `npm --prefix course run check:pages` from the
+repository root with Google Chrome installed. This starts a local server at
+a temporary port under `/loop-generator/`. It serves tracked site files and
+the built workshop, checks links and assets, visits the lesson deep links,
+switches paths and tests both downloads. CI runs the same check without
+deploying. The Pages workflow still publishes only on master or by request.
+
 ## Use the download
 
 Build and link this branch's CLI with `npm run build && npm link` at the repo
@@ -54,6 +69,18 @@ root. Extract the ZIP and run these commands inside `my-first-loop/`.
 loopgen verify task.loop.yaml
 loopgen run task.loop.yaml --report run.loop.report.json
 loopgen review run.loop.report.json
+```
+
+The separate `prepare/` folder contains the fixed-base Node example and a
+labeled browser practice report. With a CLI that lists `prepare`, run these
+commands inside `my-first-loop/`. Inspect `prepared/readiness.json` before
+starting the separate implementation step.
+
+```sh
+loopgen prepare prepare/issue.md --config prepare/prepare.yaml --out prepared
+loopgen verify prepared/task.loop.yaml --json
+loopgen run prepared/task.loop.yaml --report prepared/run.json
+loopgen review prepared/run.json
 ```
 
 The browser executes the same retry implementations and fake-clock checks as

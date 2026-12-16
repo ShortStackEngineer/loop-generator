@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { prepare } from "../../src/prepare/orchestrate";
+import { parse } from "yaml";
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { unzipSync } from "fflate";
@@ -122,4 +124,24 @@ describe("workshop contract", () => {
     expect(report.outcome).toBe(simulation.outcome);
     expect(report.iterations.length).toBe(simulation.turns.length);
   });
+});
+
+it("prepares the downloaded example and matches the browser's escaped and caught fault", async () => {
+  const { baseDir } = unpack();
+  const home = path.join(baseDir, "prepare");
+  const read = (name: string) => readFileSync(path.join(home, name), "utf8");
+  const practice = JSON.parse(read("practice.json"));
+  expect(practice.before).toMatchObject({ status: "needs-review", fault: "escaped" });
+  expect(practice.after).toMatchObject({ status: "ready", fault: "caught" });
+  expect(practice.broken).toMatchObject({ status: "error", code: 127 });
+  const data = parse(read("prepare.yaml"));
+  const result = await prepare({
+    ...data, issue: read("issue.md"), outputDir: path.join(baseDir, "prepared"),
+    sourceDir: path.join(home, data.sourceDir), controlDir: path.join(home, data.controlDir),
+    runnerFile: path.join(home, data.runnerFile),
+  });
+  expect(result.status, result.reason).toBe(practice.after.status);
+  expect(result.rounds[0]?.decision.gaps).toEqual(["unwanted-wait"]);
+  expect(result.validation?.attempts[0]?.report?.checkValidation?.counterexamples
+    .find(c => c.id === "unwanted-wait")?.status).toBe(practice.after.fault);
 });
