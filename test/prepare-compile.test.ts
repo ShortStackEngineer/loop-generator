@@ -109,6 +109,7 @@ describe("compiling reviewed acceptance criteria", () => {
     claims.push({ ...claims[0]!, id: "alternate", case: {
       ...claims[0]!.case, expected: { calls: 4, delays: [1, 2, 3], result: "ok" },
     }, faults: [{ id: "other", description: "Different delays" }] });
+    claims.push({ ...claims[0]!, id: "original-again", faults: [{ id: "third", description: "Another fault" }] });
     expect(compileProposal(project, { ...proposal, claims }).review).toMatchObject([{ claim: "alternate" }]);
     delete claims[3]!.case.expected.delays;
     expect(compileProposal(project, { ...proposal, claims }).status).toBe("compiled");
