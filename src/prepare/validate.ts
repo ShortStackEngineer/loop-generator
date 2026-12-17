@@ -1,10 +1,19 @@
 import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { CheckRunResult } from "../check-validation/runner";
 import { verifySpecFile, type VerificationResult, type VerifyFileOptions } from "../verify";
 import { compileProposal, type CompiledProposal } from "./compile";
-import { projectSchema } from "./schema";
+import { projectSchema, type Project } from "./schema";
 import { assertUnused, digest, outputPath, stageDraft, type ValidationFiles } from "./stage";
+
+export function evidenceSummary(project: Project) {
+  return project.sources.map(({ id, kind, content }) => ({ id, kind, hash: digest(content) }));
+}
+
+export function unapprovedExclusions(project: Project, exclusions: string[]) {
+  return exclusions.filter(g => !project.approvedExclusions.includes(g));
+}
 
 interface Verdict {
   status: "ready" | "needs-review" | "error";
@@ -67,14 +76,24 @@ function assess(draft: CompiledProposal, result: VerificationResult): Verdict {
   return { status: "ready", reason: "All fixture and baseline checks reproduced twice" };
 }
 
+// Normalize only the random suffixes created by the fixture and candidate copiers.
+// Keep the original stack traces in the report.
+function stableFeedback(text: string) {
+  return text.replace(/([/\\]loopgen-(?:checks|candidate)-)[a-zA-Z0-9]{6}(?=[/\\])/g, "$1<copy>");
+}
+
+function observation(check: CheckRunResult) {
+  return { ...check, feedback: stableFeedback(check.feedback) };
+}
+
 // Ignore run IDs, copy locations, and timing. Compare each observation, even
 // when two different failures would lead to the same overall verdict.
 function observations({ report }: VerificationResult) {
   return {
     outcome: report?.outcome,
-    control: report?.checkValidation?.control,
-    faults: report?.checkValidation?.counterexamples,
-    baseline: report?.baseline?.evaluations.map(e => [e.name, e.passed, e.details?.exitCode, e.feedback]),
+    control: report?.checkValidation?.control.map(observation),
+    faults: report?.checkValidation?.counterexamples.map(f => ({ ...f, checks: f.checks.map(observation) })),
+    baseline: report?.baseline?.evaluations.map(e => [e.name, e.passed, e.details?.exitCode, stableFeedback(e.feedback)]),
   };
 }
 
@@ -102,9 +121,9 @@ export async function validateProposal(settings: unknown, input: unknown, files:
     const write = (name: string, data: unknown) =>
       writeFileSync(path.join(stagingDir, name), JSON.stringify(data, null, 2), { flag: "wx" });
     write("claims.json", draft.proposal);
-    write("evidence.json", project.sources.map(({ id, kind, content }) => ({ id, kind, hash: digest(content) })));
+    write("evidence.json", evidenceSummary(project));
     evidence.gaps = draft.proposal.exclusions;
-    const unresolved = evidence.gaps.filter(g => !project.approvedExclusions.includes(g));
+    const unresolved = unapprovedExclusions(project, evidence.gaps);
     let verdict: Verdict;
     options.signal?.throwIfAborted();
     if (draft.status === "needs-review") {
@@ -125,8 +144,12 @@ export async function validateProposal(settings: unknown, input: unknown, files:
       };
       const first = await verify();
       const second = await verify();
-      verdict = isDeepStrictEqual(observations(first), observations(second))
-        ? assess(draft, first) : error("Inconsistent verification results across fresh copies");
+      const violation = evidence.attempts.find(({ report }) =>
+        report?.outcome === "evaluator-tampered" || report?.outcome === "spec-tampered");
+      if (violation?.report) verdict = error(violation.report.reason);
+      else if (!isDeepStrictEqual(observations(first), observations(second))) {
+        verdict = error("Inconsistent verification results across fresh copies");
+      } else verdict = assess(draft, first);
       for (const attempt of evidence.attempts) relocateProvenance(attempt, stage, output);
       if (verdict.status === "ready") evidence.hashes = snapshot.hashes;
       else rmSync(path.join(stage, "task.loop.yaml"));

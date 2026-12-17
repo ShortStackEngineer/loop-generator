@@ -44,6 +44,11 @@ export function createAuthor(config: z.infer<typeof authorSchema>, registries: E
   return async function invoke<R extends Role>(role: R, round: number, data: unknown):
     Promise<z.infer<(typeof prompts)[R]["schema"]>> {
     signal.throwIfAborted();
+    // A completed call at the cap can still be verified without buying another turn.
+    if (config.maxCostUsd !== undefined && calls.length) {
+      const cost = usageSummary(calls).costUsd;
+      if (cost === null || cost >= config.maxCostUsd) throw new ReviewRequired("Preparation cost limit reached");
+    }
     const { uses, options } = config.roles[role] ?? config.driver;
     const driver = registries.drivers.get(uses);
     const { revision, hash, body, schema } = prompts[role];
@@ -67,7 +72,8 @@ export function createAuthor(config: z.infer<typeof authorSchema>, registries: E
       if (result.stopReason === "max_turns") throw new ReviewRequired(role + " exhausted its turn budget");
       if (config.maxCostUsd !== undefined) {
         const cost = usageSummary(calls).costUsd;
-        if (cost === null || cost >= config.maxCostUsd) throw new ReviewRequired("Preparation cost unavailable or limit reached");
+        if (cost === null) throw new ReviewRequired("Preparation cost unavailable");
+        if (cost > config.maxCostUsd) throw new ReviewRequired("Preparation cost limit exceeded");
       }
       const entries = readdirSync(workdir);
       if (entries.length !== 1 || entries[0] !== "result.json") throw new Error(role + " must write only result.json");

@@ -69,16 +69,21 @@ export const proposalSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>;
 export type Proposal = z.infer<typeof proposalSchema>;
 
-export function validateReferences(project: Project, proposal: Omit<Proposal, "claims"> & { claims: Omit<Proposal["claims"][number], "case">[] }) {
+export function validateProject(project: Project) {
   unique(project.outcomes.map(o => o.id), "outcome");
   unique(project.sources.map(s => s.id), "source");
-  unique(proposal.claims.map(c => c.id), "claim");
-  unique(proposal.claims.flatMap(c => c.faults.map(f => f.id)), "fault");
   const paths = [...runnerFiles, ...project.protectedInputs, ...project.editable].map(p => p.toLowerCase());
   unique(paths, "workspace path");
   for (const file of paths) {
     if (paths.some(other => other.startsWith(file + "/"))) throw new Error("Overlapping workspace path: " + file);
   }
+  if (!project.editable.includes("retry.cjs")) throw new Error("Retry adapter requires editable retry.cjs");
+}
+
+export function validateReferences(project: Project, proposal: Omit<Proposal, "claims"> & { claims: Omit<Proposal["claims"][number], "case">[] }) {
+  validateProject(project);
+  unique(proposal.claims.map(c => c.id), "claim");
+  unique(proposal.claims.flatMap(c => c.faults.map(f => f.id)), "fault");
   const outcomes = new Set(project.outcomes.map(o => o.id));
   for (const item of [...proposal.claims, ...proposal.questions]) {
     if (!outcomes.has(item.outcome)) throw new Error("Unknown outcome: " + item.outcome);
