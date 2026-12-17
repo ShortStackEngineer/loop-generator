@@ -49,3 +49,39 @@ it("reports validated readiness as machine-readable JSON", async () => {
   expect(result.report.iterations).toEqual([]);
   expect(result.report.checkValidation.outcome).toBe("validated");
 });
+
+it("stops on lint warnings only in strict mode and preserves text diagnostics", async () => {
+  const file = path.join(dir, "warning.loop.yaml");
+  writeFileSync(file, JSON.stringify({
+    name: "warning", requirements: "Restore missing behavior", workspace: { dir: "new" },
+    driver: { uses: "mock" },
+    evaluators: [{ uses: "command", as: "repro", options: { command: "echo missing; exit 10" } }],
+  }));
+  await program.parseAsync(["verify", file, "--strict"], { from: "user" });
+  expect(process.exitCode).toBe(1);
+  expect(console.log).toHaveBeenCalledWith("warn", "SPEC-WORKDIR-MISSING", expect.any(String));
+  expect(console.log).toHaveBeenCalledWith("NOT READY — Fix lint findings");
+  expect(console.log).not.toHaveBeenCalledWith("Effective limits", expect.anything());
+
+  const normal = new Command();
+  registerWorkflow(normal);
+  await normal.parseAsync(["verify", file], { from: "user" });
+  expect(process.exitCode).toBe(0);
+  expect(console.log).toHaveBeenCalledWith("repro", expect.stringContaining("missing"));
+  expect(console.log).toHaveBeenCalledWith("READY — expected baseline confirmed");
+});
+
+it("returns lint errors without a run report in JSON mode", async () => {
+  const file = path.join(dir, "invalid.loop.yaml");
+  writeFileSync(file, JSON.stringify({
+    name: "invalid", requirements: "Restore missing behavior", driver: { uses: "unknown-driver" },
+    evaluators: [{ uses: "command", options: { command: "false" } }],
+  }));
+  await program.parseAsync(["verify", file, "--json"], { from: "user" });
+  expect(process.exitCode).toBe(1);
+  const result = JSON.parse(vi.mocked(console.log).mock.calls[0]![0]);
+  expect(result).toEqual({
+    ready: false,
+    findings: expect.arrayContaining([expect.objectContaining({ ruleId: "SPEC-DRIVER-UNKNOWN" })]),
+  });
+});

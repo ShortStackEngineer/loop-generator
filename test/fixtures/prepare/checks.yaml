@@ -1,0 +1,16 @@
+version: 1
+name: retry-independent-claims
+goal: Retry transient failures with bounded backoff and propagate permanent errors.
+claims:
+  - { id: backoff, description: Wait 100 then 200 then 400 ms, checks: [backoff] }
+  - { id: permanent, description: Propagate permanent errors immediately, checks: [permanent] }
+  - { id: limit, description: Give up after three retries, checks: [limit] }
+checks:
+  - { id: backoff, command: node check.cjs backoff, timeoutMs: 5000, rejectExitCodes: [10] }
+  - { id: permanent, command: node check.cjs permanent, timeoutMs: 5000, rejectExitCodes: [10] }
+  - { id: limit, command: node check.cjs limit, timeoutMs: 5000, rejectExitCodes: [10] }
+control: { dir: good }
+counterexamples:
+  - { id: constant-delay, dir: constant, claim: backoff }
+  - { id: retry-permanent, dir: permanent, claim: permanent }
+  - { id: fourth-retry, dir: extra, claim: limit }
