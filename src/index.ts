@@ -322,3 +322,5 @@ export type {
   InventoryVerifyResult,
   BoundedReadResult,
 } from "./check-validation/inventory";
+
+export { prepare, type PreparationInput, type PreparationOptions, type PreparationReport } from "./prepare/orchestrate";

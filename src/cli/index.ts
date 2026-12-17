@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { registerPrepare } from "./prepare";
 import { registerWorkflow } from "./workflow";
 import { Command } from "commander";
 import { registerGenerate } from "./generate";
@@ -20,6 +21,7 @@ program
   .version("0.1.0");
 
 registerWorkflow(program);
+registerPrepare(program);
 registerGenerate(program);
 registerRun(program);
 registerPromote(program);
