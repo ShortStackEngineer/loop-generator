@@ -4,8 +4,16 @@ import { isDeepStrictEqual } from "node:util";
 import type { CheckRunResult } from "../check-validation/runner";
 import { verifySpecFile, type VerificationResult, type VerifyFileOptions } from "../verify";
 import { compileProposal, type CompiledProposal } from "./compile";
-import { projectSchema } from "./schema";
+import { projectSchema, type Project } from "./schema";
 import { assertUnused, digest, outputPath, stageDraft, type ValidationFiles } from "./stage";
+
+export function evidenceSummary(project: Project) {
+  return project.sources.map(({ id, kind, content }) => ({ id, kind, hash: digest(content) }));
+}
+
+export function unapprovedExclusions(project: Project, exclusions: string[]) {
+  return exclusions.filter(g => !project.approvedExclusions.includes(g));
+}
 
 interface Verdict {
   status: "ready" | "needs-review" | "error";
@@ -90,7 +98,7 @@ function observations({ report }: VerificationResult) {
 }
 
 // The fixture gate records absolute paths. Its files move together at publication.
-function relocateProvenance(result: VerificationResult, stage: string, output: string) {
+export function relocateProvenance(result: VerificationResult, stage: string, output: string) {
   const inputs = result.report?.checkValidationInputs;
   if (!inputs) return;
   const relocate = (file: string) => path.join(output, path.relative(stage, file));
@@ -113,9 +121,9 @@ export async function validateProposal(settings: unknown, input: unknown, files:
     const write = (name: string, data: unknown) =>
       writeFileSync(path.join(stagingDir, name), JSON.stringify(data, null, 2), { flag: "wx" });
     write("claims.json", draft.proposal);
-    write("evidence.json", project.sources.map(({ id, kind, content }) => ({ id, kind, hash: digest(content) })));
+    write("evidence.json", evidenceSummary(project));
     evidence.gaps = draft.proposal.exclusions;
-    const unresolved = evidence.gaps.filter(g => !project.approvedExclusions.includes(g));
+    const unresolved = unapprovedExclusions(project, evidence.gaps);
     let verdict: Verdict;
     options.signal?.throwIfAborted();
     if (draft.status === "needs-review") {
