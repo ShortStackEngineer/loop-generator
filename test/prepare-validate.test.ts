@@ -108,6 +108,30 @@ describe("preparation validation", () => {
     expect(existsSync(spec())).toBe(false);
   });
 
+  it("keeps the runner failure when fresh copies put different paths in the stack trace", async () => {
+    writeFileSync(runnerFile, 'throw new Error("runner crashed")');
+    const result = await single();
+    expect(result.status).toBe("error");
+    expect(result.reason).toContain('control check "backoff" error');
+    for (const attempt of result.attempts) {
+      expect(attempt.report?.checkValidation?.control[0]?.feedback).toContain("runner crashed");
+    }
+  });
+
+  it("keeps the baseline crash when only the candidate directory changes", async () => {
+    writeFileSync(source(), 'throw new Error("target crashed")');
+    expect(await single()).toMatchObject({ status: "error", reason: "Broken baseline check: backoff" });
+  });
+
+  it("prioritizes a protected-file violation over a missing diagnostic", async () => {
+    writeFileSync(source(), 'require("node:fs").writeFileSync("check.cjs", ""); process.exit(10)');
+    const result = await single();
+    expect(result.attempts[0]?.report?.outcome).toBe("evaluator-tampered");
+    expect(result.status).toBe("error");
+    expect(result.reason).toBe(result.attempts[0]?.report?.reason);
+    expect(existsSync(spec())).toBe(false);
+  });
+
   it("requires a diagnostic line, not a substring in unrelated output", async () => {
     writeFileSync(source(), 'console.error("not [backoff] retry expectation failed"); process.exit(10)');
     expect(await single()).toMatchObject({ status: "needs-review", reason: expect.stringContaining("did not reproduce") });
