@@ -9,9 +9,9 @@ import { authorSchema, checkCases, checkFrame, createAuthor, ReviewRequired, usa
 import { materialize, retainFaults } from "./challenge";
 import { classifyFailure, coverageDecision, type Decision } from "./diagnose";
 import type { Cases, Fault, Frame } from "./prompts";
-import { projectSchema, text } from "./schema";
+import { projectSchema, text, validateProject } from "./schema";
 import { assertUnused, outputPath, type ValidationFiles } from "./stage";
-import { relocateProvenance, validateProposal, type ValidationReport } from "./validate";
+import { evidenceSummary, relocateProvenance, unapprovedExclusions, validateProposal, type ValidationReport } from "./validate";
 
 export const preparationSchema = z.strictObject({
   project: projectSchema,
@@ -63,6 +63,7 @@ export async function prepare(input: PreparationInput, options: PreparationOptio
   let temp: string | undefined;
   try {
     const { project, author, issue, ...paths } = preparationSchema.parse(input);
+    validateProject(project);
     const files: ValidationFiles = { ...paths, faults: {} };
     const output = outputPath(files);
     const deadline = AbortSignal.timeout(author.maxDurationMs);
@@ -100,8 +101,10 @@ export async function prepare(input: PreparationInput, options: PreparationOptio
       if (validation) {
         for (const attempt of validation.attempts) relocateProvenance(attempt, destination, output);
         result.validation = validation;
-      } else if (frame) {
-        writeFileSync(path.join(destination, "claims.json"), JSON.stringify(frame, null, 2));
+      } else {
+        writeFileSync(path.join(destination, "evidence.json"), JSON.stringify(evidenceSummary(project), null, 2));
+        if (frame) writeFileSync(path.join(destination, "claims.json"), JSON.stringify(frame, null, 2));
+        if (cases.length) writeFileSync(path.join(destination, "cases.json"), JSON.stringify(cases, null, 2));
       }
       const history = path.join(destination, "rounds");
       mkdirSync(history);
@@ -115,66 +118,73 @@ export async function prepare(input: PreparationInput, options: PreparationOptio
       return result;
     }
 
-    const investigation = await invoke("investigate", 0, evidence);
-    for (const observation of investigation.observations) {
-      const source = project.sources.find(s => s.id === observation.source);
-      if (!source?.content.includes(observation.excerpt)) throw new Error("Unmatched investigation citation");
-    }
-    const questions = [...investigation.contradictions, ...investigation.questions.map(q => q.question)];
-    if (questions.length) return publish("needs-review", questions.join("\n"));
+    try {
+      const investigation = await invoke("investigate", 0, evidence);
+      for (const observation of investigation.observations) {
+        const source = project.sources.find(s => s.id === observation.source);
+        if (!source?.content.includes(observation.excerpt)) throw new Error("Unmatched investigation citation");
+      }
+      const questions = [...investigation.contradictions, ...investigation.questions.map(q => q.question)];
+      if (questions.length) return publish("needs-review", questions.join("\n"));
 
-    for (let round = 0; round <= author.maxRefinements; round++) {
-      unchanged();
-      resultDir = undefined;
-      validation = undefined;
-      if (!frame || feedback?.action === "frame-checks") {
-        const next = await invoke("frame-checks", round, { ...evidence, investigation, previous: frame, feedback });
-        checkFrame(project, next, frame);
-        frame = next;
-      }
-      const missing = project.outcomes.filter(o => !frame!.claims.some(c => c.outcome === o.id));
-      let decision = coverageDecision(missing.map(o => o.id), frame.questions.map(q => q.question));
-      if (!decision) {
-        const next = await invoke("author-checks", round, { ...evidence, frame, cases, faults, feedback });
-        checkCases(frame, next.cases, cases);
-        cases = next.cases;
-        if (!control) return publish("needs-review", "Supply a known-good control");
-        const challenge = await invoke("challenge", round, { ...evidence, frame, cases, control, faults });
-        faults = retainFaults(faults, challenge.faults, frame, author.maxFixtures);
-        const uncovered = frame.claims.filter(c => !faults.some(f => f.claim === c.id));
-        decision = coverageDecision(challenge.missing.map(m => m.outcome + " " + m.reason), []);
-        if (!decision && uncovered.length) return publish("needs-review", "No supported fault for " + uncovered.map(c => c.id).join(", "));
-        if (!decision) {
-          unchanged();
-          const { proposal, edits } = materialize(frame, cases, faults, control);
-          resultDir = path.join(root, "round-" + round);
-          validation = await validateProposal(project, proposal, { ...files, outputDir: resultDir, faults: edits }, { registries, signal });
-          decision = classifyFailure(validation);
+      for (let round = 0; round <= author.maxRefinements; round++) {
+        unchanged();
+        resultDir = undefined;
+        validation = undefined;
+        if (!frame || feedback?.action === "frame-checks") {
+          const next = await invoke("frame-checks", round, { ...evidence, investigation, previous: frame, feedback });
+          checkFrame(project, next, frame);
+          frame = next;
+          const exclusions = unapprovedExclusions(project, frame.exclusions);
+          if (exclusions.length) return publish("needs-review", "Unreviewed exclusions: " + exclusions.join(", "));
         }
+        const missing = project.outcomes.filter(o => !frame!.claims.some(c => c.outcome === o.id));
+        let decision = coverageDecision(missing.map(o => o.id), frame.questions.map(q => q.question));
+        if (!decision) {
+          const next = await invoke("author-checks", round, { ...evidence, frame, cases, faults, feedback });
+          checkCases(frame, next.cases, cases);
+          cases = next.cases;
+          if (!control) return publish("needs-review", "Supply a known-good control");
+          const challenge = await invoke("challenge", round, { ...evidence, frame, cases, control, faults });
+          faults = retainFaults(faults, challenge.faults, frame, author.maxFixtures);
+          const uncovered = frame.claims.filter(c => !faults.some(f => f.claim === c.id));
+          decision = coverageDecision(challenge.missing.map(m => m.outcome + " " + m.reason), []);
+          if (!decision && uncovered.length) return publish("needs-review", "No supported fault for " + uncovered.map(c => c.id).join(", "));
+          if (!decision) {
+            unchanged();
+            const { proposal, edits } = materialize(frame, cases, faults, control);
+            resultDir = path.join(root, "round-" + round);
+            validation = await validateProposal(project, proposal, { ...files, outputDir: resultDir, faults: edits }, { registries, signal });
+            decision = classifyFailure(validation);
+          }
+        }
+        rounds.push({
+          round, decision, claims: frame.claims.map(c => c.id), faults: faults.map(f => f.id),
+          observations: validation?.attempts.map(({ report }) => ({
+            outcome: report?.outcome,
+            escaped: report?.checkValidation?.counterexamples.filter(f => f.status === "escaped").map(f => f.id) ?? [],
+          })),
+        });
+        if (decision.action === "error") return report("error", decision.reason);
+        if (decision.action === "ready") return publish("ready", decision.reason);
+        if (decision.action === "review") return publish("needs-review", decision.reason);
+        if (decision.action === "diagnose") {
+          const diagnosis = await invoke("diagnose", round, { ...evidence, decision, cases });
+          return publish("needs-review", diagnosis.explanation + " " + diagnosis.question);
+        }
+        const fingerprint = JSON.stringify([decision.action, decision.gaps]);
+        if (seen.has(fingerprint)) return publish("needs-review", "Repeated gaps: " + decision.gaps.join(", "));
+        if (round === author.maxRefinements) return publish("needs-review", "Refinement limit reached: " + decision.reason);
+        seen.add(fingerprint);
+        feedback = decision;
       }
-      rounds.push({
-        round, decision, claims: frame.claims.map(c => c.id), faults: faults.map(f => f.id),
-        observations: validation?.attempts.map(({ report }) => ({
-          outcome: report?.outcome,
-          escaped: report?.checkValidation?.counterexamples.filter(f => f.status === "escaped").map(f => f.id) ?? [],
-        })),
-      });
-      if (decision.action === "error") return report("error", decision.reason);
-      if (decision.action === "ready") return publish("ready", decision.reason);
-      if (decision.action === "review") return publish("needs-review", decision.reason);
-      if (decision.action === "diagnose") {
-        const diagnosis = await invoke("diagnose", round, { ...evidence, decision, cases });
-        return publish("needs-review", diagnosis.explanation + " " + diagnosis.question);
-      }
-      const fingerprint = JSON.stringify([decision.action, decision.gaps]);
-      if (seen.has(fingerprint)) return publish("needs-review", "Repeated gaps: " + decision.gaps.join(", "));
-      if (round === author.maxRefinements) return publish("needs-review", "Refinement limit reached: " + decision.reason);
-      seen.add(fingerprint);
-      feedback = decision;
+      throw new Error("Unexpected preparation state");
+    } catch (cause) {
+      if (cause instanceof ReviewRequired) return publish("needs-review", cause.message);
+      throw cause;
     }
-    throw new Error("Unexpected preparation state");
   } catch (cause) {
-    return report(cause instanceof ReviewRequired ? "needs-review" : "error",
+    return report("error",
       cause instanceof Error ? cause.message : String(cause));
   } finally {
     if (temp) rmSync(temp, { recursive: true, force: true });

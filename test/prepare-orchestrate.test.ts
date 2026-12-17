@@ -130,3 +130,97 @@ it("rejects weakened expectations, deleted claims and changed faults", () => {
   expect(() => retainFaults(faults, [{ ...faults[0]!, claim: "limit" }], frame, 5)).toThrow(/retained fault/);
   expect(classifyFailure({ version: 1, status: "error", reason: "broken", gaps: [], attempts: [] }).action).toBe("error");
 });
+
+function reviewReceipt(output: string) {
+  expect(existsSync(path.join(output, "task.loop.yaml"))).toBe(false);
+  expect(JSON.parse(read(path.join(output, "evidence.json")))).toMatchObject([
+    { id: "policy", kind: "requirement", hash: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  ]);
+  const saved = JSON.parse(read(path.join(output, "readiness.json")));
+  expect(saved.status).toBe("needs-review");
+  return saved;
+}
+
+it.each(["blocker", "max_turns", "unknown", "over"] as const)(
+  "publishes review evidence on stop (%s)", async stop => {
+    const config = input();
+    const registries = createDefaultRegistries();
+    let calls = 0;
+    const run = vi.fn(async (args: Parameters<typeof mockDriver.run>[0]) => {
+      if (++calls === 3) {
+        if (stop === "blocker") return { ok: true, blocker: "Need product input" };
+        if (stop === "max_turns") return { ok: true, stopReason: "max_turns" as const };
+        return { ok: true, usage: stop === "unknown" ? {} : { costUsd: 10 } };
+      }
+      return { ...await mockDriver.run(args), usage: { costUsd: 1 } };
+    });
+    registries.drivers.override({ ...mockDriver, run });
+    const result = await prepare({ ...config, author: { ...config.author, maxCostUsd: 5 } }, { registries });
+    expect(result.status).toBe("needs-review");
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(reviewReceipt(config.outputDir).reason).toBe(result.reason);
+    expect(JSON.parse(read(path.join(config.outputDir, "claims.json")))).toEqual(frame);
+  });
+
+it.each([4, 6])("uses the completed call at the exact $%i cap without starting another", async cap => {
+  const config = input();
+  const registries = createDefaultRegistries();
+  const run = vi.fn(async (args: Parameters<typeof mockDriver.run>[0]) =>
+    ({ ...await mockDriver.run(args), usage: { costUsd: 1 } }));
+  registries.drivers.override({ ...mockDriver, run });
+  const result = await prepare({ ...config, author: { ...config.author, maxCostUsd: cap } }, { registries });
+  expect(run).toHaveBeenCalledTimes(cap);
+  expect(result.usage.costUsd).toBe(cap);
+  expect(result.rounds[0]?.decision.gaps).toEqual(["unwanted-wait"]);
+  if (cap === 6) {
+    expect(result.status).toBe("ready");
+    expect(existsSync(path.join(config.outputDir, "task.loop.yaml"))).toBe(true);
+  } else {
+    expect(reviewReceipt(config.outputDir).reason).toMatch(/cost/i);
+    expect(JSON.parse(read(path.join(config.outputDir, "rounds/0.json"))).decision.gaps).toEqual(["unwanted-wait"]);
+  }
+});
+
+it.each(["duplicate outcome", "duplicate source", "overlap", "missing retry.cjs"])(
+  "rejects %s before invoking a driver", async problem => {
+    const config = input();
+    const project = { ...config.project, protectedInputs: [] as string[] };
+    if (problem === "duplicate outcome") project.outcomes.push(project.outcomes[0]!);
+    if (problem === "duplicate source") project.sources.push(project.sources[0]!);
+    if (problem === "overlap") project.protectedInputs.push("retry.cjs");
+    if (problem === "missing retry.cjs") project.editable = ["other.cjs"];
+    const registries = createDefaultRegistries();
+    const run = vi.fn(mockDriver.run);
+    registries.drivers.override({ ...mockDriver, run });
+    expect(await prepare({ ...config, project }, { registries })).toMatchObject({ status: "error", calls: [] });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+it("stops before authoring cases for unapproved exclusions", async () => {
+  const config = input();
+  config.project.approvedExclusions = [];
+  const result = await prepare(config);
+  expect(result.calls.map(c => c.role)).toEqual(["investigate", "frame-checks"]);
+  expect(reviewReceipt(config.outputDir).reason).toContain(proposal.exclusions[0]);
+});
+
+it("preserves draft cases when the working control is unavailable", async () => {
+  const config = input();
+  const result = await prepare({ ...config, controlDir: undefined });
+  expect(result.calls.map(c => c.role)).toEqual(["investigate", "frame-checks", "author-checks"]);
+  expect(reviewReceipt(config.outputDir).reason).toContain("control");
+  expect(JSON.parse(read(path.join(config.outputDir, "cases.json")))).toEqual(weak);
+});
+
+it("diagnoses an inconclusive baseline and leaves the final decision for review", async () => {
+  const config = input();
+  writeFileSync(path.join(config.sourceDir, "retry.cjs"), 'console.error("different failure"); process.exit(10)');
+  const roles = {
+    ...config.author.roles, "author-checks": mock({ cases }),
+    diagnose: mock({ explanation: "Different failure", question: "Which version reproduced the report?" }),
+  };
+  const result = await prepare({ ...config, author: { ...config.author, roles } });
+  expect(result.calls.at(-1)?.role).toBe("diagnose");
+  expect(result.validation?.attempts[0]?.report?.baseline?.status).toBe("inconclusive");
+  expect(reviewReceipt(config.outputDir).reason).toContain("Which version");
+});
