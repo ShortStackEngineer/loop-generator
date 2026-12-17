@@ -28,9 +28,9 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
-    <a href="#prepare">Prepare a retry contract</a>
     <a href="#one-rule">The one rule</a>
     <a href="#fit">When a loop fits</a>
+    <a href="#prepare">Prepare a retry contract</a>
     <a href="#skills">The skill pipeline</a>
     <a href="#goal">1. Pin down the goal</a>
     <a href="#inspect">2. Inspect the repo</a>
@@ -181,6 +181,9 @@
     <p>Exit 0 means <strong>ready</strong>. Inspect <code>claims.json</code>,
     <code>evidence.json</code>, <code>rounds/</code>, <code>readiness.json</code>
     and the published manifest and spec. Exit 1 means <strong>needs-review</strong>.
+    Review the receipt, source hashes and completed rounds. If you omitted
+    <code>controlDir</code>, inspect the proposed checks in <code>cases.json</code>
+    alongside the claims. These checks still need verification.
     Exit 2 signals an <strong>error</strong> during preparation. Read the
     returned reason even when no directory was published. See
     <a href="debugging.html#prepare">how to respond</a>.</p>
