@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.2.0](https://github.com/ShortStackEngineer/loop-generator/compare/v0.1.3...v0.2.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **spec:** specs that relied on the implicit defaults change behaviour. A run whose checks pass before any agent work now fails with `baseline-vacuous` instead of succeeding with a warning; set `limits.baseline: false` (or pass --skip-baseline) for side-effecting checks. A mid-run edit of the spec or of a check's test files now fails the run instead of warning; set `specGuard: warn` / `evaluatorGuard: warn` to restore the old behaviour.
+
+### Features
+
+* add loops/ dog-food library for bug, greenfield, and refactor work ([#45](https://github.com/ShortStackEngineer/loop-generator/issues/45)) ([8ff5eef](https://github.com/ShortStackEngineer/loop-generator/commit/8ff5eeffb5f266f817603c79dc5e0f78b1fdec29))
+* add post-green adversarial falsification and loopgen promote ([#60](https://github.com/ShortStackEngineer/loop-generator/issues/60)) ([135bf1f](https://github.com/ShortStackEngineer/loop-generator/commit/135bf1fbab1a2db6f87807330680f905a7139abf))
+* cite a prior run's lesson when a spec repeats it ([#56](https://github.com/ShortStackEngineer/loop-generator/issues/56)) ([a066845](https://github.com/ShortStackEngineer/loop-generator/commit/a0668458e5474f3442e7bedef26816fd2c759647))
+* **cli:** ship loopgen prepare and an offline retry walkthrough ([#71](https://github.com/ShortStackEngineer/loop-generator/issues/71)) ([b25a735](https://github.com/ShortStackEngineer/loop-generator/commit/b25a735c60a5fe5fa4d6165ebe693d6f3da9b364))
+* **drivers:** add Antigravity and support Cursor across the Grok CLI transition ([#66](https://github.com/ShortStackEngineer/loop-generator/issues/66)) ([3358fdf](https://github.com/ShortStackEngineer/loop-generator/commit/3358fdf2fdbe270ba5aa7b00b264623a19fc5d24))
+* **drivers:** support ACP v1 agents over stdio and spec-based conformance ([#65](https://github.com/ShortStackEngineer/loop-generator/issues/65)) ([67cb47f](https://github.com/ShortStackEngineer/loop-generator/commit/67cb47f71c6518842e69e33a3326a705b8a53024))
+* gate loopgen run on an opt-in check-validation manifest ([#52](https://github.com/ShortStackEngineer/loop-generator/issues/52)) ([63c503f](https://github.com/ShortStackEngineer/loop-generator/commit/63c503f524c8e15221d7c417e9c8e04219e787c4))
+* make local inference a first-class OpenCode path ([#48](https://github.com/ShortStackEngineer/loop-generator/issues/48)) ([45e6d0e](https://github.com/ShortStackEngineer/loop-generator/commit/45e6d0e9a35da06b6354dbafe08d8cd4df2ef678))
+* map each changed path to the run that wrote it ([#54](https://github.com/ShortStackEngineer/loop-generator/issues/54)) ([d380007](https://github.com/ShortStackEngineer/loop-generator/commit/d380007b2aebf1f62d926c90e6a94d9b3f6ab3cd))
+* **prepare:** compile reviewed claims into guarded retry contracts ([#68](https://github.com/ShortStackEngineer/loop-generator/issues/68)) ([5c2bfcb](https://github.com/ShortStackEngineer/loop-generator/commit/5c2bfcb6e5f211796570c4c0c47b4e7675b94993))
+* **prepare:** coordinate authoring and challenge rounds ([#70](https://github.com/ShortStackEngineer/loop-generator/issues/70)) ([e5d8ab6](https://github.com/ShortStackEngineer/loop-generator/commit/e5d8ab64f772cfc9449139dfc679b31b4e8fca87))
+* **prepare:** verify controls and reproduce the original failure twice ([#69](https://github.com/ShortStackEngineer/loop-generator/issues/69)) ([09b77a1](https://github.com/ShortStackEngineer/loop-generator/commit/09b77a123d53ef3f109b49d743b9e64b48ea33f9))
+* **spec:** turn the trust guards on by default ([#50](https://github.com/ShortStackEngineer/loop-generator/issues/50)) ([3b944d6](https://github.com/ShortStackEngineer/loop-generator/commit/3b944d60556fe46194e21c56e0519a96ae5de0c7))
+* wire built-in drivers to consume structured feedback evaluations ([#46](https://github.com/ShortStackEngineer/loop-generator/issues/46)) ([feee6f4](https://github.com/ShortStackEngineer/loop-generator/commit/feee6f4729c4ee24be856674b7778a431ccfe0a4))
+* **workshop:** practice preparation and test Pages downloads in Chrome ([#74](https://github.com/ShortStackEngineer/loop-generator/issues/74)) ([f54171d](https://github.com/ShortStackEngineer/loop-generator/commit/f54171d3a4b9a88caced70c813c45b05c6264f3e))
+* write a challenge packet on every run ([#53](https://github.com/ShortStackEngineer/loop-generator/issues/53)) ([4de3172](https://github.com/ShortStackEngineer/loop-generator/commit/4de31722daba149cfa6b49c508f89880050f669f))
+
+
+### Bug Fixes
+
+* catch post-gate exceptions and keep spec-tamper precedence ([#55](https://github.com/ShortStackEngineer/loop-generator/issues/55)) ([5b514e1](https://github.com/ShortStackEngineer/loop-generator/commit/5b514e119c2f188163ff10ba6aba2e5a7a6f2d33))
+
 ## [0.1.3](https://github.com/ShortStackEngineer/loop-generator/compare/v0.1.2...v0.1.3) (2026-07-16)
 
 
