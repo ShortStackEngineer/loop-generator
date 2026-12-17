@@ -26,6 +26,7 @@ export function reviewScope(project: Project, proposal: Proposal): ReviewItem[] 
     if (previous && (previous.calls !== expected.calls || previous.result !== expected.result ||
         (previous.delays && expected.delays && previous.delays.join() !== expected.delays.join()))) {
       items.push({ claim: c.id, reason: "Conflicting expectations for the same retry input" });
+      continue;
     }
     // A call-count invariant may leave timing unspecified. Retain the stronger assertion.
     if (!previous || expected.delays) cases.set(key, expected);
