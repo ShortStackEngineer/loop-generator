@@ -28,6 +28,7 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
+    <a href="#prepare">Preparation boundaries</a>
     <a href="#trust">What the report can tell you</a>
     <a href="#lint">Linting before you run</a>
     <a href="#budget">Budget ceilings</a>
@@ -47,6 +48,17 @@
     <div class="callout">
       <strong>Test your protections.</strong> <a href="../course/#/trust-model">Delegate responsibly</a> lets you change the profile, restrict edits and simulate rewriting the acceptance check.
     </div>
+
+    <h2 id="prepare">Preparation boundaries</h2>
+    <p>Preparation can spend authoring turns and execute trusted project code.
+    Use a disposable environment with no production credentials. Keep secrets
+    out of reports, selected evidence and driver options. The example uses
+    mock drivers. Real drivers may send the supplied source and control to a provider.</p>
+    <p>Choose a reviewed fixture or compatible previous release as the control.
+    Every supplied check must pass there. The validator replays the original
+    and faulty cases twice and checks protected files. An approved exclusion
+    stays visible. Fake-clock evidence leaves real network timing untested.
+    <a href="authoring.html#prepare">Review the scope</a> before implementation.</p>
 
     <h2 id="trust">What the report can tell you</h2>
     <p>

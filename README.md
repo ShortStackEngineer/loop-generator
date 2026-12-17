@@ -20,6 +20,28 @@ in a fresh copy to confirm the waits are 100, 200 and 400 ms.
 
 ![Offline demo showing a failed delay check, the patch from a fixed wait to exponential backoff, and a successful replay.](./docs/assets/retry-demo.gif)
 
+## Prepare a bug fix from a report
+
+From this checkout with Node 20+, try the [scripted retry issue](./examples/prepare-retry/).
+The example needs no API key or skills. Use a fresh output directory.
+
+```sh
+npm ci
+npm run build
+node dist/cli/index.js prepare examples/prepare-retry/issue.md --config examples/prepare-retry/prepare.yaml --out prepared
+node dist/cli/index.js verify prepared/task.loop.yaml --json
+```
+
+The first draft misses an unnecessary wait before a permanent error. The
+second checks for zero waits. Inspect `prepared/readiness.json` to see
+both rounds and `prepared/claims.json` to see the evidence. A ready contract
+still has the original bug. [Review the contract before running a fix](./docs/delegation.md#prepare-a-retry-contract).
+
+This first adapter handles a self-contained Node retry client. Use the
+[manual workflow](https://shortstackengineer.github.io/loop-generator/docs/authoring.html#goal)
+for other projects. Check that your installed build lists `prepare` in
+`loopgen --help`.
+
 ## Start with a conversation
 
 Copy the [skill folders](./.agents/skills) into your agent’s project skills

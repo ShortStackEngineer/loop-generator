@@ -28,6 +28,7 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
+    <a href="#prepare">Prepare an issue</a>
     <a href="#install">Install</a>
     <a href="#local-models">Local models</a>
     <a href="#quickstart">Quick start</a>
@@ -52,6 +53,20 @@
     <div class="callout">
       <strong>Learn by doing.</strong> Start with <a href="../course/#/big-picture">Your first loop</a>. Watch a weak test pass, then make it catch the bug. Finish with a <a href="../course/#/capstone">downloadable project</a>.
     </div>
+
+    <h2 id="prepare">Prepare an issue</h2>
+    <p>Use Node 20+ with a checkout that lists <code>prepare</code> in
+    <code>node dist/cli/index.js --help</code> after building. Try the
+    <a href="../course/#/fixtures">workshop</a> or run this example
+    without a skill pack or API key.</p>
+<pre><code>npm ci
+npm run build
+node dist/cli/index.js prepare examples/prepare-retry/issue.md --config examples/prepare-retry/prepare.yaml --out prepared
+node dist/cli/index.js verify prepared/task.loop.yaml --json</code></pre>
+    <p>Compare both rounds in <code>prepared/readiness.json</code>.
+    Read the <a href="authoring.html#prepare">preparation reference</a>
+    before adapting the example. For a different stack or an older CLI,
+    <a href="authoring.html#goal">design the checks manually</a>.</p>
 
     <h2 id="delegate">Try a bounded task</h2>
     <p>After installation, try this repeatable offline example. A mock fixes

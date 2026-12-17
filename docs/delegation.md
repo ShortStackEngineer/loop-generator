@@ -1,5 +1,34 @@
 # From a failing check to a reviewed patch
 
+## Prepare a retry contract
+
+Follow the [checkout quick start](../README.md#prepare-a-bug-fix-from-a-report)
+or ask a coding agent with the optional [create-loop skill](../.agents/skills/create-loop/SKILL.md)
+to prepare the same issue and stop for review. The CLI owns the verdict.
+The [example configuration](../examples/prepare-retry/prepare.yaml) includes
+scripted role answers and a separate mock fix. Replacing the issue text alone
+will still replay those answers.
+
+Review the three claims and confirm each citation justifies the expectation.
+Compare the first round with the second. A permanent error must cause one
+call and zero waits. Confirm that the control passes, all three faulty
+variants fail for their assigned reasons and only the delay check fails on
+the original. Check the edit scope, costs and the fake clock limitation.
+For a missing control, return with a trusted working example. For unresolved
+product intent, ask the owner before changing a check.
+
+After review, run these commands from the same checkout to try the mock fix.
+
+```sh
+node dist/cli/index.js run prepared/task.loop.yaml --report prepared/run.json
+node dist/cli/index.js review prepared/run.json
+```
+
+Inspect the candidate and replay evidence. The source stays unchanged.
+The [preparation reference](https://shortstackengineer.github.io/loop-generator/docs/authoring.html#prepare)
+covers the API and trust assumptions. Use the following manual path for
+supervised profiles, custom commands and other stacks.
+
 ## Design the check
 
 Start with a specific observable change. In the [retry task](../examples/retry/retry.loop.yaml),
