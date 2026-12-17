@@ -53,7 +53,9 @@
     Each call records the prompt revision, hash, driver and elapsed time.
     Missing usage means unknown. Defaults allow two refinements after the first
     attempt and five minutes overall. A configured cost limit stops authoring
-    if cost data is missing. Follow the escaped IDs across the
+    if cost data is missing or the total exceeds the limit. At exactly
+    <code>maxCostUsd</code>, preparation can verify the completed work
+    but cannot start another author call. Follow the escaped IDs across the
     <a href="../examples/prepare-ready.json">two example rounds</a>. Only a
     separate <code>run --report</code> records implementation and replay.</p>
 
