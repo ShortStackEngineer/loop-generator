@@ -74,3 +74,38 @@ it("distinguishes escaped faults from harness errors without publishing a spec",
   expect(JSON.parse(cli([...weak, "broken"], 2)).status).toBe("error");
   expect(existsSync(path.join(root, "broken/task.loop.yaml"))).toBe(false);
 });
+
+it("keeps the reviewed decision points visible without skills or implementation turns", () => {
+  const scenarios = parse(read("test/fixtures/prepare/cases.yaml"));
+  for (const scenario of scenarios) {
+    const data = parse(read(path.join(sample, "prepare.yaml")));
+    if (scenario.id === "retry") {
+      expect(data.project.outcomes.map((o: { id: string }) => o.id)).toEqual(["delays", "errors", "budget"]);
+      continue;
+    }
+    if (scenario.id === "already-fixed") {
+      data.sourceDir = "fixed";
+      mkdirSync(path.join(sample, "fixed"));
+      writeFileSync(path.join(sample, "fixed/retry.cjs"), read(path.join(sample, "control/retry.cjs")));
+    } else if (scenario.id === "broken-runner") {
+      data.runnerFile = "missing-binary.cjs";
+      writeFileSync(path.join(sample, data.runnerFile), "process.exit(127)");
+    } else {
+      data.project.outcomes = [{ id: "scope", description: scenario.input }];
+      data.author.driver.options.steps[0].files["result.json"] = JSON.stringify({
+        observations: [], contradictions: [], questions: [{ outcome: "scope", question: scenario.questions[0] }],
+      });
+    }
+    const file = path.join(sample, scenario.id + ".yaml");
+    writeFileSync(file, stringify(data));
+    writeFileSync(path.join(root, "issue.md"), scenario.input);
+    const receipt = JSON.parse(cli(["prepare", "issue.md", "--config", file, "--out", scenario.id, "--json"],
+      scenario.verdict === "error" ? 2 : 1));
+    expect(receipt.status).toBe(scenario.verdict);
+    if (!scenario.claims.length) {
+      expect(receipt.reason).toBe(scenario.questions[0]);
+      expect(receipt.calls.map((c: { role: string }) => c.role)).toEqual(["investigate"]);
+    }
+    expect(existsSync(path.join(root, scenario.id, "task.loop.yaml"))).toBe(false);
+  }
+}, 60000);

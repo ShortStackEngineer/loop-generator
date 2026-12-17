@@ -5,6 +5,10 @@ description: Plan a multi-feature product as a dependency graph of testable loop
 
 # frame-app
 
+For a supported retry slice, [create-loop](../create-loop/SKILL.md) can
+delegate preparation to the CLI. Scope the slice first. A single prepared
+contract says nothing about readiness of its dependents.
+
 For a planning request return the plan and stop. For each ready slice name
 a known-good example, a plausible failure, existing regressions and ownership
 of editable and protected paths. Keep uncertain decisions with the user.

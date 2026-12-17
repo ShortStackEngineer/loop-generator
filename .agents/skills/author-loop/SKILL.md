@@ -5,6 +5,11 @@ description: Write or revise a loop-generator .loop.yaml, acceptance checks and 
 
 # Author and verify a loop
 
+Keep this manual path for older CLIs, supervised loops, custom evaluators
+and targets outside the retry adapter. For a compatible project start with
+[create-loop](../create-loop/SKILL.md). Preserve any existing preparation
+verdict and resolve its reported gaps before proceeding.
+
 Read [reference.md](reference.md) for field names, evaluators and driver options.
 Use the installed loopgen CLI or the built dist/cli/index.js via node from a
 loop-generator checkout. Check available commands with --help. If unavailable,
@@ -20,7 +25,7 @@ workspace.dir relative to the spec. Preserve existing work. For a new layout
 inspect the starter from `loopgen init path/to/project` and replace placeholders.
 
 Choose a registered driver explicitly. Codex and Grok can both author specs.
-Only Grok has a built-in driver of those two. Check `loopgen list drivers`.
+Check `loopgen list drivers`.
 Use mock with scripted steps for an offline demonstration. Avoid credentials
 in files and enabling broad tool approvals without authorization.
 
