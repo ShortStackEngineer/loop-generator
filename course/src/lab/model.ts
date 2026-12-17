@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { preparationFiles } from "./prepare";
 import { z } from "zod";
 import { stringify } from "yaml";
 import { strToU8, zipSync } from "fflate";
@@ -271,6 +272,7 @@ export function project(d: Draft) {
   if (!grade(d).passed) throw Error("Complete the contract before exporting");
   const { timing, schedule, variable, permanent, limit } = d;
   const files: Record<string, string> = {
+    ...preparationFiles(),
     "task.loop.yaml": stringify(contract(d)),
     "checks.yaml": stringify({
       version: 1,
@@ -283,6 +285,18 @@ export function project(d: Draft) {
       counterexamples: d.fixtures.map((id) => ({ id, claim: "backoff", dir: "fixtures/" + id })),
     }),
     "README.md": `# Retry workshop
+
+The separate prepare/ folder contains a scripted CLI exercise and a browser
+practice report. Run these commands from my-first-loop with a CLI that lists
+prepare under --help. Inspect prepared/readiness.json before trying a fix.
+
+    loopgen prepare prepare/issue.md --config prepare/prepare.yaml --out prepared
+    loopgen verify prepared/task.loop.yaml --json
+    loopgen run prepared/task.loop.yaml --report prepared/run.json
+    loopgen review prepared/run.json
+
+Your workshop draft below uses retry.mjs and a variable starting delay.
+The scripted preparation example uses retry.cjs with a fixed starting delay.
 
 With Node 20+ and the matching loopgen CLI installed, run these commands here.
 

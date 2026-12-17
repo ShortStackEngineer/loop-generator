@@ -30,6 +30,8 @@ jobs:
       - run: npm ci --prefix course
       - run: npm --prefix course run build
       - run: npm --prefix course test
+      - name: Smoke test Pages and workshop downloads in Chrome
+        run: npm --prefix course run check:pages
 
   typecheck:
     name: Typecheck

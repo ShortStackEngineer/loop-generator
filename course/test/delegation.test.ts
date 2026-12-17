@@ -25,6 +25,8 @@ describe("skill-assisted workshop", () => {
       expect(parse(body.split("---")[1]!)).toMatchObject({ name, description: expect.any(String) });
       if (name !== "create-loop") expect(pack[folder + "reference.md"]).toBeDefined();
     }
+    for (const lesson of reviews) expect(pack["skills/" + lesson.skill + "/SKILL.md"]).toBeDefined();
+    expect(strFromU8(pack["skills/create-loop/SKILL.md"]!)).toContain("loopgen prepare");
     expect(Object.keys(pack)).toHaveLength(11);
   });
   it("generates a scoped prompt for every lesson without agent-specific syntax", () => {
@@ -35,6 +37,7 @@ describe("skill-assisted workshop", () => {
       expect(text).toContain("My goal");
       expect(text).not.toMatch(/retry client|retry.mjs|outage/);
       expect(text).toContain("Stop for review");
+      expect(text).toContain("Preserve any blocked verdict");
     });
   });
   it("starts new workshops on the assisted path", () => {

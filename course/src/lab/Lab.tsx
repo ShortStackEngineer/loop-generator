@@ -290,6 +290,11 @@ export function TakeHome({ draft }: { draft: Draft }) {
       <button className="btn" onClick={() => downloadZip("my-first-loop.zip", archive(draft))}>
         ↓ Download my-first-loop.zip
       </button>
+      <h3>Prepare the scripted example</h3>
+      <p>Use a CLI with <code>prepare</code> in its help. Compare the browser practice report
+        in <code>prepare/practice.json</code> with <code>prepared/readiness.json</code> after this step.</p>
+      <pre className="codeblock">loopgen prepare prepare/issue.md --config prepare/prepare.yaml --out prepared</pre>
+      <h3>Verify and run your own workshop draft</h3>
       <pre className="codeblock">
         loopgen verify task.loop.yaml{"\n"}loopgen run task.loop.yaml --report run.loop.report.json
         {"\n"}loopgen review run.loop.report.json

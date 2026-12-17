@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { lessons } from "./modules";
 import { empty, load, save } from "./progress";
 import { Assisted } from "./lab/Assisted";
+import { Preparation } from "./lab/Preparation";
 import { Lab } from "./lab/Lab";
 import { prerequisites, type Draft } from "./lab/model";
 
@@ -146,6 +147,7 @@ export function App() {
           ) : (
             <p className="intro">{lesson.intro}</p>
           )}
+          <Preparation index={current} />
           {current >= 2 && (current < 7 || state.assisted) && !completed.includes(current - 1) && !done && (
             <details className="catchup">
               <summary>Joining at this lesson?</summary>

@@ -180,6 +180,7 @@ export function localPrompt(index: number, goal: string) {
     `Use the ${skill} skill.`,
     goal.trim(),
     goal.trim() === starter.requirements ? request : instructions[index]!,
-    "Show assumptions and gaps. Stop for review before running an agent.",
+    "Check loopgen --help. Use prepare only for a compatible project with authorized authoring limits.",
+    "Show assumptions and gaps. Preserve any blocked verdict. Stop for review before implementation.",
   ].join("\n");
 }
