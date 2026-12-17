@@ -41,6 +41,11 @@ try {
   const links = new Set();
   for (const file of files.filter(f => f.endsWith(".html"))) {
     await page.goto(base + path.relative("site", file));
+    if (file === "site/docs/authoring.html") {
+      const links = await page.locator('.docs-toc a[href^="#"]').evaluateAll(nodes => nodes.map(a => a.hash.slice(1)));
+      const sections = await page.locator("main h2[id]").evaluateAll(nodes => nodes.map(h => h.id));
+      assert.deepEqual(links, sections, "Authoring sidebar should follow section order");
+    }
     for (const link of await page.locator("a[href], img[src], link[href], script[src]").evaluateAll(nodes =>
       nodes.map(n => n.href || n.src))) {
       if (link?.startsWith(base)) links.add(link);
@@ -75,6 +80,13 @@ try {
   await status("ready");
   await page.getByLabel(/Simulate missing runner/).check();
   await status("error");
+  await page.locator(".preparation summary").click();
+  for (const [id, expected] of [["fixtures", "ready"], ["evaluator-design", "needs-review"]]) {
+    await page.locator('.rail a[href="#/' + id + '"]').click();
+    await status(expected);
+    assert.equal(await page.getByLabel(/Require zero waits/).isChecked(), id === "fixtures");
+    assert.equal(await page.getByLabel(/Simulate missing runner/).isChecked(), false);
+  }
   await btn("Build it yourself").click();
   await page.reload();
   await page.getByRole("button", { name: "Build it yourself", pressed: true }).waitFor();
