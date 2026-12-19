@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,8 @@ import type { AgentInvocation } from "../src/drivers/types";
 import { runDriverConformance } from "../src/testing/conformance";
 
 const fake = path.resolve("test/fixtures/fake-headless.cjs");
+// Stryker rewrites JS fixtures to disable type checks and drops the executable bit.
+chmodSync(fake, 0o755);
 let inv: AgentInvocation;
 beforeEach(() => {
   vi.stubEnv("AGY_BIN", fake);
