@@ -18,7 +18,7 @@ A loop is only as good as the checks you hand it. `loop-generator` accelerates m
 
 ### Good fit
 
-- **Unattended execution** — overnight runs, CI jobs, or a fleet of agents where you want an auditable report rather than the agent's word.
+- **Unattended execution** — overnight runs and CI jobs where you can review the commands and control the environment. A project copy is [not a sandbox](./lint-and-trust.md#execution-and-security-boundary). Drivers must honor cancellation, and one turn can exceed a spending limit.
 - **Concrete failing tests** — a well-scoped feature or bug fix where a failing test encodes the new behavior while existing suites guard regressions.
 - **Measurable numeric targets** — p95 latency under X ms, coverage >= 90%, bundle size under Y KB (built for the `experiment` evaluator).
 - **Repo-wide mechanical remediation** — adding retries, structured logging, or input validation across call sites, or fixing a lint rule everywhere.
@@ -111,7 +111,7 @@ Open the workspace and gather ground truth before generating anything:
 <!-- id: generate -->
 ## 4. Generate the skeleton, then edit
 
-Start from a guaranteed-valid skeleton instead of hand-writing YAML from scratch:
+For supervised work, start with [`loopgen init`](./delegation.md#design-the-check). If you already have a test suite and want a single YAML file, generate a draft. This example assumes an existing project in `./my-app`.
 
 ```bash
 npm run loopgen -- generate \
@@ -119,12 +119,14 @@ npm run loopgen -- generate \
   -t function -l typescript -f express \
   -d claude-agent-sdk \
   -r "Add exponential backoff (max 3 retries) to fetchUser(); keep the signature." \
-  -m 6 -o ./loops/add-retry.loop.yaml
+  -m 6 --workspace ./my-app -o ./add-retry.loop.yaml
 ```
 
 Pass `-i` for an interactive walkthrough (with `-d opencode`, it also prompts for a `provider/model` ID such as `lmstudio/...`).
 
-Edit the generated spec to swap in the repo's real commands, set `workspace.dir`, add `guard:` paths on bare runners, set `expectedFailure` on the acceptance check, and sharpen `requirements`. Keep the spec file outside `workspace.dir`.
+`--workspace` accepts a path from your current directory. The generator saves `workspace.dir` relative to the output file. If you omit the flag, the spec's own directory is the workspace.
+
+Replace the suggested commands with your project's checks, add `guard:` paths on bare runners and set `expectedFailure` on the acceptance check. If the suggested commands already reproduce the bug, add `--verify` when generating the draft. This runs lint and the checks without an agent. Lint errors skip execution, and an already-passing suite fails verification. Inspect the failure to confirm it reproduces the intended bug.
 
 <!-- id: prove -->
 ## 5. Prove it — before spending a token

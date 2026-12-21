@@ -29,6 +29,13 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
+it("packages the license and a fresh offline demo without local run state", () => {
+  expect(read(path.join(pkg, "LICENSE"))).toContain("MIT License");
+  const demo = path.join(pkg, "examples/building-blocks");
+  expect(existsSync(path.join(demo, ".workspace"))).toBe(false);
+  expect(cli(["run", path.join(demo, "mock-demo.loop.yaml")])).toContain("worker: mock (scripted)");
+});
+
 it("replays the packaged CLI and library without skills from another working directory", async () => {
   const original = read(path.join(sample, "source/retry.cjs"));
   const result = JSON.parse(cli([...args, "prepared"]));

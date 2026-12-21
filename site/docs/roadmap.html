@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roadmap — loop-generator</title>
-<meta name="description" content="See what's next for loop-generator, from reviewing an agent's work between attempts to turning the bugs it finds into lasting tests.">
+<meta name="description" content="How we'll compare agent workflows on real bugs, measure review effort and make the first run easier to understand.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -31,6 +31,7 @@
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
     <a href="#tier1">What’s next</a>
+    <a href="#after-the-pilot">After the pilot</a>
     <a href="#tier2">What we're exploring</a>
     <a href="#deferred">What can wait</a>
     <a href="#not-solving">Where you still need judgment</a>
@@ -39,11 +40,46 @@
   <main class="docs-content">
 <h1>Roadmap</h1>
 
-<p class="lead">When a coding agent says it fixed a bug, how do you decide whether to accept the change? We want to make it easier to check the agent's work, step in when it needs help, and keep the tests that catch mistakes.</p>
+<p class="lead">Does a loop help maintainers catch more broken fixes, and what does that extra assurance cost? Our next milestone is a public comparison on real bugs. In parallel, we're making it easier to try the tool and understand a run report.</p>
 
-<p>These are our priorities, with no fixed release dates. To see what works today, <a href="getting-started.html#delegate">try the offline calendar demo</a>.</p>
+<p>The <a href="getting-started.html#delegate">offline calendar demo</a> uses scripted agents to reproduce a missed bug. In the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/test-runs/leadership-coaching-portal-v2/README.md">coaching portal experiment</a>, a real agent passed all ten slices on its first attempt. Neither experiment tells us how often a loop improves a fix. We have no fixed release dates.</p>
 
 <h2 id="tier1">What’s next</h2>
+
+<h3 id="test-the-approach-on-real-bugs">Test the approach on real bugs</h3>
+
+<p>We'll select 10–20 historical bugs across several repositories before running the pilot. For each bug, we'll start from the same revision, withhold the original fix and independent grading tests, and compare four ways of working.</p>
+
+<ol>
+<li>Let the agent use its normal workflow, including tests and retries.</li>
+<li>Run the same agent with Loop Generator and the same starting checks.</li>
+<li><a href="check-validation.html">Validate the checks</a> against working and broken examples, repair weak checks, and repeat.</li>
+<li>Keep the validated checks and add a <a href="adversarial-falsification.html">challenger</a> to look for missed bugs.</li>
+</ol>
+
+<p>We'll match model versions, task instructions, permissions and total budgets, including challenger work. We'll repeat runs where possible and ask maintainers to review patches without knowing which workflow produced them.</p>
+
+<table>
+<thead><tr><th>Question</th><th>What we'll publish</th></tr></thead>
+<tbody>
+<tr><td>How often was a passing fix broken?</td><td>Of the fixes reported as passing, how many failed independent acceptance or regression tests</td></tr>
+<tr><td>Would a maintainer merge it?</td><td>Accepted fixes out of all attempts, including runs that produced no patch</td></tr>
+<tr><td>What did the challenger contribute?</td><td>Confirmed new bugs per challenged fix, invalid probes and inconclusive results</td></tr>
+<tr><td>Was it worth the effort?</td><td>Check authoring and validation time, agent fees and elapsed time, review minutes and manual repairs</td></tr>
+</tbody>
+</table>
+
+<p>We'll publish the setup and every outcome, including failed runs, budget overruns and missing usage data. A correct first attempt counts as a success.</p>
+
+<h3 id="make-the-first-run-easier-to-understand">Make the first run easier to understand</h3>
+
+<ul>
+<li>Start in the <a href="../course/">browser workshop</a> or run the scripted calendar demo. Make the driver, workspace and limits visible when reviewing a result.</li>
+<li>Guide new projects through <a href="delegation.html#design-the-check">supervised setup</a>. Help authors point generated specs at the right project and diagnose missing or already-passing checks. Keep challenges optional.</li>
+<li>Test installation from a release package in a clean project, then publish to npm with a verified quick start.</li>
+</ul>
+
+<h2 id="after-the-pilot">After the pilot</h2>
 
 <h3 id="review-the-work-before-another-attempt">Review the work before another attempt</h3>
 
@@ -63,16 +99,11 @@
 
 <p>We'll turn the <a href="getting-started.html#write-a-custom-evaluator">custom evaluator example</a> into a complete offline walkthrough. Register a check, watch it fail, see the feedback the agent gets, and run it again after the fix. Then swap in a rule from your own project.</p>
 
-<h3 id="test-the-approach-on-real-bugs">Test the approach on real bugs</h3>
-
-<p>We'll give the same agent past bug reports without showing it the original fixes. First it will work on its own, then in a loop. We'll repeat the comparison after <a href="check-validation.html">testing the checks</a> against known bugs and again with a second agent <a href="adversarial-falsification.html">challenging the fix</a>.</p>
-
-<p>We'll ask maintainers which fixes they would accept and publish the results. How often did a broken fix pass? Which requirements did the agent miss? Did it break anything else? How much did each approach cost in agent time, fees, and human review?</p>
-
 <h2 id="tier2">What we're exploring</h2>
 
 <ul>
 <li><strong>Make reports easier to review.</strong> Put the original request, the changes, what passed, what remains uncertain, and the next decision together in <a href="delegation.html#review-recover-and-promote"><code>loopgen review</code></a>.</li>
+<li><strong>Inspect prompts when needed.</strong> Let authors opt in to recording worker and challenger prompts, redact sensitive content and review it before sharing.</li>
 <li><strong>Plan a larger change from the command line.</strong> Bring the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/.agents/skills/frame-app/SKILL.md"><code>frame-app</code> skill</a> into the CLI so you can split a feature into independently testable tasks and see which ones need to happen first.</li>
 <li><strong>Help explain a failed run.</strong> Bring the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/.agents/skills/debug-loop/SKILL.md"><code>debug-loop</code> skill</a> into the CLI. Use the saved report to show where things first went wrong and what to try before paying for another attempt.</li>
 <li><strong>Start from a GitHub issue.</strong> Prepare checks directly from an issue. Before automating this step, use past bugs to learn when the tool needs to stop and ask for a human decision.</li>

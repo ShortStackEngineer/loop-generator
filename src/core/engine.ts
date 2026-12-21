@@ -117,7 +117,13 @@ export interface RunSnapshot {
   inspectCommand?: string;
 }
 
+function describeDriver(uses: string) {
+  return { uses, scripted: uses === "mock" };
+}
+
 export interface LoopReport {
+  /** Configured roles, even if the run stops before invocation. Absent in older reports. */
+  drivers?: { worker: ReturnType<typeof describeDriver>; challenger?: ReturnType<typeof describeDriver> };
   candidateDir?: string;
   replay?: EvaluationResult[];
   integrity?: ReturnType<typeof guardCoverage>;
@@ -438,6 +444,10 @@ export class LoopEngine {
 
     const base: LoopReport = {
       spec: spec.name,
+      drivers: {
+        worker: describeDriver(spec.driver.uses),
+        ...(spec.challenge ? { challenger: describeDriver(spec.challenge.driver.uses) } : {}),
+      },
       policy: spec.limits,
       ...(autonomous && !opts.verifyOnly ? { candidateDir: workdir } : {}),
       runId,

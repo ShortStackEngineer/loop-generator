@@ -1,11 +1,39 @@
 # Roadmap
 
-When a coding agent says it fixed a bug, how do you decide whether to accept the change? We want to make it easier to check the agent's work, step in when it needs help, and keep the tests that catch mistakes.
+Does a loop help maintainers catch more broken fixes, and what does that extra assurance cost? Our next milestone is a public comparison on real bugs. In parallel, we're making it easier to try the tool and understand a run report.
 
-These are our priorities, with no fixed release dates. To see what works today, [try the offline calendar demo](./getting-started.md#run-the-offline-calendar-demo).
+The [offline calendar demo](./getting-started.md#run-the-offline-calendar-demo) uses scripted agents to reproduce a missed bug. In the [coaching portal experiment](../test-runs/leadership-coaching-portal-v2/README.md), a real agent passed all ten slices on its first attempt. Neither experiment tells us how often a loop improves a fix. We have no fixed release dates.
 
 <!-- id: tier1 -->
 ## What’s next
+
+### Test the approach on real bugs
+
+We'll select 10–20 historical bugs across several repositories before running the pilot. For each bug, we'll start from the same revision, withhold the original fix and independent grading tests, and compare four ways of working.
+
+1. Let the agent use its normal workflow, including tests and retries.
+2. Run the same agent with Loop Generator and the same starting checks.
+3. [Validate the checks](./check-validation.md) against working and broken examples, repair weak checks, and repeat.
+4. Keep the validated checks and add a [challenger](./adversarial-falsification.md) to look for missed bugs.
+
+We'll match model versions, task instructions, permissions and total budgets, including challenger work. We'll repeat runs where possible and ask maintainers to review patches without knowing which workflow produced them.
+
+| Question | What we'll publish |
+| --- | --- |
+| How often was a passing fix broken? | Of the fixes reported as passing, how many failed independent acceptance or regression tests |
+| Would a maintainer merge it? | Accepted fixes out of all attempts, including runs that produced no patch |
+| What did the challenger contribute? | Confirmed new bugs per challenged fix, invalid probes and inconclusive results |
+| Was it worth the effort? | Check authoring and validation time, agent fees and elapsed time, review minutes and manual repairs |
+
+We'll publish the setup and every outcome, including failed runs, budget overruns and missing usage data. A correct first attempt counts as a success.
+
+### Make the first run easier to understand
+
+- Start in the [browser workshop](https://shortstackengineer.github.io/loop-generator/course/) or run the scripted calendar demo. Make the driver, workspace and limits visible when reviewing a result.
+- Guide new projects through [supervised setup](./delegation.md#design-the-check). Help authors point generated specs at the right project and diagnose missing or already-passing checks. Keep challenges optional.
+- Test installation from a release package in a clean project, then publish to npm with a verified quick start.
+
+## After the pilot
 
 ### Review the work before another attempt
 
@@ -26,16 +54,11 @@ We want to guide you through those steps and show that the saved test catches th
 
 We'll turn the [custom evaluator example](./getting-started.md#write-a-custom-evaluator) into a complete offline walkthrough. Register a check, watch it fail, see the feedback the agent gets, and run it again after the fix. Then swap in a rule from your own project.
 
-### Test the approach on real bugs
-
-We'll give the same agent past bug reports without showing it the original fixes. First it will work on its own, then in a loop. We'll repeat the comparison after [testing the checks](./check-validation.md) against known bugs and again with a second agent [challenging the fix](./adversarial-falsification.md).
-
-We'll ask maintainers which fixes they would accept and publish the results. How often did a broken fix pass? Which requirements did the agent miss? Did it break anything else? How much did each approach cost in agent time, fees, and human review?
-
 <!-- id: tier2 -->
 ## What we're exploring
 
 - **Make reports easier to review.** Put the original request, the changes, what passed, what remains uncertain, and the next decision together in [`loopgen review`](./delegation.md#review-recover-and-promote).
+- **Inspect prompts when needed.** Let authors opt in to recording worker and challenger prompts, redact sensitive content and review it before sharing.
 - **Plan a larger change from the command line.** Bring the [`frame-app` skill](../.agents/skills/frame-app/SKILL.md) into the CLI so you can split a feature into independently testable tasks and see which ones need to happen first.
 - **Help explain a failed run.** Bring the [`debug-loop` skill](../.agents/skills/debug-loop/SKILL.md) into the CLI. Use the saved report to show where things first went wrong and what to try before paying for another attempt.
 - **Start from a GitHub issue.** Prepare checks directly from an issue. Before automating this step, use past bugs to learn when the tool needs to stop and ask for a human decision.

@@ -32,7 +32,7 @@ export function formatPromotionReport(report: PromotionReport): string {
   const lines = [
     report.dryRun ? "Dry run — no files written" : "Promoted counterexamples",
     `source: ${report.source || "(none)"}`,
-    `rounds: ${report.promotedRounds.length ? report.promotedRounds.join(", ") : "(none)"}`,
+    `round indices (zero-based): ${report.promotedRounds.length ? report.promotedRounds.join(", ") : "(none)"}`,
     `spec updated: ${report.specUpdated ? "yes" : "no"}`,
     "",
     "files:",
@@ -59,7 +59,7 @@ export function registerPromote(program: Command): void {
       "Turn falsified counterexamples from a run report or .loopgen/challenge.json into permanent guarded checks.",
     )
     .option("--to <dir>", "destination directory for promoted files", "test/promoted")
-    .option("--round <n>", "promote only falsified round n (default: all falsified rounds with artifacts)")
+    .option("--round <n>", "promote a zero-based round index (default: all falsified rounds with artifacts)")
     .option("--spec <file>", "wire a guarded command evaluator into this .loop.yaml for each promoted round")
     .option("--name <slug>", "slug prefix (default: sanitized report spec name)")
     .option("--force", "overwrite destination files and replace existing evaluator aliases")

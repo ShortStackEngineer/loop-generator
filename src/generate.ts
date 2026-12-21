@@ -100,7 +100,7 @@ export function generateSpec(input: GenerateInput): LoopSpec {
   return loopSpecSchema.parse(draft);
 }
 
-const HEADER = `# loop-generator spec — see https://github.com (project README) for the schema.
+const HEADER = `# loop-generator spec — https://shortstackengineer.github.io/loop-generator/docs/authoring.html
 # Run with:  loopgen run <this-file>
 # Edit 'requirements', the 'evaluators' (your feedback tools), and 'success' criteria.
 `;

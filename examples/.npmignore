@@ -1,0 +1,9 @@
+# Keep local demo state and run evidence out of the published examples.
+.workspace/
+.batch-demo/
+.loopgen/
+target/
+*.loop.report.json
+*.trace.jsonl
+*.otlp.json
+loopgen-trace.jsonl

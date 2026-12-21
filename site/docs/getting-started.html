@@ -73,6 +73,8 @@ npm run loopgen -- review calendar.loop.report.json</code></pre>
 <li><strong><code>review</code></strong> shows the result after the agent gives each request its own ID. The original failing case passes and a second challenge finds no new failure (<code>survived (2 rounds)</code>). Look for <code>Replay checks: calendar ✓</code> to confirm the tests also pass on a fresh copy.</li>
 </ol>
 
+<p>Look for <code>worker: mock (scripted), challenger: mock (scripted)</code> in the summary. The JSON report records the configured roles under <code>drivers</code>, even if a run stops before either driver starts. Older reports may omit this field.</p>
+
 <p>Inspect <code>challenge.rounds[0].feedback</code> in the report to see the stale reply change the free hours from <code>[12]</code> to <code>[11, 12]</code>. The original example stays unchanged. A content-hash warning is expected because the fixture has no <code>.git</code> directory.</p>
 
 <p>Optionally, preview where <a href="promote.html"><code>promote</code></a> would save the failing case as a regression test. This dry run writes no files.</p>
@@ -81,7 +83,13 @@ npm run loopgen -- review calendar.loop.report.json</code></pre>
 
 <div class="callout">Want an even smaller smoke test? Run <code>npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml</code>. Run it a second time and watch it fail immediately with <code>baseline-vacuous</code> after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with <code>rm -rf examples/building-blocks/.workspace</code>.</div>
 
-<p>To start a supervised loop in your own repo, scaffold a contract draft with <code>loopgen init path/to/project</code> (see the <a href="delegation.html">delegation guide</a>) or generate a spec interactively with <code>loopgen generate -i --verify</code> (see <a href="authoring.html">Authoring a loop</a>).</p>
+<h3 id="try-a-supervised-loop-in-your-project">Try a supervised loop in your project</h3>
+
+<p>From the Loop Generator checkout, replace <code>path/to/project</code> with your project root.</p>
+
+<pre><code>npm run loopgen -- init path/to/project</code></pre>
+
+<p>This creates a supervised draft in <code>loop-contract/</code>. <a href="delegation.html#design-the-check">Implement the check and fill in the working and broken examples</a> before running <code>verify</code>. If you only need a YAML template for an existing test suite, see <a href="authoring.html#generate"><code>generate --workspace</code></a>.</p>
 
 <h2 id="concepts">Core concepts</h2>
 

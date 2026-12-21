@@ -4,7 +4,7 @@ import type { Command } from "commander";
 import { input, select, confirm } from "@inquirer/prompts";
 import { generateSpec, specToYaml, verifySpec, type GenerateInput, type VerifyResult } from "../generate";
 import { createTaskRegistry, createDriverRegistry } from "../registry";
-import { resolveWorkspaceDir, type LoopSpec } from "../core/spec";
+import { resolveWorkspaceDir } from "../core/spec";
 import type { LintFinding } from "../lint";
 
 interface GenerateFlags {
@@ -16,6 +16,7 @@ interface GenerateFlags {
   requirements?: string;
   maxIterations?: string;
   out?: string;
+  workspace?: string;
   interactive?: boolean;
   force?: boolean;
   verify?: boolean;
@@ -35,15 +36,20 @@ function formatLintFinding(f: LintFinding): string {
  * 1 soft failure — vacuous/GREEN checks or strict warnings, 2 lint errors),
  * aligned with `loopgen lint`'s exit-code scheme.
  */
-function reportVerify(spec: LoopSpec, workdir: string, result: VerifyResult): number {
+function reportVerify(workdir: string, result: VerifyResult): number {
   console.log(`\nverify (${workdir}):`);
 
   console.log("\n  lint:");
   if (!result.lint.length) console.log("    ✓ no issues found");
   else for (const f of result.lint) console.log(formatLintFinding(f));
+  if (result.lint.some(f => f.ruleId === "SPEC-WORKDIR-NOT-PROJECT" || f.ruleId === "SPEC-WORKDIR-MISSING")) {
+    console.log("    Set workspace.dir relative to the written spec, or generate with --workspace <project-root>.");
+  }
 
   console.log("\n  RED check (evaluators run once, no agent):");
-  if (result.red.noEvaluators) {
+  if (result.lintErrors) {
+    console.log("    Skipped because lint failed. Fix the spec before running checks.");
+  } else if (result.red.noEvaluators) {
     console.log("    ✗ no evaluators to run — cannot prove the checks start RED");
   } else {
     for (const e of result.red.evaluations) {
@@ -81,6 +87,7 @@ export function registerGenerate(program: Command): void {
     .option("-r, --requirements <text>", "requirements text")
     .option("-m, --max-iterations <n>", "max iterations")
     .option("-o, --out <file>", "output file (default: <name>.loop.yaml)")
+    .option("--workspace <dir>", "project root relative to the current directory (default: output file's directory)")
     .option("-i, --interactive", "prompt for any missing fields")
     .option("--force", "overwrite the output file if it exists")
     .option("--verify", "after writing, lint the spec and prove its checks start RED (no agent turns)")
@@ -144,6 +151,8 @@ export function registerGenerate(program: Command): void {
         );
       }
 
+      const slug = name!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+      const outPath = path.resolve(flags.out ?? `${slug || "loop"}.loop.yaml`);
       const genInput: GenerateInput = {
         name: name!,
         taskType: task!,
@@ -152,14 +161,12 @@ export function registerGenerate(program: Command): void {
         requirements: requirements!,
         driver,
         driverOptions,
+        workspaceDir: flags.workspace ? path.relative(path.dirname(outPath), path.resolve(flags.workspace)) || "." : undefined,
         maxIterations,
       };
 
       const spec = generateSpec(genInput);
       const yaml = specToYaml(spec);
-
-      const slug = name!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-      const outPath = path.resolve(flags.out ?? `${slug || "loop"}.loop.yaml`);
 
       if (existsSync(outPath) && !flags.force) {
         const overwrite = isTTY
@@ -174,7 +181,7 @@ export function registerGenerate(program: Command): void {
       if (flags.verify) {
         const workdir = resolveWorkspaceDir(spec, path.dirname(outPath));
         const result = await verifySpec(spec, { workdir, file: outPath, strict: flags.strict });
-        const exitCode = reportVerify(spec, workdir, result);
+        const exitCode = reportVerify(workdir, result);
         if (exitCode !== 0) process.exit(exitCode);
       }
 

@@ -72,7 +72,7 @@ Built for unattended execution, CI, and batch queues. Adds strict isolation, edi
 - **Candidate preservation** — the winning candidate remains in the temporary directory printed in the report (re-check and verification copies are removed). Save the patch before the OS cleans up temporary directories.
 
 > [!CAUTION]
-> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and check commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
+> **A project copy is not a sandbox.** Drivers and check commands still run with your OS permissions and network access. Timeouts depend on driver cooperation, and a turn can overshoot a spending limit. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
 
 <!-- id: control-retries-and-spending -->
 ## Control retries and spending

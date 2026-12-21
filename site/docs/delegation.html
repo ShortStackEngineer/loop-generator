@@ -117,7 +117,7 @@ npm run loopgen -- verify examples/retry/retry.loop.yaml --json</code></pre>
 <li><strong>Candidate preservation</strong> — the winning candidate remains in the temporary directory printed in the report (re-check and verification copies are removed). Save the patch before the OS cleans up temporary directories.</li>
 </ul>
 
-<div class="callout danger"><strong>Execution boundary:</strong> A project copy isolates normal file edits, not host privileges. Drivers and check commands still run with your OS permissions and network access. See <a href="trust.html#boundary">Execution and security boundary</a>.</div>
+<div class="callout danger"><strong>A project copy is not a sandbox.</strong> Drivers and check commands still run with your OS permissions and network access. Timeouts depend on driver cooperation, and a turn can overshoot a spending limit. See <a href="trust.html#boundary">Execution and security boundary</a>.</div>
 
 <h2 id="control-retries-and-spending">Control retries and spending</h2>
 

@@ -136,6 +136,8 @@ describe("loopgen promote CLI acceptance", () => {
     const res = runPromote([reportFile, "--to", destDir, "--spec", specFile, "--dry-run", "--json"], workdir);
     expect(res.code, res.output).toBe(0);
     expect(res.json).toMatchObject({ dryRun: true, promotedRounds: [0], specUpdated: false });
+    const preview = runPromote([reportFile, "--to", destDir, "--dry-run"], workdir);
+    expect(preview.stdout).toContain("round indices (zero-based): 0");
     expect(res.json.files).toHaveLength(1);
     expect(existsSync(destDir)).toBe(false);
     expect(readFileSync(specFile, "utf8")).toBe(originalSpec);
