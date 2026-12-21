@@ -62,3 +62,9 @@ When `challenge` runs:
 - `LoopReport.challenge` and `.loopgen/challenge.json` record `{ status: "survived" | "falsified" | "error", rounds: [...] }`.
 - Falsified rounds include `artifacts: [{ path, content }]` captured before `challenge.command` runs, so a probe cannot erase itself.
 - `loopgen run` prints `adversarial challenge: <status> (<N> round(s))` and exits non-zero on `falsified` or `verification-inconclusive`.
+
+## Next steps
+
+- Turn any falsified counterexample into a permanent guarded regression check with [`loopgen promote`](./promote.md).
+- See how adversarial falsification fits alongside check validation and tamper guards in [Why the green is earned](./lint-and-trust.md#beyond-green).
+

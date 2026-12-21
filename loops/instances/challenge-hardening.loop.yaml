@@ -12,7 +12,7 @@ stack:
 workspace:
   dir: ../..
 requirements: |
-  Implement the changes described in docs/challenge-hardening-plan.md.
+  Implement the changes described in docs/plans/challenge-hardening-plan.md.
   This task is already running inside loopgen: implement directly; do not
   scaffold another loop, delegate agents, commit, switch branches, or modify
   guarded files.
@@ -65,7 +65,7 @@ requirements: |
   Do not modify `src/core/policy.ts`, `src/drivers/**`, `src/evaluators/**`,
   `src/check-validation/**`, `src/promote/**`, existing test files,
   `test/acceptance/**`, `vitest*.config.ts`, `package*.json`, `tsconfig.json`,
-  `tsup.config.ts`, this spec, or `docs/challenge-hardening-plan.md`.
+  `tsup.config.ts`, this spec, or `docs/plans/challenge-hardening-plan.md`.
 driver:
   uses: grok
   options:
@@ -88,7 +88,7 @@ evaluators:
       - package-lock.json
       - tsconfig.json
       - tsup.config.ts
-      - docs/challenge-hardening-plan.md
+      - docs/plans/challenge-hardening-plan.md
   - uses: command
     as: regression
     options:
@@ -108,7 +108,7 @@ evaluators:
       command: node -e "const s=require('fs').readFileSync('docs/adversarial-falsification.md','utf8'); if (!s.includes('nodeModules') || !s.includes('ignore')) { console.error('missing nodeModules docs'); process.exit(1); }"
       timeoutMs: 10000
     guard:
-      - docs/challenge-hardening-plan.md
+      - docs/plans/challenge-hardening-plan.md
   - uses: command
     as: typecheck
     options:

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<!-- Generated from docs/check-validation-integration.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check validation inside an ordinary loop — loop-generator</title>
+<meta name="description" content="Gate an ordinary .loop.yaml run on an executable check-validation manifest with tamper-evident input hashing.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#spec-field">Spec field</a>
+    <a href="#binding-to-command-evaluators">Binding to command evaluators</a>
+    <a href="#when-it-runs">When it runs</a>
+    <a href="#input-integrity">Input integrity</a>
+    <a href="#cli">CLI</a>
+    <a href="#runnable-example">Runnable example</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Check validation inside an ordinary loop</h1>
+
+<p class="lead">Opt in on a <code>.loop.yaml</code> so loopgen proves the spec's command evaluators distinguish a known-good control from explicit faulty fixtures <strong>before</strong> the RED baseline or any agent turn. The ordinary run receipt keeps that evidence and its limitations. Specs without the option are unchanged.</p>
+
+<p>This is tamper-evident provenance, not a sandbox and not continuous monitoring. Manifest commands are still trusted executable input.</p>
+
+<h2 id="spec-field">Spec field</h2>
+
+<pre><code><span class="k">checkValidation:</span>
+  <span class="k">manifest:</span> ./acceptance.checks.yaml</code></pre>
+
+<p><code>manifest</code> is a nonempty string. Relative paths resolve against <code>RunOptions.baseDir</code> (the spec file's directory for the CLI; the library <code>baseDir</code> you pass to <code>engine.run</code>). Fixture directories in the manifest still resolve beside the checks file, even when the loop workspace is somewhere else.</p>
+
+<p>Invalid shapes (<code>null</code>, a bare string, <code>{}</code>, an empty or non-string <code>manifest</code>) fail <code>parseSpec</code>. Missing or malformed manifests fail closed: outcome <code>preflight-failed</code>, zero iterations, no manufactured report.</p>
+
+<h2 id="binding-to-command-evaluators">Binding to command evaluators</h2>
+
+<p>Every manifest check must bind to <strong>exactly one</strong> <code>command</code> evaluator. Matching proves the spec and the manifest declare the <strong>same invocation</strong> (alias, command text, timeout) — not that every fixture script, candidate workspace file, or transitive dependency (interpreter, packages, PATH binaries) is identical.</p>
+
+<table>
+<thead><tr><th>Must match</th><th>How</th></tr></thead>
+<tbody>
+<tr><td>Alias</td><td>Check <code>id</code> equals the evaluator's effective alias (<code>as</code>, or <code>uses</code> if <code>as</code> is omitted)</td></tr>
+<tr><td>Command</td><td>Exact <code>options.command</code> string</td></tr>
+<tr><td>Timeout</td><td>Exact <code>options.timeoutMs</code>. Command evaluators have <strong>no default timeout</strong> — the spec must set one, equal to the check's effective timeout (manifest default <code>10000</code>)</td></tr>
+</tbody>
+</table>
+
+<p>Rejected <strong>before any check command runs</strong>:</p>
+
+<ul>
+<li>Duplicate or ambiguous aliases</li>
+<li>Non-command evaluators (they cannot satisfy a binding)</li>
+<li>Non-root <code>cwd</code> (anything other than omitted / <code>&quot;&quot;</code> / <code>&quot;.&quot;</code> / <code>&quot;./&quot;</code>)</li>
+<li>Nonempty <code>env</code> (an empty object is default-equivalent and allowed)</li>
+<li><code>expectExitCode</code> other than <code>0</code> (omitted or explicit <code>0</code> is allowed)</li>
+<li><code>scoreRegex</code> / <code>scoreGte</code> / <code>scoreLte</code></li>
+<li><code>null</code> for <code>cwd</code>, <code>env</code>, or <code>expectExitCode</code> — those fields are invalid on the command evaluator schema, not default-equivalent. Omit them (or use <code>0</code> / <code>{}</code> where that is identical to the default).</li>
+</ul>
+
+<p>Existing command-evaluator behavior is not changed. Evaluators the manifest does not cover are listed on <code>LoopReport.checkValidationUnmappedEvaluators</code> and a warning; they still run as ordinary loop checks.</p>
+
+<p>The gate runs the bound commands against the <strong>supplied</strong> control and counterexample fixtures. It does not inventory or execute the candidate workspace, and it does not verify transitive command dependencies.</p>
+
+<h2 id="when-it-runs">When it runs</h2>
+
+<p>The gate runs after plug-ins resolve and <strong>before</strong> ordinary preflight, baseline, and the agent. <code>skipPreflight</code> and <code>limits.baseline: false</code> cannot bypass it.</p>
+
+<table>
+<thead><tr><th>Gate result</th><th>Loop outcome</th><th>Agent?</th></tr></thead>
+<tbody>
+<tr><td><code>validated</code></td><td>ordinary loop continues</td><td>later, if baseline allows</td></tr>
+<tr><td><code>gaps</code> or <code>error</code></td><td><code>preflight-failed</code>, zero iterations</td><td>no</td></tr>
+<tr><td>missing / malformed / bind failure</td><td><code>preflight-failed</code>, zero iterations, no report</td><td>no</td></tr>
+<tr><td>cancelled before or during validation</td><td><code>aborted</code></td><td>no</td></tr>
+</tbody>
+</table>
+
+<p>A <code>CheckValidationReport</code> (goal, assumptions, explicit <code>gaps</code>, claims, counterexamples) is attached as <code>LoopReport.checkValidation</code> on every <strong>subsequent</strong> outcome — success, <code>max-iterations</code>, <code>budget-exceeded</code>, <code>baseline-vacuous</code>, <code>aborted</code> after the gate, <code>error</code>, <code>evaluator-tampered</code>, later preflight failure. Explicit free-form <code>gaps:</code> from the manifest stay on that report even when the examples validate.</p>
+
+<h2 id="input-integrity">Input integrity</h2>
+
+<p>This is <strong>point-in-time tamper evidence</strong>, not a sandbox and not continuous monitoring of every byte during a check command.</p>
+
+<p>Before parsing the manifest, loopgen does a bounded read (stat size <strong>and</strong> actual bytes read vs limits; symlinks and special files rejected). Those bytes are what get parsed. A second capture after parse must hash to the same manifest digest or the gate fails closed without running checks — so the parsed document and <code>checkValidationInputs</code> cannot silently refer to different versions.</p>
+
+<p>The inventory covers the manifest and every recursive fixture file with <code>lstat</code> (symlinks and special files are rejected; replacement root symlinks are <strong>not</strong> followed). Empty directory structure is part of the comparison. Unreadable or oversized inputs fail closed (<code>preflight-failed</code>).</p>
+
+<p>The snapshot is attached as:</p>
+
+<pre><code>checkValidationInputs: {
+  manifest: string;                 // absolute path
+  hashes: Record&lt;string, string&gt;;   // absolute path → sha256
+}</code></pre>
+
+<p>covering the manifest and all recursive fixture <strong>files</strong>. The engine re-verifies that snapshot:</p>
+
+<ul>
+<li>immediately after the validation commands finish</li>
+<li>after the ordinary RED baseline</li>
+<li>after <strong>each completed iteration</strong></li>
+<li>on <strong>every</strong> later terminal path: <code>success</code>, <code>max-iterations</code>, <code>budget-exceeded</code>, <code>aborted</code> (including cancellation during the last permitted agent turn), <code>error</code>, later <code>preflight-failed</code></li>
+</ul>
+
+<p>Additions, deletions, content changes, empty directories, and symlink replacement all count. A changed contract cannot become <code>success</code> or <code>baseline-vacuous</code>; on an opted-in run the outcome is <code>evaluator-tampered</code> and the <strong>original</strong> validation evidence is retained. Spec-tamper still takes precedence when that guard would fail the run (<code>spec-tampered</code>). Without input tampering, cancellation after an agent turn stays <code>aborted</code> even on the last permitted turn. Specs that omit <code>checkValidation</code> keep their previous outcomes.</p>
+
+<h2 id="cli">CLI</h2>
+
+<p>The ordinary <code>loopgen run</code> summary includes a one-line gate result:</p>
+
+<pre><code>check validation: validated
+check validation: gaps
+check validation: error</code></pre>
+
+<p>The <code>--report</code> JSON is the full <code>LoopReport</code>, including <code>checkValidation</code> and <code>checkValidationInputs</code>. Batch items use the same engine path.</p>
+
+<p>Standalone <code>loopgen validate-checks</code> is unchanged — see <a href="check-validation.html">Validating the checks</a>.</p>
+
+<h2 id="runnable-example">Runnable example</h2>
+
+<p>Try the offline <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/check-validation/integrated.loop.yaml">integrated example</a> and its <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/check-validation/README.md#ordinary-loop-with-validation">instructions</a>. It uses the mock driver and requires no provider credentials.</p>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<!-- Generated from docs/delegation.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delegation, profiles, and review — loop-generator</title>
+<meta name="description" content="Delegation profiles (explore, supervised, autonomous), contract verification, retry limits, review, and patch promotion.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#design-the-check">Design the check</a>
+    <a href="#verify-before-delegating">Verify before delegating</a>
+    <a href="#choose-a-profile">Choose a profile</a>
+    <a href="#control-retries-and-spending">Control retries and spending</a>
+    <a href="#review-recover-and-promote">Review, recover, and promote</a>
+    <a href="#prepare-a-retry-contract">Prepare a retry contract (loopgen prepare)</a>
+    <a href="#compare-engine-versions">Compare engine versions (benchmark harness)</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Delegation, profiles, and review</h1>
+
+<p class="lead">This guide covers the complete lifecycle of delegating a task safely: designing checks that catch real mistakes, verifying readiness before spending tokens, picking the right delegation profile (<code>explore</code>, <code>supervised</code>, or <code>autonomous</code>), bounding retries and spend, and reviewing the diff before merging.</p>
+
+<h2 id="design-the-check">Design the check</h2>
+
+<p>Start with a specific, observable behavior. In the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/retry/retry.loop.yaml">retry example</a>, the starting client already retries three times — so a naive test that only counts calls would accept the broken code. The acceptance check records the actual wait schedule (100, 200, and 400 ms) and also confirms that permanent errors propagate immediately without retrying.</p>
+
+<p>To scaffold a supervised contract and fixture layout in your own repository:</p>
+
+<pre><code>npm run loopgen -- init path/to/project</code></pre>
+
+<p><code>loopgen init</code> creates a new <code>loop-contract/</code> directory (refusing to overwrite an existing one) containing:</p>
+
+<ul>
+<li>A failing check stub (throws until you replace it with your real assertion).</li>
+<li><code>good/</code> and <code>bad/</code> fixture directories for a known-good reference and a plausible mistake.</li>
+<li>A starter <code>.loop.yaml</code> and check-validation manifest.</li>
+</ul>
+
+<p>Two practices make check evidence much sharper:</p>
+
+<ul>
+<li><strong>Use identical check logic</strong> across the target project and both fixtures. The manifest binds the command, alias, and timeout, but it cannot prove separate copied scripts stay equivalent.</li>
+<li><strong>Reserve a distinct rejection exit code</strong> (such as <code>10</code>) for assertion failures, and set <code>expectedFailure</code> to a literal substring near the end of that failure output. Leave <code>expectedFailure</code> unset on regression checks that must already pass.</li>
+</ul>
+
+<h2 id="verify-before-delegating">Verify before delegating</h2>
+
+<p>Before spending a single agent turn, run <code>verify</code>:</p>
+
+<pre><code>npm run loopgen -- verify examples/retry/retry.loop.yaml
+npm run loopgen -- verify examples/retry/retry.loop.yaml --json</code></pre>
+
+<p><code>verify</code> runs static linting (add <code>--strict</code> to fail on warnings), any configured check-validation fixtures, driver preflight, and the starting baseline — with <strong>zero agent invocations</strong>.</p>
+
+<table>
+<thead><tr><th>Verdict</th><th>Meaning</th><th>Next action</th></tr></thead>
+<tbody>
+<tr><td><strong>Ready</strong></td><td>Success rule is unmet, checks ran cleanly, and declared <code>expectedFailure</code> diagnostics matched</td><td>Inspect the actual failure lines and guarded paths, then run.</td></tr>
+<tr><td><strong>Already satisfied</strong></td><td>Success rule passes right now</td><td>Check for prior work or weak assertions before relaxing <code>baseline</code>.</td></tr>
+<tr><td><strong>Broken</strong></td><td>A check failed to launch, timed out, or returned a shell execution error</td><td>Fix the command or environment first.</td></tr>
+<tr><td><strong>Inconclusive</strong></td><td>Expected failure text or metric score was missing</td><td>Tighten the check or narrow the claim.</td></tr>
+</tbody>
+</table>
+
+<p>Always inspect the listed protected paths. Automatic detection watches test-like paths named directly in commands (up to a 5,000-file directory scan); for bare test runners like <code>npm test</code>, declare explicit <code>guard:</code> entries covering tests, scripts, and config.</p>
+
+<h2 id="choose-a-profile">Choose a profile</h2>
+
+<p>Set <code>profile:</code> in your <code>.loop.yaml</code> to match how closely you plan to supervise the run:</p>
+
+<h3><code>profile: explore</code> <em>(default)</em></h3>
+
+<p>Edits your workspace in place with standard configurable defaults. A strict baseline rejects an already-passing success rule, while a broken or inconclusive baseline stops even in warning mode. Use <code>explore</code> while iterating on checks and shaping a task.</p>
+
+<h3><code>profile: supervised</code></h3>
+
+<p>Edits in place with tighter guardrails for human-reviewed runs:</p>
+
+<ul>
+<li>Requires at least one <code>expectedFailure</code> diagnostic.</li>
+<li>Forces preflight, <code>baseline: strict</code>, <code>specGuard: error</code>, and <code>evaluatorGuard: error</code>.</li>
+<li>Sets default safety caps: 30 minutes (<code>maxDurationMs</code>), 3 stagnant turns (<code>maxStagnantIterations</code>), and 2 consecutive driver errors (<code>maxDriverErrors</code>). You can still tune the numeric limits.</li>
+</ul>
+
+<h3><code>profile: autonomous</code></h3>
+
+<p>Built for unattended execution, CI, and batch queues. Adds strict isolation, scope, and replay requirements on top of <code>supervised</code>:</p>
+
+<ul>
+<li><strong>Validated checks</strong> — requires a <a href="check-validation-integration.html">check-validation manifest</a> covering every evaluator, <code>all-pass</code> success criteria, and <code>command</code> checks with explicit timeouts and protected inputs.</li>
+<li><strong>Explicit edit scope</strong> — declare <code>editable</code> as literal workspace-relative files or directories (e.g., <code>[src, README.md]</code>, no globs). Any edit outside <code>editable</code> fails the audit.</li>
+<li><strong>Clean project copy &amp; fresh replay</strong> — runs inside a temporary copy (omitting <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a <em>second</em> fresh copy of the original checkout and replays every check. Any change to the original checkout invalidates replay.</li>
+<li><strong>Candidate preservation</strong> — the winning candidate remains in the temporary directory printed in the report (replay and verification copies are removed). Save the patch before the OS cleans up temporary directories.</li>
+</ul>
+
+<div class="callout danger"><strong>Execution boundary:</strong> A project copy isolates normal file edits, not host privileges. Drivers and evaluator commands still run with your OS permissions and network access. See <a href="trust.html#boundary">Execution and security boundary</a>.</div>
+
+<h2 id="control-retries-and-spending">Control retries and spending</h2>
+
+<table>
+<thead><tr><th>Field under <code>limits</code></th><th>Behavior</th></tr></thead>
+<tbody>
+<tr><td><code>maxIterations</code></td><td>Maximum agent invocations (default <code>5</code>).</td></tr>
+<tr><td><code>iterationTimeoutMs</code></td><td>Cancellation signal for one turn and its checks.</td></tr>
+<tr><td><code>maxDurationMs</code></td><td>Whole-run cancellation signal, including baseline and replay.</td></tr>
+<tr><td><code>maxStagnantIterations</code></td><td>Stops after repeated failures with no edits, or an A-B-A-B workspace cycle (<code>oscillating</code>).</td></tr>
+<tr><td><code>maxRepeatedFailures</code></td><td>Optional stricter stop for identical failures even when edits occur.</td></tr>
+<tr><td><code>maxDriverErrors</code></td><td>Stops with <code>environment-error</code> after consecutive driver failures.</td></tr>
+<tr><td><code>maxFeedbackChars</code></td><td>Per-turn feedback budget (default <code>16,000</code>; requirements are separate).</td></tr>
+<tr><td><code>maxTokens</code>, <code>maxCostUsd</code></td><td>Post-turn spending thresholds on reported usage.</td></tr>
+</tbody>
+</table>
+
+<p>Timeouts rely on cooperative drivers, and a single turn can overshoot a spend cap before the post-turn check runs. Crossing a budget on a passing turn logs a warning in <code>explore</code>/<code>supervised</code> and stops with <code>budget-exceeded</code> in <code>autonomous</code> (missing usage under a budget triggers <code>needs-review</code> in <code>autonomous</code>). Pair these limits with provider-level billing caps.</p>
+
+<h2 id="review-recover-and-promote">Review, recover, and promote</h2>
+
+<pre><code>npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
+npm run loopgen -- review retry.loop.report.json</code></pre>
+
+<p>Nothing promotes a candidate automatically. Compare the candidate to your starting checkout, review every changed file and any open fixture gaps, apply only the intended edits to your branch, and run your project's normal CI before merging.</p>
+
+<p>Quick outcome triage (see the <a href="debugging.html#classify">full 18-outcome reference</a> in Debugging):</p>
+
+<table>
+<thead><tr><th>Outcome</th><th>Next action</th></tr></thead>
+<tbody>
+<tr><td><code>blocked</code></td><td>Resolve the decision in the agent's blocker report.</td></tr>
+<tr><td><code>stalled</code>, <code>oscillating</code></td><td>Inspect last failures and repeated states; tighten requirements or split the task.</td></tr>
+<tr><td><code>environment-error</code></td><td>Repair driver CLI availability or credentials.</td></tr>
+<tr><td><code>invalid-baseline</code>, <code>baseline-vacuous</code></td><td>Recheck the starting workspace, commands, and <code>expectedFailure</code>.</td></tr>
+<tr><td><code>needs-review</code>, <code>verification-inconclusive</code></td><td>Inspect scope, usage, evaluator writes, and replay evidence; keep candidate separate.</td></tr>
+<tr><td><code>spec-tampered</code>, <code>evaluator-tampered</code></td><td>Restore trusted inputs before starting a new run.</td></tr>
+<tr><td><code>falsified</code></td><td>Inspect the post-green counterexample and promote it with <a href="promote.html"><code>loopgen promote</code></a>.</td></tr>
+<tr><td><code>budget-exceeded</code>, <code>max-iterations</code>, <code>aborted</code></td><td>Review partial edits before starting a new bounded run.</td></tr>
+</tbody>
+</table>
+
+<p>Save <code>--report</code> for full evaluation records, handoff, and replay evidence, and <code>--trace</code> for the inner agent trajectory. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.</p>
+
+<h2 id="prepare-a-retry-contract">Prepare a retry contract (<code>loopgen prepare</code>)</h2>
+
+<p>For the supported Node retry workflow, <code>loopgen prepare</code> automates drafting and challenging a contract from an issue file before you review and run it. See <a href="authoring.html#prepare">Experimental: Prepare a contract from an issue</a> for the full configuration and walkthrough.</p>
+
+<p>After reviewing <code>prepared/readiness.json</code>, <code>prepared/claims.json</code>, edit scope, and open gaps (confirming all three synthetic faults are caught and only the delay check fails on the original code), run the mock fix explicitly:</p>
+
+<pre><code>npm run loopgen -- run prepared/task.loop.yaml --report prepared/run.json
+npm run loopgen -- review prepared/run.json</code></pre>
+
+<h2 id="compare-engine-versions">Compare engine versions (benchmark harness)</h2>
+
+<p>To benchmark this branch against a trusted earlier Git revision on synthetic retry tasks:</p>
+
+<pre><code>mkdir -p .loopgen/control
+git archive a0668458 src package.json | tar -x -C .loopgen/control
+node --import tsx scripts/benchmark.mjs .loopgen/control/src/index.ts</code></pre>
+
+<p>Append <code>--local MODEL_ID</code> to test against LM Studio on <code>127.0.0.1:1234</code>. The harness compares one direct invocation, the exported control engine, and this branch across six synthetic JSON-edit cases — scoring delay schedules, permanent-error behavior, and escalation on missing dependencies, contradictions, or ambiguity. Each arm runs once per case (repeat trials before drawing conclusions about speed or model reliability), and missing price metadata is reported as unknown.</p>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

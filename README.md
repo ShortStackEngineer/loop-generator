@@ -1,80 +1,32 @@
 # loop-generator
 
-**Give your coding agent a definition of done.**
+**A definition-of-done engine for coding agents.**
 
-Describe the change you want and how to check it. loop-generator gives your
-agent feedback after each attempt, stops when the checks pass or a limit is
-reached, and shows you the evidence before you accept the work.
+Write the checks that define done. Prove they catch broken code before a token
+is spent, let any coding agent grind toward green inside a guarded workspace,
+and review an auditable report before accepting a diff.
 
 **[Try the interactive workshop](https://shortstackengineer.github.io/loop-generator/course/)** ·
-[Read the guide](./docs/delegation.md) · [Run it locally](#try-it-locally)
+**[Read the docs](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html)** ·
+[Run it locally](#try-it-locally)
 
 ## How it works
 
-Imagine asking an agent to double the wait between retries. A test that
-counts attempts would accept a client that waits 100 ms every time.
+Imagine asking an agent to add exponential backoff to a retry client. A naive
+test that only counts attempts would pass a client stuck on a 100 ms fixed wait.
 
-The [retry example](./examples/retry/retry.loop.yaml) checks the actual delays.
-It catches the bug, lets a scripted agent fix it, then replays the patch
-in a fresh copy to confirm the waits are 100, 200 and 400 ms.
+The [retry example](./examples/retry/retry.loop.yaml) checks the actual delays
+(100, 200, and 400 ms) and verifies permanent errors propagate immediately. It
+proves the checks fail before spending a turn, lets a scripted agent patch the
+bug in a temporary copy, and replays the net patch in a fresh copy before
+declaring victory.
 
 ![Offline demo showing a failed delay check, the patch from a fixed wait to exponential backoff, and a successful replay.](./docs/assets/retry-demo.gif)
 
-## Prepare a bug fix from a report
-
-From this checkout with Node 20+, try the [scripted retry issue](./examples/prepare-retry/).
-The example needs no API key or skills. Use a fresh output directory.
-
-```sh
-npm ci
-npm run build
-node dist/cli/index.js prepare examples/prepare-retry/issue.md --config examples/prepare-retry/prepare.yaml --out prepared
-node dist/cli/index.js verify prepared/task.loop.yaml --json
-```
-
-The first draft misses an unnecessary wait before a permanent error. The
-second checks for zero waits. Inspect `prepared/readiness.json` to see
-both rounds and `prepared/claims.json` to see the evidence. A ready contract
-still has the original bug. [Review the contract before running a fix](./docs/delegation.md#prepare-a-retry-contract).
-
-This first adapter handles a self-contained Node retry client. Use the
-[manual workflow](https://shortstackengineer.github.io/loop-generator/docs/authoring.html#goal)
-for other projects. Check that your installed build lists `prepare` in
-`loopgen --help`.
-
-## Start with a conversation
-
-Copy the [skill folders](./.agents/skills) into your agent’s project skills
-directory. To use `loopgen` in another project, run `npm ci && npm run build && npm link`
-from this checkout. Start a new session and try this prompt.
-
-> Use the create-loop skill to add exponential backoff to my API client.
-> Never retry permanent errors. Show me a broken implementation the checks
-> reject. Verify the loop and stop for review.
-
-Your agent writes the checks and the loop spec. Before authorizing a run,
-review the starting failures, allowed edits and stopping conditions.
-
-Prefer to practice first? The [workshop](https://shortstackengineer.github.io/loop-generator/course/)
-lets you review skill proposals or build the same loop by hand in your
-browser. No installation or API key required.
-
-## Choose how much to delegate
-
-| Profile | When to use it |
-| --- | --- |
-| **Explore** | Try different checks while you define success. |
-| **Supervised** | Review changes the agent makes in your working directory. |
-| **Autonomous** | Limit edits to specific paths in a project copy and require a fresh replay. |
-
-**Trust boundary** — Passing checks only cover the cases you test.
-Verification and agent runs execute commands with your permissions.
-A project copy provides no sandbox. [Understand the safeguards](https://shortstackengineer.github.io/loop-generator/docs/trust.html)
-
 ## Try it locally
 
-From a checkout with Node.js 20 or newer, install the dependencies and
-run the offline demo. The mock driver needs no credentials.
+Requires Node.js 20 or newer. The built-in `mock` driver runs completely offline
+with no API key:
 
 ```bash
 npm ci
@@ -83,12 +35,73 @@ npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report
 npm run loopgen -- review retry.loop.report.json
 ```
 
-Look for `READY` before the run and `Replay checks: retry ✓` in the report.
-The original example stays unchanged.
+Look for `READY` before the run and `Replay checks: retry ✓` in the review
+summary. Your checkout stays untouched. To install `loopgen` on your PATH from
+this checkout, run `npm run build && npm link`.
+
+## Why the green is earned
+
+Most agent loops stop at a shell `while` loop and take the model's word that
+it finished. `loop-generator` treats every green as a claim to be verified:
+
+- **Prove checks up front** — `loopgen lint`, `loopgen verify`, and
+  [executable check validation](./docs/check-validation.md) catch bad paths,
+  vacuous baselines, and weak checks against faulty fixtures before spending a
+  single agent turn.
+- **Bound execution with profiles** — choose `explore`, `supervised`, or
+  `autonomous` ([delegation guide](./docs/delegation.md)) to enforce strict
+  baselines, hash-watched specs and tests (`specGuard` / `evaluatorGuard`),
+  explicit `editable` paths, stall/oscillation stops, spend ceilings, and
+  fresh-copy patch replay.
+- **Challenge passing code and compound tests** — add a
+  [`challenge:` block](./docs/adversarial-falsification.md) to run an
+  independent verifier agent after checks turn green, then graduate any caught
+  counterexample into a permanent guarded test with
+  [`loopgen promote`](./docs/promote.md).
+- **Any coding agent, one contract** — swap among 9 built-in
+  [drivers](./docs/drivers.md) (`claude-agent-sdk`, `codex`, `grok`,
+  `github-copilot`, `cursor`, `antigravity`, `acp`, `opencode` for LM Studio /
+  Ollama local models, and offline `mock`) without changing the spec.
+- **Scale & observe** — run dependency-ordered multi-repo punch lists via
+  [`.batch.yaml`](./docs/getting-started.md#batch), stream JSONL or standard
+  OTLP traces ([Observing runs](./docs/observing-runs.md)), or embed
+  `LoopEngine` as a TypeScript library.
+
+## Choose how much to delegate
+
+| Profile | When to use it |
+| --- | --- |
+| **Explore** *(default)* | Iterate on checks in place while shaping a task. |
+| **Supervised** | Review agent diffs in your working directory with strict baseline, guards, and stall/duration limits. |
+| **Autonomous** | Isolate edits to declared paths in a project copy, require validated fixtures, enforce strict budgets, and replay the net patch in a fresh copy. |
+
+> **Trust boundary:** Passing checks only prove what you test. Project copies
+> isolate normal file edits, not host OS permissions — run only reviewed specs
+> and commands, and use an external sandbox for untrusted code.
+> [Read the full trust model](./docs/lint-and-trust.md#boundary).
+
+## Start with a conversation
+
+Copy the skill folders from [`.agents/skills/`](./.agents/skills/) into your
+agent's project skills directory (with `loopgen` linked via
+`npm run build && npm link`), start a new session, and try:
+
+> Use the create-loop skill to add exponential backoff to my API client.
+> Never retry permanent errors. Show me a broken implementation the checks
+> reject. Verify the loop and stop for review.
+
+Your agent drafts the checks and `.loop.yaml`, runs `loopgen verify`, and stops
+so you can review the starting failures, protected paths, and limits before
+authorizing a run.
+
+Prefer to practice first? The
+[interactive workshop](https://shortstackengineer.github.io/loop-generator/course/)
+lets you review skill proposals or build the retry loop by hand in your browser
+— ~35 minutes, no install or API key required.
 
 ## Learn more
 
-- [Write your own checks](https://shortstackengineer.github.io/loop-generator/docs/authoring.html) · [Test them against mistakes](./docs/check-validation.md)
-- [Configure a driver](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#install) · [Use a local model](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#local-models)
-- [Browse examples](./examples/README.md) · [Run a batch](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#batch) · [Debug a run](https://shortstackengineer.github.io/loop-generator/docs/debugging.html)
-- [Extend loop-generator](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#extending) · [Contribute](./CONTRIBUTING.md)
+- **Core guides:** [Getting started](./docs/getting-started.md) · [Drivers & local models](./docs/drivers.md) · [Why the green is earned](./docs/lint-and-trust.md) · [Authoring a loop](./docs/authoring-loops.md) · [Debugging a run](./docs/debugging-loops.md) · [Observing runs](./docs/observing-runs.md)
+- **Verification & workflows:** [Delegation & profiles](./docs/delegation.md) · [Check validation](./docs/check-validation.md) · [Adversarial falsification](./docs/adversarial-falsification.md) · [Promoting counterexamples](./docs/promote.md) · [Experimental `loopgen prepare`](./docs/authoring-loops.md#prepare)
+- **Essays:** [So you put an agent in a while loop. So what?](./docs/blog-agentic-loops-so-what.md) · [What should a leader actually do about agent loops?](./docs/blog-agentic-loops-so-what-leaders.md)
+- **Examples & contributing:** [Browse examples](./examples/README.md) · [Roadmap](./docs/ROADMAP.md) · [Contributing](./CONTRIBUTING.md)

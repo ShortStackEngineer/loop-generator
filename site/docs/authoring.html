@@ -1,10 +1,11 @@
 <!DOCTYPE html>
+<!-- Generated from docs/authoring-loops.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Authoring a loop you can trust — loop-generator</title>
-<meta name="description" content="How to author a .loop.yaml spec that's runnable and trustworthy — checks that test the requirement and start RED before the agent begins.">
+<meta name="description" content="How to author a .loop.yaml spec that is runnable and trustworthy — checks that test the requirement and start RED before any agent runs.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -14,7 +15,8 @@
     <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
     <nav class="site-nav">
       <a href="getting-started.html">Getting started</a>
-      <a href="trust.html">Why the green is earned</a>
+      <a href="drivers.html">Drivers</a>
+      <a href="trust.html">Trust</a>
       <a class="active" href="authoring.html">Authoring</a>
       <a href="debugging.html">Debugging</a>
       <a href="observing.html">Observing</a>
@@ -28,399 +30,257 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
-    <a href="#one-rule">The one rule</a>
-    <a href="#fit">When a loop fits</a>
-    <a href="#prepare">Prepare a retry contract</a>
-    <a href="#skills">The skill pipeline</a>
+    <a href="#one-rule">The one rule that matters most</a>
+    <a href="#fit">When a loop fits (and when it doesn't)</a>
+    <a href="#paths">Choosing an authoring path</a>
+    <a href="#skills">Start with a conversation (agent skills)</a>
     <a href="#goal">1. Pin down the goal</a>
-    <a href="#inspect">2. Inspect the repo</a>
+    <a href="#inspect">2. Inspect the target repo — don't trust defaults</a>
     <a href="#decide">3. Decide the spec</a>
-    <a href="#generate">4. Generate, then edit</a>
-    <a href="#prove">5. Prove it</a>
-    <a href="#run">6. Run it</a>
+    <a href="#generate">4. Generate the skeleton, then edit</a>
+    <a href="#prove">5. Prove it — before spending a token</a>
+    <a href="#run">6. Run and review</a>
     <a href="#guardrails">Guardrails</a>
+    <a href="#prepare">Experimental: Prepare a contract from an issue (loopgen prepare)</a>
     <a href="#reference">Reference</a>
   </aside>
 
   <main class="docs-content">
-    <h1>Authoring a loop you can trust</h1>
-    <p class="lead">
-      A <code>.loop.yaml</code> that parses isn't necessarily one worth running.
-      This guide covers how to author a spec that's <strong>runnable and
-      trustworthy</strong> — one whose checks actually test the requirement and
-      start RED before the agent begins. (The in-repo
-      <code>author-loop</code> skill runs these steps for you.)
-    </p>
+<h1>Authoring a loop you can trust</h1>
 
-    <div class="callout">
-      <strong>Practice on a retry task.</strong> <a href="../course/#/spec-anatomy">Define done</a>, <a href="../course/#/evaluator-design">break your checks</a> and <a href="../course/#/fixtures">verify them against faulty implementations</a>. Then <a href="../course/#/prompting">inspect what reaches the agent</a>.
-    </div>
-    <p>
-      <code>loopgen generate</code> already turns flags into a valid skeleton.
-      What it can't supply is the judgment: reading the actual target repo to
-      pick the <strong>right</strong> checks, writing concrete requirements,
-      choosing the trust policy, and <strong>proving</strong> the spec before
-      any agent budget is spent.
-    </p>
+<p class="lead">A <code>.loop.yaml</code> that parses is not necessarily one worth running. This guide shows how to author a spec that is <strong>runnable and trustworthy</strong> — one whose checks actually test the requirement and start <strong>RED</strong> before a single agent token is spent.</p>
 
-    <h2 id="one-rule">The one rule that matters most</h2>
-    <div class="callout danger">
-      <strong>The new behavior should fail for a known reason.</strong>
-      Existing regression tests should stay green. Verify the success rule as a
-      whole, then inspect which checks failed and what they reported.
-    </div>
+<div class="callout"><strong>Practice on a retry task.</strong> In the browser workshop, <a href="../course/#/spec-anatomy">Define done</a>, <a href="../course/#/evaluator-design">Break your checks</a>, <a href="../course/#/fixtures">Verify them against faulty fixtures</a>, and <a href="../course/#/prompting">Inspect what reaches the agent</a>.</div>
 
-    <h2 id="fit">When a loop fits (and when it doesn't)</h2>
-    <p>
-      A loop is only as good as the checks you hand it. loop-generator shines
-      where success is mechanically checkable and misleads where it isn't, so
-      it's worth knowing which side of that line a task falls on before you
-      spend agent budget.
-    </p>
-    <h3>Works best when</h3>
-    <ul>
-      <li>The run is unattended — overnight, in CI, or a fleet of agents — and
-        you'd rather verify "done" than take the agent's word for it.</li>
-      <li>The task is well-scoped and the repo already has (or you can add)
-        real test/metric infrastructure.</li>
-      <li>There's a specific suite to make green while keeping the rest green —
-        e.g. a failing test that encodes the new behavior and turns green only
-        when it's done.</li>
-      <li>The target is a measurable number: keep p95 under X ms, coverage
-        ≥ 90%, bundle under Y KB. (The <code>experiment</code> evaluator is
-        built for this.)</li>
-      <li>You're remediating against a concrete check across many call sites —
-        add retries/logging/validation, fix a lint rule repo-wide, drag a flaky
-        suite to green.</li>
-    </ul>
-    <h3>Poor fit</h3>
-    <p>Tasks where the framework mostly ends up telling you the checks were the
-      wrong contract:</p>
-    <ul>
-      <li>"Improve the architecture," "make the UI delightful," "clean this
-        up" — no exit-zero definition of done.</li>
-      <li>Subjective or judgment-heavy work (API ergonomics, copy, visual
-        polish): a passing check doesn't mean the outcome is good.</li>
-      <li>Large, novel refactors with emergent design — the loop can't hold the
-        whole design in mind across iterations, and the checks rarely capture
-        "is this the right structure."</li>
-    </ul>
-    <h3>What it can't solve</h3>
-    <p>
-      These are fundamental to the agentic-loop approach, not gaps to be closed.
-      The <a href="trust.html">trust guards</a> make them <em>visible</em>; they
-      don't eliminate them:
-    </p>
-    <ul>
-      <li><strong>Mis-specified or insufficient checks.</strong> The checks are
-        the contract — bad checks, bad contract. A green run only ever means
-        "the checks passed."</li>
-      <li><strong>Agents that game metrics or ship minimal patches.</strong> An
-        agent can satisfy a surface check without doing the real work:
-        hard-code the expected value, weaken an assertion, ship the narrowest
-        patch that passes.</li>
-      <li><strong>Context degradation over many iterations.</strong> The agent
-        re-derives state and drifts as the loop grows; feeding the last diff
-        back into the next prompt mitigates this — it doesn't cure it.</li>
-      <li><strong>The underlying unreliability of LLM agents on large, novel
-        work.</strong> More iterations don't turn an unreliable agent into a
-        reliable one on a task it can't hold in its head.</li>
-    </ul>
-    <div class="callout">
-      If you can't write a check that's RED before the work and turns GREEN
-      only when the requirement is met, the task isn't ready for a loop. The
-      steps below are how you get it ready — and prove it.
-    </div>
+<h2 id="one-rule">The one rule that matters most</h2>
 
-    <h2 id="prepare">Prepare a retry contract</h2>
-    <p>The first adapter handles one self-contained Node project with
-    <code>retry.cjs</code> and a synchronous wait callback. Start with the
-    <a href="getting-started.html#prepare">checkout quick start</a> or the
-    <a href="../course/#/capstone">workshop download</a>. Use a build whose help
-    lists <code>prepare</code>. Skills are optional.</p>
-<pre><code>loopgen prepare issue.md --config prepare.yaml --out prepared --json</code></pre>
-    <p>Run this inside <code>examples/prepare-retry/</code> with a linked CLI.
-    Choose a new output directory with an existing parent outside the source
-    and control. The issue and output paths resolve from your working directory.
-    The runner, source and control paths resolve from the configuration file.</p>
-    <h3>What the configuration controls</h3>
-    <ul>
-      <li><code>sourceDir</code> contains the failing client. <code>controlDir</code>
-      contains a reviewed working version. Use separate directories without
-      links, installed dependencies or Git metadata. Inspect <code>runnerFile</code>
-      before use. It reads typed cases and reserves exit 10 for failed assertions.</li>
-      <li><code>project.outcomes</code> names the requested behaviors.
-      <code>project.sources</code> supplies cited requirements and observations.
-      Check whether each excerpt supports the claim. A matching quote alone
-      cannot establish product intent. Declare <code>editable</code>,
-      <code>protectedInputs</code> and any <code>approvedExclusions</code>
-      explicitly. The runner and cases are guarded automatically.</li>
-      <li><code>author.driver</code> runs preparation. Entries under
-      <code>author.roles</code> override the default. The example scripts each
-      response. For real authoring replace the mock default and remove or
-      replace the scripted overrides. <code>project.driver</code> is the
-      separate implementation driver. Inspect its options before sharing the spec.</li>
-      <li>Investigation gathers evidence. Framing splits the issue into claims.
-      The author gives each claim an executable case. The challenger proposes
-      a constant delay, changed retry limit, retry on permanent failure or a
-      wait before propagation. The adapter requires the corresponding expression
-      in the supplied reference client. For other implementations use the
-      <a href="#goal">manual workflow</a>.</li>
-    </ul>
-    <h3>Review the evidence</h3>
-    <p>Compare <a href="../examples/prepare-needs-review.json">the escaped wait</a>
-    with <a href="../examples/prepare-ready.json">the repaired checks</a>.
-    Both summaries come from scripted runs. To reproduce the first, set
-    <code>author.maxRefinements</code> to zero in a copy of the configuration
-    beside the original. Use a fresh output path for each run.</p>
-    <table><thead><tr><th>Claim</th><th>Original</th><th>Fault to catch</th></tr></thead><tbody>
-      <tr><td>100, 200, 400 ms waits</td><td>Fails</td><td>Constant delay</td></tr>
-      <tr><td>Immediate permanent error</td><td>Passes</td><td>Wait before throwing</td></tr>
-      <tr><td>Three retries</td><td>Passes</td><td>Fourth retry</td></tr>
-    </tbody></table>
-    <p>Exit 0 means <strong>ready</strong>. Inspect <code>claims.json</code>,
-    <code>evidence.json</code>, <code>rounds/</code>, <code>readiness.json</code>
-    and the published manifest and spec. Exit 1 means <strong>needs-review</strong>.
-    Review the receipt, source hashes and completed rounds. If you omitted
-    <code>controlDir</code>, inspect the proposed checks in <code>cases.json</code>
-    alongside the claims. These checks still need verification.
-    Exit 2 signals an <strong>error</strong> during preparation. Read the
-    returned reason even when no directory was published. See
-    <a href="debugging.html#prepare">how to respond</a>.</p>
-    <p>For library use pass the parsed configuration with file paths resolved
-    and the issue text supplied as a string. The optional second argument
-    accepts registries and an abort signal.</p>
-<pre><code>import { prepare } from "loop-generator";
-const result = await prepare({ ...config, issue, outputDir: "prepared" });
-console.log(result.status, result.reason);</code></pre>
-    <p>Review <a href="trust.html#prepare">permissions and limits</a> before
-    running the verified contract. Preparing never starts implementation.</p>
-<pre><code>loopgen verify prepared/task.loop.yaml --json
-loopgen run prepared/task.loop.yaml --report run.json
-loopgen review run.json</code></pre>
+<div class="callout danger"><strong>The new behavior must fail for a known reason before the agent starts, while existing regression checks stay green.</strong> Verify the success rule as a whole, inspect the exact failure output, and never run an agent against checks you have not seen fail.</div>
 
-    <h2 id="skills">Describe your goal to your agent</h2>
-    <p>The <a href="../course/">workshop</a> starts with
-      <strong>Delegate with skills</strong> for offline practice. For your own task,
-      copy the folders from <code>.agents/skills/</code> into your agent’s project
-      skills directory. Start a new session with loopgen available. If needed,
-      point your agent directly to <code>create-loop/SKILL.md</code>.</p>
-    <pre><code>Use the create-loop skill. Retry transient failures with increasing delays.
+<h2 id="fit">When a loop fits (and when it doesn't)</h2>
+
+<p>A loop is only as good as the checks you hand it. <code>loop-generator</code> accelerates mechanically verifiable work and misleads on subjective work — knowing which side of the line a task sits on saves hours before you write a line of YAML.</p>
+
+<h3>Good fit</h3>
+
+<ul>
+<li><strong>Unattended execution</strong> — overnight runs, CI jobs, or a fleet of agents where you want an auditable report rather than the agent's word.</li>
+<li><strong>Concrete failing tests</strong> — a well-scoped feature or bug fix where a failing test encodes the new behavior while existing suites guard regressions.</li>
+<li><strong>Measurable numeric targets</strong> — p95 latency under X ms, coverage &gt;= 90%, bundle size under Y KB (built for the <code>experiment</code> evaluator).</li>
+<li><strong>Repo-wide mechanical remediation</strong> — adding retries, structured logging, or input validation across call sites, or fixing a lint rule everywhere.</li>
+</ul>
+
+<h3>Poor fit</h3>
+
+<ul>
+<li><strong>No exit-zero definition of done</strong> — <em>&quot;Improve the architecture,&quot;</em> <em>&quot;make the UI delightful,&quot;</em> <em>&quot;clean this up.&quot;</em></li>
+<li><strong>Judgment-heavy work</strong> — API ergonomics, visual polish, or prose copy where passing a test does not mean the result is good.</li>
+<li><strong>Large, novel refactors with emergent design</strong> — checks rarely capture whether the emerging structure is right, and agents drift over long horizons.</li>
+</ul>
+
+<h3>Fundamental limits (what no tool can eliminate)</h3>
+
+<p>The <a href="trust.html">trust guards</a> make these failure modes <em>visible</em>; they do not make them disappear:</p>
+
+<ul>
+<li><strong>Weak checks create a weak contract.</strong> A green run only ever proves <em>&quot;the checks passed.&quot;</em> (Use <a href="check-validation.html"><code>validate-checks</code></a> and <a href="adversarial-falsification.html"><code>challenge:</code></a> to push back on weak checks.)</li>
+<li><strong>Agents optimize for the measure.</strong> Without strong assertions and tamper guards, models will hard-code values or ship the narrowest patch that turns tests green.</li>
+<li><strong>Context degrades over many iterations.</strong> Feeding back the last diff helps, but keeping slices small matters more than raising <code>maxIterations</code>.</li>
+<li><strong>More iterations cannot rescue an underspecified task.</strong> If you cannot write a check that is RED before the work and GREEN only when the requirement is met, refine the task first.</li>
+</ul>
+
+<h2 id="paths">Choosing an authoring path</h2>
+
+<p><code>loop-generator</code> gives you four ways to create a spec, depending on how much help you want:</p>
+
+<table>
+<thead><tr><th>Path</th><th>Best for</th><th>What it produces</th></tr></thead>
+<tbody>
+<tr><td><strong><a href="#skills"><code>create-loop</code> skill</a></strong></td><td>Starting from a natural-language goal inside your coding agent</td><td>Acceptance checks, <code>.loop.yaml</code>, counterexample evidence, and a pre-run review</td></tr>
+<tr><td><strong><a href="delegation.html#design-the-check"><code>loopgen init</code></a></strong></td><td>Supervised or autonomous loops in an existing repo with check fixtures</td><td>A <code>loop-contract/</code> directory with a failing check stub, <code>good/</code> &amp; <code>bad/</code> fixtures, and <code>.loop.yaml</code></td></tr>
+<tr><td><strong><a href="#generate"><code>loopgen generate -i</code></a></strong></td><td>Quickly scaffolding a <code>.loop.yaml</code> for any stack or existing test suite</td><td>A schema-valid <code>.loop.yaml</code> ready to edit and verify</td></tr>
+<tr><td><strong><a href="#prepare"><code>loopgen prepare</code></a></strong> <em>(experimental)</em></td><td>Turning a supported Node retry bug report into a validated contract via CLI</td><td>Multi-round claims, evidence, readiness report, and verified <code>.loop.yaml</code></td></tr>
+</tbody>
+</table>
+
+<h2 id="skills">Start with a conversation (agent skills)</h2>
+
+<p>Copy the skill folders from <a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/.agents/skills"><code>.agents/skills/</code></a> into your coding agent's project skills directory (and link <code>loopgen</code> on PATH via <code>npm run build &amp;&amp; npm link</code>). In a new session, describe your goal and ask the agent to stop for review:</p>
+
+<pre><code>Use the create-loop skill. Retry transient failures with increasing delays.
 Preserve the existing API. Show which broken patches escape.
 Verify the contract and stop for review.</code></pre>
-    <p>The skill plans larger requests, designs checks
-      and writes the contract. Inspect the failure evidence, protected files,
-      editable paths, limits and gaps. Verification runs host commands without
-      agent turns. Choose an execution driver separately when ready to run.</p>
-    <p>You can also ask for a single step.</p>
-    <ul>
-      <li><strong><code>frame-app</code></strong> — decompose a whole app spec
-        into a dependency-ordered DAG of RED-able vertical slices (a "loop of
-        loops"), feeding each buildable frontier to <code>frame-checks</code>
-        and promoting verified loops into a <code>.batch.yaml</code>.</li>
-      <li><strong><code>frame-checks</code></strong> — turn one request into
-        falsifiable acceptance checks: new behavior fails for the intended reason and existing regressions pass.</li>
-      <li><strong><code>author-loop</code></strong> — run the interview →
-        inspect → decide → generate → <em>prove</em> steps on this page, ending
-        in a lint-clean spec whose checks start RED.</li>
-      <li><strong><code>debug-loop</code></strong> — diagnose a failed,
-        stalled, or suspiciously-green run by its <code>outcome</code>,
-        reproducing the failing check without spending agent budget
-        (<a href="debugging.html">the debugging guide</a>).</li>
-      <li><strong><code>add-driver</code></strong> — scaffold a new agent
-        backend and drive it to green against
-        <code>loopgen verify-driver</code>
-        (<a href="getting-started.html#extending">extending</a>).</li>
-    </ul>
 
-    <h2 id="goal">1. Pin down the goal</h2>
-    <p>Write the goal as something a command can verify. Push vague asks until they're testable:</p>
-    <ul>
-      <li>"Make search better" is unusable.</li>
-      <li>"Add case-insensitive substring matching to <code>searchUsers()</code>
-        so <code>/users?q=AL</code> matches <code>alice</code>" is a loop.</li>
-    </ul>
-    <p>You also need three more things:</p>
-    <ul>
-      <li><strong>Where the work happens</strong> — the target repo, which
-        becomes <code>workspace.dir</code>. Get an absolute path, or confirm the
-        path relative to where the spec file will live.</li>
-      <li><strong>What "done" looks like</strong> — the signal that proves
-        success: a failing test that should pass, a metric that should move, a
-        build that should stay green.</li>
-      <li><strong>Which driver</strong> — <code>claude-agent-sdk</code>
-        (default), <code>grok</code>, <code>acp</code>, <code>codex</code>, <code>github-copilot</code>, <code>antigravity</code>, <code>cursor</code>,
-        <code>opencode</code>, or <code>mock</code> (the offline demo). Real
-        hosted drivers need credentials.
-        <code>opencode</code> is the local-inference path: point
-        <code>driver.options.model</code> at a tool-calling LM Studio or
-        Ollama id in <code>provider/model</code> form (e.g.
-        <code>lmstudio/qwen/qwen3-coder-next</code>). See
-        <a href="getting-started.html#local-models">Local models</a>.</li>
-    </ul>
-    <p>
-      If the goal is too vague to write a check for, resolve that
-      <strong>now</strong>. A loop with no real check is the most common way
-      these waste hours.
-    </p>
+<p>The <code>create-loop</code> skill guides check design, writes the contract, runs <code>loopgen verify</code> (zero agent loop turns), and pauses so you can inspect the starting failures, guarded files, edit scope, and open gaps before approving a run.</p>
 
-    <h2 id="inspect">2. Inspect the target repo — don't trust the defaults</h2>
-    <p>This is the step generation can't do for you. Open the workspace and find ground truth:</p>
-    <ul>
-      <li><strong>Language / package manager / framework</strong> — from
-        <code>package.json</code>, <code>pyproject.toml</code>,
-        <code>go.mod</code>, <code>Cargo.toml</code>, <code>Gemfile</code>,
-        <code>pom.xml</code>.</li>
-      <li><strong>The REAL commands.</strong> The generic scaffold guesses
-        (<code>npm test</code>, <code>npx tsc --noEmit</code>,
-        <code>pytest -q</code>, and so on). Replace them with what the repo
-        actually uses — read the <code>package.json</code> scripts, the
-        Makefile, the CI config. A wrong test command is a guaranteed failed run.</li>
-      <li><strong>The thing being changed</strong> — find the file, function, or
-        endpoint named in the goal so the requirements can reference real
-        symbols and paths.</li>
-      <li><strong>Is it a git repo?</strong> Change detection and snapshots rely
-        on git; a non-repo workspace trips the
-        <code>SPEC-WORKDIR-NOT-PROJECT</code> lint rule.</li>
-      <li><strong>State and side effects</strong> — does the test command touch
-        a database or a dev server? That decides
-        <code>evaluation.concurrency</code> and whether a strict baseline is
-        safe to run twice.</li>
-    </ul>
+<p>You can also invoke individual skills in the pipeline directly:</p>
 
-    <h2 id="decide">3. Decide the spec (with reasons)</h2>
-    <ul>
-      <li><strong><code>task.type</code></strong> — <code>function</code> /
-        <code>api</code> / <code>webapp</code> / <code>experiment</code> /
-        <code>generic</code>. Picks the prompt framing and the checks the
-        scaffold suggests.</li>
-      <li><strong><code>evaluators</code></strong> — the heart of the spec.
-        Include at least one check that <em>fails until the requirement is
-        met</em> (usually a test asserting the new behavior), and use the repo's
-        real commands. For a numeric target, use the <code>experiment</code>
-        evaluator. Avoid smoke tests that create their own data but never drive
-        the real entrypoint — they can pass without exercising the feature.</li>
-      <li><strong><code>success</code></strong> — <code>all-pass</code> is the
-        common case; use <code>score</code> / <code>pass</code> /
-        <code>all</code> / <code>any</code> for thresholds or partial gates.</li>
-      <li><strong><code>limits.baseline</code></strong> — default to
-        <strong><code>"strict"</code></strong> so an already-green (vacuous)
-        check set fails fast with <code>baseline-vacuous</code>. Drop to
-        <code>false</code> only when the checks side-effect and can't be run
-        twice.</li>
-      <li><strong><code>limits.specGuard</code></strong> — defaults to
-        <strong><code>error</code></strong>: a mid-run edit of the spec fails the
-        run as <code>spec-tampered</code>. Keep the spec
-        <strong>outside</strong> <code>workspace.dir</code> so the agent never
-        has a reason to touch it; leave the default alone either way.</li>
-      <li><strong><code>limits.evaluatorGuard</code></strong> — defaults to
-        <strong><code>error</code></strong>: the test files a
-        <code>command</code> check runs are the real success criteria, and a
-        mid-run edit of them fails the run as <code>evaluator-tampered</code>.
-        Add <code>guard:</code> paths on any check whose grader isn't named in
-        its command (a scorer, labeled data). Drop to <code>warn</code> only for
-        a check that legitimately rewrites its own fixtures.</li>
-      <li><strong><code>limits.maxIterations</code></strong> — a budget, not a
-        target. 5–8 is typical; small, well-checked tasks need fewer.</li>
-    </ul>
+<ul>
+<li><strong><code>frame-app</code></strong> — decompose a multi-feature product into a dependency-ordered DAG of RED-able vertical slices and assemble a <code>.batch.yaml</code>.</li>
+<li><strong><code>frame-checks</code></strong> — turn a vague request into falsifiable acceptance checks and realistic counterexamples.</li>
+<li><strong><code>author-loop</code></strong> — run the six manual steps below end to end, stopping with a lint-clean, verified RED spec.</li>
+<li><strong><code>debug-loop</code></strong> — diagnose a failed, stalled, falsified, or suspiciously green run from its report or trace (<a href="debugging.html">Debugging guide</a>).</li>
+<li><strong><code>add-driver</code></strong> — scaffold a new <code>AgentDriver</code> backend and iterate until <code>loopgen verify-driver</code> passes.</li>
+</ul>
 
-    <h2 id="generate">4. Generate the skeleton, then edit</h2>
-    <p>
-      Generate a guaranteed-valid skeleton, then fix the fields the defaults got
-      wrong. Editing a generated file beats hand-writing YAML — the skeleton
-      always parses, so you only change values.
-    </p>
-<pre><code>loopgen generate \
-  -n <span class="s">"add-retry-to-fetchUser"</span> \
+<h2 id="goal">1. Pin down the goal</h2>
+
+<p>Rewrite vague asks until a command can verify them:</p>
+
+<ul>
+<li><em>&quot;Make search better&quot;</em> is not a loop.</li>
+<li><em>&quot;Add case-insensitive substring matching to <code>searchUsers()</code> so <code>/users?q=AL</code> matches <code>alice</code>&quot;</em> is a loop.</li>
+</ul>
+
+<p>Confirm three concrete facts up front:</p>
+
+<ol>
+<li><strong>Workspace (<code>workspace.dir</code>)</strong> — the target directory the agent will edit (absolute path, or relative to where the <code>.loop.yaml</code> lives).</li>
+<li><strong>Observable signal of done</strong> — the failing test, numeric metric, or build command that flips from red to green only when the requirement holds.</li>
+<li><strong>Driver</strong> — any of the 9 built-in <a href="drivers.html">drivers</a> (defaults to <code>claude-agent-sdk</code>; use <code>opencode</code> for local LM Studio/Ollama models, or <code>mock</code> offline).</li>
+</ol>
+
+<h2 id="inspect">2. Inspect the target repo — don't trust defaults</h2>
+
+<p>Open the workspace and gather ground truth before generating anything:</p>
+
+<ul>
+<li><strong>Stack</strong> — read <code>package.json</code>, <code>pyproject.toml</code>, <code>go.mod</code>, <code>Cargo.toml</code>, <code>Gemfile</code>, or <code>pom.xml</code>.</li>
+<li><strong>Real commands</strong> — replace scaffold guesses (<code>npm test</code>, <code>pytest -q</code>) with the exact test, lint, and build scripts the repo uses in CI.</li>
+<li><strong>Target symbols and paths</strong> — inspect the files and functions involved so <code>requirements</code> references real names.</li>
+<li><strong>Git status</strong> — change detection and snapshots work best in a Git repository; non-repos trigger <code>SPEC-WORKDIR-NOT-PROJECT</code>.</li>
+<li><strong>State and side effects</strong> — check whether tests touch a shared database or dev server; that determines <code>evaluation.concurrency</code> and whether <code>limits.baseline: strict</code> is safe to run twice.</li>
+</ul>
+
+<h2 id="decide">3. Decide the spec</h2>
+
+<ul>
+<li><strong><code>profile</code></strong> — choose <code>explore</code>, <code>supervised</code>, or <code>autonomous</code> (<a href="delegation.html#choose-a-profile">Delegation guide</a>).</li>
+<li><strong><code>task.type</code></strong> — <code>function</code>, <code>api</code>, <code>webapp</code>, <code>experiment</code>, or <code>generic</code>.</li>
+<li><strong><code>evaluators</code></strong> — include at least one check that fails until the new behavior exists, plus regression checks that already pass. For bare test runners (<code>npm test</code>), add explicit <code>guard:</code> paths covering tests and config. Avoid self-fulfilling smoke tests that seed their own data without calling real entrypoints.</li>
+<li><strong><code>success</code></strong> — <code>all-pass</code> for most tasks; <code>score</code>, <code>pass</code>, <code>all</code>, <code>any</code>, or <code>not</code> for thresholds and partial gates.</li>
+<li><strong><code>limits.baseline</code></strong> — keep <code>strict</code> (default) so already-green checks fail fast as <code>baseline-vacuous</code>. Drop to <code>false</code> only for non-idempotent checks.</li>
+<li><strong><code>limits.specGuard</code> &amp; <code>limits.evaluatorGuard</code></strong> — keep both at <code>error</code> (default) and place the spec outside <code>workspace.dir</code>.</li>
+<li><strong><code>limits.maxIterations</code> &amp; budget</strong> — treat <code>maxIterations</code> as a ceiling, not a target (5–8 is typical). Set <code>maxCostUsd</code> or <code>maxTokens</code> for unattended runs.</li>
+<li><strong>Optional check validation &amp; challenge</strong> — add <a href="check-validation-integration.html"><code>checkValidation.manifest</code></a> to validate checks against fixtures pre-run, or <a href="adversarial-falsification.html"><code>challenge:</code></a> to run an adversarial verifier post-green.</li>
+</ul>
+
+<h2 id="generate">4. Generate the skeleton, then edit</h2>
+
+<p>Start from a guaranteed-valid skeleton instead of hand-writing YAML from scratch:</p>
+
+<pre><code>npm run loopgen -- generate \
+  -n &quot;add-retry-to-fetchUser&quot; \
   -t function -l typescript -f express \
   -d claude-agent-sdk \
-  -r <span class="s">"Add exponential backoff (max 3 retries) to fetchUser(); keep the signature."</span> \
+  -r &quot;Add exponential backoff (max 3 retries) to fetchUser(); keep the signature.&quot; \
   -m 6 -o ./loops/add-retry.loop.yaml</code></pre>
-    <p>
-      (From the repo without a build, prefix with <code>npm run loopgen --</code>,
-      e.g. <code>npm run loopgen -- generate …</code>.)
-      <code>-d opencode</code> seeds
-      <code>dangerouslySkipPermissions: true</code>; interactive
-      (<code>-i</code>) also asks for a <code>provider/model</code> id
-      (e.g. <code>lmstudio/…</code>).
-    </p>
-    <p>
-      Then edit the file to: swap in the <strong>real</strong> test/build
-      commands, set <code>workspace.dir</code> to the target repo, set
-      <code>limits.baseline: strict</code>, tighten <code>requirements</code>,
-      and adjust <code>success</code> if needed. Keep the spec
-      <strong>outside</strong> the target repo and point
-      <code>workspace.dir</code> at it.
-    </p>
 
-    <h2 id="prove">5. Prove it — the part that earns trust</h2>
-    <p>Two gates, neither of which spends agent budget.</p>
+<p>Pass <code>-i</code> for an interactive walkthrough (with <code>-d opencode</code>, it also prompts for a <code>provider/model</code> ID such as <code>lmstudio/...</code>).</p>
 
-    <h3>a. Lint clean</h3>
-<pre><code>loopgen lint ./loops/add-retry.loop.yaml --strict</code></pre>
-    <p>
-      Resolve every <code>✗</code> error and <code>⚠</code> warning. Don't hand
-      off a spec with open errors. Each rule and its fix is documented in
-      <a href="trust.html#lint">the lint reference</a>.
-    </p>
+<p>Edit the generated spec to swap in the repo's real commands, set <code>workspace.dir</code>, add <code>guard:</code> paths on bare runners, set <code>expectedFailure</code> on the acceptance check, and sharpen <code>requirements</code>. Keep the spec file outside <code>workspace.dir</code>.</p>
 
-    <h3>b. The checks start RED for the right reason</h3>
-    <p>
-      Run <code>loopgen verify ./loops/add-retry.loop.yaml</code>. It lints the
-      spec, validates any supplied fixtures, runs preflight and evaluates the
-      baseline without an agent turn. Commands execute with host permissions.
-      Set <code>expectedFailure</code> to a distinctive diagnostic in the
-      acceptance evaluator. Confirm regression checks still pass and inspect
-      the protected inputs. A failing command alone cannot prove intent.
-    </p>
+<h2 id="prove">5. Prove it — before spending a token</h2>
 
-    <h2 id="run">6. Run it</h2>
-    <p>Once lint is clean and the checks start RED, you're ready:</p>
-<pre><code>loopgen run ./loops/add-retry.loop.yaml --strict-baseline --report run.json</code></pre>
-    <p>
-      A real run spends agent budget and needs the driver's credentials
-      (<code>ANTHROPIC_API_KEY</code> for <code>claude-agent-sdk</code>,
-      <code>XAI_API_KEY</code> for <code>grok</code>, and so on). The
-      <code>--report run.json</code> file is the richest input to the
-      <a href="debugging.html">debugging workflow</a> if the run doesn't go
-      green.
-    </p>
+<p>Run two zero-agent-budget gates before launching a real run:</p>
 
-    <h2 id="guardrails">Guardrails</h2>
-    <ul>
-      <li><strong>Don't fabricate the test command.</strong> Read it from the
-        repo. If there isn't one, say so and consider adding a test as part of
-        the loop.</li>
-      <li><strong>Don't ship a vacuous loop.</strong> If you can't make a check
-        that's RED before the work, the loop isn't ready — that's a signal the
-        task may be a poor fit, not a spec to force through.</li>
-      <li><strong>Keep the spec out of the target repo</strong> unless you have
-        a reason not to; if it lives inside, set <code>specGuard: error</code>.</li>
-      <li><strong>Re-lint after every edit.</strong> It takes milliseconds and
-        catches compounded relative paths and missing binaries before a run
-        does.</li>
-    </ul>
+<h3>a. Lint clean</h3>
 
-    <h2 id="reference">Reference</h2>
-    <p>
-      For exact field names, defaults, the per-language default commands,
-      evaluator options, success-criteria forms, and the full lint-rule → fix
-      table, see the in-repo <code>author-loop</code> skill's
-      <code>reference.md</code>
-      (<code>.agents/skills/author-loop/reference.md</code>) and the
-      <a href="getting-started.html#spec">spec section</a>. The source of truth
-      is the code: <code>src/core/spec.ts</code> (schema),
-      <code>src/tasks/</code> (task types and default commands), and
-      <code>src/lint/rules.ts</code> (lint rules).
-    </p>
+<pre><code>npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict</code></pre>
+
+<p>Fix every error and warning. See the <a href="trust.html#lint">lint reference</a> for every rule and exit code.</p>
+
+<h3>b. Verify baseline and fixtures</h3>
+
+<pre><code>npm run loopgen -- verify ./loops/add-retry.loop.yaml</code></pre>
+
+<p><code>verify</code> lints the spec, validates any configured check-validation fixtures, runs driver preflight, and evaluates the baseline without calling an agent. Set <code>expectedFailure</code> to a distinctive diagnostic string from your failing acceptance check, confirm regression checks stay green, and inspect the listed guarded paths.</p>
+
+<h2 id="run">6. Run and review</h2>
+
+<p>Once <code>verify</code> reports <code>READY</code>, run the loop and save a report (and optionally a <code>--trace</code> file):</p>
+
+<pre><code>npm run loopgen -- run ./loops/add-retry.loop.yaml --report run.json --trace trace.jsonl
+npm run loopgen -- review run.json</code></pre>
+
+<p>If the run does not finish with a clean green, hand <code>run.json</code> and <code>trace.jsonl</code> to the <a href="debugging.html">Debugging guide</a>.</p>
+
+<h2 id="guardrails">Guardrails</h2>
+
+<ul>
+<li><strong>Never fabricate test commands.</strong> Read them from the repo. If no test harness exists yet, add a focused check first.</li>
+<li><strong>Never force a vacuous loop.</strong> If you cannot make a check fail before the work, the task is not ready for a loop.</li>
+<li><strong>Keep specs outside the workspace</strong> whenever possible; if a spec must live inside, keep <code>specGuard: error</code>.</li>
+<li><strong>Re-lint after every edit.</strong> Static linting takes milliseconds and catches compounded relative paths and missing binaries immediately.</li>
+</ul>
+
+<h2 id="prepare">Experimental: Prepare a contract from an issue (<code>loopgen prepare</code>)</h2>
+
+<p><code>loopgen prepare</code> automates turning a bug report into a validated contract — investigating evidence, splitting the issue into claims, drafting executable checks, challenging them against synthetic faults, and stopping <strong>before</strong> any implementation turn.</p>
+
+<div class="callout"><strong>Current scope:</strong> The first supported preparation workflow targets a self-contained Node retry client (<code>retry.cjs</code> with a synchronous wait callback). For other stacks, supervised profiles, or custom commands, use the <a href="#skills"><code>create-loop</code> skill</a> or the manual workflow above.</div>
+
+<h3>Try the offline scripted walkthrough</h3>
+
+<p>From a repo checkout (needs no API key or skills; always pass a fresh <code>--out</code> directory):</p>
+
+<pre><code>npm run loopgen -- prepare examples/prepare-retry/issue.md \
+  --config examples/prepare-retry/prepare.yaml \
+  --out prepared
+npm run loopgen -- verify prepared/task.loop.yaml --json</code></pre>
+
+<p>In this scripted example, round 1 misses an unnecessary delay before a permanent error (<code>needs-review</code>), and round 2 tightens the check to require zero waits (<code>ready</code>):</p>
+
+<table>
+<thead><tr><th>Claim</th><th>Original code</th><th>Synthetic fault to catch</th></tr></thead>
+<tbody>
+<tr><td>Exponential waits (100, 200, 400 ms)</td><td>Fails</td><td>Constant delay</td></tr>
+<tr><td>Immediate permanent-error propagation</td><td>Passes</td><td>Wait before throwing</td></tr>
+<tr><td>Three retries maximum</td><td>Passes</td><td>Fourth retry</td></tr>
+</tbody>
+</table>
+
+<p>Compare the published example receipts — <a href="../examples/prepare-needs-review.json">escaped wait (<code>needs-review</code>)</a> vs. <a href="../examples/prepare-ready.json">repaired checks (<code>ready</code>)</a>. To reproduce the first locally, set <code>author.maxRefinements: 0</code> in a copy of <code>prepare.yaml</code> beside the original.</p>
+
+<h3>Configuration and outputs</h3>
+
+<ul>
+<li><strong><code>sourceDir</code> &amp; <code>controlDir</code></strong> — separate directories (no symlinks, <code>node_modules</code>, or <code>.git</code>) holding the failing client and a reviewed known-good reference. <code>runnerFile</code> executes typed cases and reserves exit code <code>10</code> for failed assertions.</li>
+<li><strong><code>project.outcomes</code>, <code>project.sources</code>, <code>editable</code>, <code>protectedInputs</code>, <code>approvedExclusions</code></strong> — declare requested behaviors, cited evidence, and scope explicitly; the runner and cases are guarded automatically. Confirm each citation actually supports product intent.</li>
+<li><strong><code>author.driver</code> / <code>author.roles</code> vs. <code>project.driver</code></strong> — preparation drivers are configured separately from the implementation driver. The example scripts mock responses; replace them with a real driver when authoring your own retry issue.</li>
+<li><strong>Exit codes &amp; artifacts:</strong>
+<ul>
+<li>Exit <code>0</code> (<strong><code>ready</code></strong>) — inspect <code>claims.json</code>, <code>evidence.json</code>, <code>rounds/</code>, <code>readiness.json</code>, and <code>prepared/task.loop.yaml</code>.</li>
+<li>Exit <code>1</code> (<strong><code>needs-review</code></strong>) — inspect escaped faults or unverified cases (for example when <code>controlDir</code> was omitted).</li>
+<li>Exit <code>2</code> (<strong><code>error</code></strong>) — preparation failed; read the returned <code>reason</code> (see <a href="debugging.html#prepare">Preparation failures</a>).</li>
+</ul></li>
+</ul>
+
+<p>Library API:</p>
+
+<pre><code>import { prepare } from &quot;loop-generator&quot;;
+
+const result = await prepare({ ...config, issue, outputDir: &quot;prepared&quot; });
+console.log(result.status, result.reason);</code></pre>
+
+<p>Preparing never starts implementation. After reviewing the contract and <a href="trust.html#prepare">trust boundaries</a>, run it explicitly:</p>
+
+<pre><code>npm run loopgen -- run prepared/task.loop.yaml --report prepared/run.json
+npm run loopgen -- review prepared/run.json</code></pre>
+
+<h2 id="reference">Reference</h2>
+
+<p>For exact schema fields, defaults, per-language commands, and the full lint-rule table, see <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/.agents/skills/author-loop/reference.md"><code>.agents/skills/author-loop/reference.md</code></a> and the <a href="getting-started.html#spec">spec section</a>. Source of truth in code: <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/core/spec.ts"><code>src/core/spec.ts</code></a>, <a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/src/tasks"><code>src/tasks/</code></a>, and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/rules.ts"><code>src/lint/rules.ts</code></a>.</p>
   </main>
 </div>
 
 <footer class="site-footer">
   <div class="inner">
-    <span>loop-generator — write the definition of done, any agent does the work, you get the receipt.</span>
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
     <span>
       <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
       <a href="roadmap.html">Roadmap</a> ·
       <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
     </span>

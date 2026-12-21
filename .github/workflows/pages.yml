@@ -3,7 +3,7 @@ name: Deploy site to GitHub Pages
 on:
   push:
     branches: [master]
-    paths: [".agents/skills/**", "site/**", "course/**", "examples/prepare-retry/**", "src/**", ".github/workflows/pages.yml"]
+    paths: [".agents/skills/**", "docs/**", "scripts/build-docs.mjs", "site/**", "course/**", "examples/prepare-retry/**", "src/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
       # Root deps first: the course imports engine source from ../src (zod, yaml
       # resolve from the root node_modules), so both installs are required.
       - run: npm ci
+      - run: npm run docs:build
       - run: npm ci
         working-directory: course
       - run: npm run build

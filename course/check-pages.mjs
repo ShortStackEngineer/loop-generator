@@ -11,7 +11,7 @@ import { unzipSync } from "fflate";
 const root = mkdtempSync(path.join(tmpdir(), "pages-smoke-"));
 const site = path.join(root, "loop-generator");
 const files = execFileSync("git", ["ls-files", "-z", "site"], { cwd: "..", encoding: "utf8" }).split("\0").filter(Boolean);
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json" };
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".gif": "image/gif" };
 const server = createServer((req, res) => {
   try {
     let file = path.join(root, new URL(req.url, "http://localhost").pathname);
@@ -41,10 +41,10 @@ try {
   const links = new Set();
   for (const file of files.filter(f => f.endsWith(".html"))) {
     await page.goto(base + path.relative("site", file));
-    if (file === "site/docs/authoring.html") {
-      const links = await page.locator('.docs-toc a[href^="#"]').evaluateAll(nodes => nodes.map(a => a.hash.slice(1)));
+    if (file.startsWith("site/docs/") && file.endsWith(".html")) {
+      const tocLinks = await page.locator('.docs-toc a[href^="#"]').evaluateAll(nodes => nodes.map(a => a.hash.slice(1)));
       const sections = await page.locator("main h2[id]").evaluateAll(nodes => nodes.map(h => h.id));
-      assert.deepEqual(links, sections, "Authoring sidebar should follow section order");
+      assert.deepEqual(tocLinks, sections, file + " sidebar should follow section order");
     }
     for (const link of await page.locator("a[href], img[src], link[href], script[src]").evaluateAll(nodes =>
       nodes.map(n => n.href || n.src))) {

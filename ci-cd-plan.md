@@ -99,7 +99,7 @@ every night, in public.
 
 ## Pillar 4 — Weekly self-improvement (`self-improve.yml`)
 
-This operationalizes `docs/proposal-self-improvement-loops.md` in CI, keeping
+This operationalizes `docs/plans/proposal-self-improvement-loops.md` in CI, keeping
 its one rule intact — **a loop must never be graded by the measure it edits** —
 by mapping the proposal's roles onto GitHub primitives:
 

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<!-- Generated from docs/adversarial-falsification.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-green adversarial falsification — loop-generator</title>
+<meta name="description" content="Run an independent verifier agent after checks turn green to catch edge cases via deterministic falsification.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#spec-configuration">Spec configuration</a>
+    <a href="#modes">Modes</a>
+    <a href="#isolation-boundary">Isolation boundary</a>
+    <a href="#report-cli-output">Report &amp; CLI output</a>
+    <a href="#next-steps">Next steps</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Post-green adversarial falsification</h1>
+
+<p class="lead">Passing static checks only proves a candidate cleared the checks you thought of up front. Add a <code>challenge:</code> block to a <code>.loop.yaml</code> to run an independent verifier agent after the primary checks turn green.</p>
+
+<p>The rule is <strong>deterministic falsification</strong>:</p>
+
+<ul>
+<li>The verifier <strong>cannot</strong> approve or fail a candidate with prose.</li>
+<li>The verifier runs on a fresh isolated copy of the candidate and may write files only inside <code>challengeDir</code>.</li>
+<li>The candidate is falsified <strong>only</strong> when the verifier produces files inside <code>challengeDir</code> and <code>challenge.command</code> exits with one of <code>rejectExitCodes</code>.</li>
+<li>Crashes, timeouts, unexpected exit codes, or verifier edits outside <code>challengeDir</code> classify as <code>verification-inconclusive</code>, never as survival or falsification.</li>
+</ul>
+
+<h2 id="spec-configuration">Spec configuration</h2>
+
+<pre><code><span class="k">challenge:</span>
+  <span class="k">driver:</span>
+    <span class="k">uses:</span> grok<span class="c">                # any registered AgentDriver (different model/prompt from worker)</span>
+    <span class="k">options:</span>
+      <span class="k">maxTurns:</span> 20
+      <span class="k">alwaysApprove:</span> true
+  <span class="k">command:</span> &quot;node .loopgen/challenges/probe.cjs&quot;
+  <span class="k">challengeDir:</span> &quot;.loopgen/challenges&quot;<span class="c">   # default; workspace-relative, no &quot;..&quot; or &quot;.&quot;</span>
+  <span class="k">rejectExitCodes:</span> [10]<span class="c">                 # default [1]; nonempty integers in 1..125</span>
+  <span class="k">timeoutMs:</span> 30000<span class="c">                      # default 30000</span>
+  <span class="k">onFalsified:</span> retry<span class="c">                    # &quot;fail&quot; (default) | &quot;retry&quot;</span>
+  <span class="k">prompt:</span> &quot;Focus on negative numbers, empty inputs, and boundary conditions.&quot;
+  <span class="k">ignore:</span> []<span class="c">                            # default; workspace-relative paths omitted from the copy</span>
+  <span class="k">nodeModules:</span> omit<span class="c">                     # &quot;omit&quot; (default) | &quot;symlink&quot;</span></code></pre>
+
+<p>Prefer a distinct rejection exit code (such as <code>10</code>) rather than <code>1</code> so assertion failures stay distinguishable from unexpected runtime crashes.</p>
+
+<h2 id="modes">Modes</h2>
+
+<ul>
+<li><strong><code>onFalsified: fail</code></strong> (default) — When a verifier counterexample rejects the candidate, the run stops immediately with <code>outcome: &quot;falsified&quot;</code>, preserving the counterexample files, command, exit code, and output in <code>LoopReport.challenge</code> and <code>.loopgen/challenge.json</code>.</li>
+<li><strong><code>onFalsified: retry</code></strong> — When iterations remain, the counterexample is fed back into the worker's next turn and retained in memory. On later iterations, once primary checks pass again, every retained counterexample is replayed against a fresh isolated copy of the updated candidate before the verifier gets another round.</li>
+</ul>
+
+<h2 id="isolation-boundary">Isolation boundary</h2>
+
+<p>The verifier edits a fresh OS temporary copy of the candidate (excluding <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>, and rejecting symlinks/special files). The worker's workspace is not modified by the verifier. As with <code>validate-checks</code> and <code>profile: autonomous</code>, this separates filesystem writes; it is not an OS security sandbox.</p>
+
+<h3><code>challenge.ignore</code></h3>
+
+<p>Optional list of workspace-relative files or directories to leave out of that copy. The default is <code>[]</code>.</p>
+
+<p>Each entry is applied before the copy <code>lstat</code>s the path and rejects symlinks or other special files. A tool directory that is itself a symlink (for example <code>.claude/skills</code> or <code>.grok/skills</code>) can be listed in <code>ignore</code> so isolation succeeds, while every other symlink is still rejected. Entries must be clean workspace-relative paths: no absolute path, empty segment, <code>&quot;.&quot;</code>, or <code>&quot;..&quot;</code>.</p>
+
+<p><code>ignore</code> only affects the copy. A verifier that later creates one of those paths outside <code>challengeDir</code> is still a scope violation.</p>
+
+<h3><code>challenge.nodeModules</code></h3>
+
+<p>How the isolated copy treats the workspace <code>node_modules</code> tree:</p>
+
+<ul>
+<li><code>omit</code> (default) — do not copy <code>node_modules</code>. A probe that imports an installed package, or that runs <code>vitest</code> / another workspace binary from that tree, cannot resolve it inside the copy.</li>
+<li><code>symlink</code> — after regular files are copied, if <code>&lt;source&gt;/node_modules</code> exists, create <code>&lt;temp&gt;/node_modules</code> as a symlink to <code>&lt;source&gt;/node_modules</code>. The top-level <code>node_modules</code> entry is excluded from the verifier snapshot and diff, so the link is not reported as an unsafe file or a scope violation.</li>
+</ul>
+
+<p><code>nodeModules: symlink</code> is convenience isolation so ESM probes and package imports work. It is not a security sandbox. The verifier and <code>challenge.command</code> share the host <code>node_modules</code> tree and can read or modify those installed packages. Do not use it when the verifier must be kept away from that tree.</p>
+
+<h2 id="report-cli-output">Report &amp; CLI output</h2>
+
+<p>When <code>challenge</code> runs:</p>
+
+<ul>
+<li><code>LoopReport.challenge</code> and <code>.loopgen/challenge.json</code> record <code>{ status: &quot;survived&quot; | &quot;falsified&quot; | &quot;error&quot;, rounds: [...] }</code>.</li>
+<li>Falsified rounds include <code>artifacts: [{ path, content }]</code> captured before <code>challenge.command</code> runs, so a probe cannot erase itself.</li>
+<li><code>loopgen run</code> prints <code>adversarial challenge: &lt;status&gt; (&lt;N&gt; round(s))</code> and exits non-zero on <code>falsified</code> or <code>verification-inconclusive</code>.</li>
+</ul>
+
+<h2 id="next-steps">Next steps</h2>
+
+<ul>
+<li>Turn any falsified counterexample into a permanent guarded regression check with <a href="promote.html"><code>loopgen promote</code></a>.</li>
+<li>See how adversarial falsification fits alongside check validation and tamper guards in <a href="trust.html#beyond-green">Why the green is earned</a>.</li>
+</ul>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

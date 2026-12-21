@@ -1,6 +1,6 @@
 # Promote counterexamples (`loopgen promote`)
 
-`loopgen promote` turns a falsified adversarial counterexample into a permanent regression file. Pass `--spec` to also append a guarded `command` evaluator to a `.loop.yaml`.
+`loopgen promote` turns a falsified [adversarial counterexample](./adversarial-falsification.md) into a permanent regression file. Pass `--spec` to also append a guarded `command` evaluator to a `.loop.yaml`.
 
 It reads either a saved run report (`loopgen run --report`) or a challenge packet (`.loopgen/challenge.json`). A round is promotable when `status` is `falsified` and `artifacts` is non-empty.
 

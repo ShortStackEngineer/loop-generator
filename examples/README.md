@@ -10,16 +10,16 @@ patch in a fresh project copy. See the [delegation guide](../docs/delegation.md)
 
 To give the same task to OpenAI Codex, use the [Codex loop](./retry/codex.loop.yaml).
 It requires the authenticated Codex CLI and uses your account quota.
-See [setup and commands](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#codex).
+See [setup and commands](https://shortstackengineer.github.io/loop-generator/docs/drivers.html#codex).
 
 To try an Agent Client Protocol v1 agent, use the [ACP loop](./retry/acp.loop.yaml).
-It launches OpenCode over stdio. See [ACP setup and permission policies](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#acp)
+It launches OpenCode over stdio. See [ACP setup and permission policies](https://shortstackengineer.github.io/loop-generator/docs/drivers.html#acp)
 before switching to another agent.
 
 The [Antigravity loop](./retry/antigravity.loop.yaml) and
 [Cursor loop](./retry/cursor.loop.yaml) exercise the same retry checks.
-See [Antigravity setup](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#antigravity)
-and [Cursor CLI selection](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html#cursor)
+See [Antigravity setup](https://shortstackengineer.github.io/loop-generator/docs/drivers.html#antigravity)
+and [Cursor CLI selection](https://shortstackengineer.github.io/loop-generator/docs/drivers.html#cursor)
 before using a hosted account.
 
 Examples come in two shapes:

@@ -2,7 +2,7 @@
 
 **Status:** exploring · **Roadmap:** Tier 2, item 10 · **Depends on:** existing
 library mode, batch scheduler, trust guards; a native metric evaluator
-([roadmap item 9](./ROADMAP.md#9-transcript-persistence--a-native-coverage-evaluator--exploring)).
+([roadmap item 9](../ROADMAP.md#tier-2--needs-design)).
 
 ## Summary
 
@@ -131,7 +131,7 @@ work is, by definition, not checking.
 2. **Native metric evaluators (memory, coverage).** The motivating example
    ("measure memory usage") and the ratchet examples ("100% coverage") both
    currently require hand-rolling `experiment` (`scoreRegex` + threshold). This
-   is [roadmap item 9](./ROADMAP.md#9-transcript-persistence--a-native-coverage-evaluator--exploring)
+   is [roadmap item 9](../ROADMAP.md#tier-2--needs-design)
    and the strongest single unlock for pattern #2 — a first-class evaluator plus
    a documented custom-evaluator recipe so users can add their own metric without
    touching core.

@@ -13,7 +13,7 @@ workspace:
   dir: ../..
 requirements: |
   Implement Slice 1 (post-green adversarial falsification) described in
-  docs/adversarial-falsification-plan.md.
+  docs/plans/adversarial-falsification-plan.md.
   This task is already running inside loopgen: implement directly; do not
   scaffold another loop, delegate agents, commit, switch branches, or modify
   guarded files.
@@ -134,7 +134,7 @@ evaluators:
       - package-lock.json
       - tsconfig.json
       - tsup.config.ts
-      - docs/adversarial-falsification-plan.md
+      - docs/plans/adversarial-falsification-plan.md
   - uses: command
     as: regression
     options:
@@ -152,7 +152,7 @@ evaluators:
       command: node -e "const fs=require('fs'); if (!fs.existsSync('docs/adversarial-falsification.md') || fs.statSync('docs/adversarial-falsification.md').size === 0) { console.error('missing docs/adversarial-falsification.md'); process.exit(1); }"
       timeoutMs: 10000
     guard:
-      - docs/adversarial-falsification-plan.md
+      - docs/plans/adversarial-falsification-plan.md
   - uses: command
     as: typecheck
     options:

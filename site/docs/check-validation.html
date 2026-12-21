@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<!-- Generated from docs/check-validation.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validating the checks themselves — loop-generator</title>
+<meta name="description" content="Prove your acceptance checks distinguish a known-good control from faulty counterexamples before spending agent turns.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#manifest-checksyaml-or-json">Manifest (.checks.yaml or JSON)</a>
+    <a href="#how-a-run-works">How a run works</a>
+    <a href="#isolation-is-not-a-sandbox">Isolation is not a sandbox</a>
+    <a href="#report-json">Report JSON</a>
+    <a href="#cli">CLI</a>
+    <a href="#library">Library</a>
+    <a href="#offline-examples">Offline examples</a>
+    <a href="#inside-an-ordinary-loop">Inside an ordinary loop</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Validating the checks themselves</h1>
+
+<p class="lead">A green loop is only as strong as the checks that declared it done. This command does not run an agent. It runs <em>your checks</em> against a known-good fixture and against explicit faulty ones, and reports whether those checks actually discriminate.</p>
+
+<pre><code>$ npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report evidence.json</code></pre>
+
+<p>A <strong>validated</strong> result means: every control check passed, and every supplied faulty fixture was rejected by a check mapped to its claim. That is evidence about <em>these examples</em>. It is not proof that every possible faulty implementation would fail, that production is correct, or that the checks are the right contract.</p>
+
+<p>A <strong>weak check</strong> shows up as an escaped counterexample (<code>outcome: gaps</code>). A <strong>broken harness</strong> (timeout, abort, missing binary, unexpected exit, control rejection) shows up as <code>outcome: error</code> — never as a catch. An unexpected crash is an error only when its exit code is <em>not</em> in <code>rejectExitCodes</code>; exit codes alone cannot tell an assertion failure from a crash when both use the same code (often <code>1</code>). An <strong>uncovered claim</strong> (no mapped counterexample) remains a gap. Free-form <code>gaps:</code> you wrote on the manifest stay on the report even when the examples validate.</p>
+
+<p>This does not change existing <code>.loop.yaml</code> run success semantics, and old specs do not need a checks manifest. To require the same evidence <strong>before</strong> an ordinary loop spends an agent turn, set <code>checkValidation.manifest</code> on the <code>.loop.yaml</code> — see <a href="check-validation-integration.html">Check validation inside a loop</a>.</p>
+
+<h2 id="manifest-checksyaml-or-json">Manifest (<code>.checks.yaml</code> or JSON)</h2>
+
+<pre><code><span class="k">version:</span> 1
+<span class="k">name:</span> answer-contract
+<span class="k">goal:</span> Return the correct answer without losing the user's intent.
+<span class="k">assumptions:</span>
+  - The input domain is the supplied fixtures.
+<span class="k">gaps:</span>
+  - Production behavior is unobserved.
+<span class="k">claims:</span>
+  - <span class="k">id:</span> correct
+    <span class="k">description:</span> The answer is 42
+    <span class="k">checks:</span> [answer]
+<span class="k">checks:</span>
+  - <span class="k">id:</span> answer
+    <span class="k">command:</span> &quot;node -e \&quot;process.exit(require('fs').readFileSync('answer.txt','utf8').trim() === '42' ? 0 : 1)\&quot;&quot;
+    <span class="k">timeoutMs:</span> 2000<span class="c">          # default 10000; must be a positive integer</span>
+    <span class="k">rejectExitCodes:</span> [1]<span class="c">     # default [1]; nonempty integers in 1..125</span>
+<span class="k">control:</span>
+  <span class="k">dir:</span> fixtures/good
+<span class="k">counterexamples:</span>
+  - <span class="k">id:</span> wrong-answer
+    <span class="k">claim:</span> correct
+    <span class="k">dir:</span> fixtures/bad</code></pre>
+
+<p>Rules:</p>
+
+<ul>
+<li><code>version</code> must be <code>1</code>. <code>name</code>, <code>goal</code>, IDs, descriptions, commands, and dirs are nonempty. <code>claims</code>, <code>checks</code>, <code>counterexamples</code>, and each claim's check refs are nonempty.</li>
+<li>IDs are unique within each collection (checks, claims, counterexamples).</li>
+<li>Check refs on a claim must name known checks and must not repeat.</li>
+<li>Counterexample <code>claim</code> must name a known claim.</li>
+<li><code>assumptions</code> and <code>gaps</code> default to <code>[]</code>.</li>
+<li>Explicit <code>rejectExitCodes: []</code> is invalid. Codes outside 1..125 are invalid. Exit <code>0</code> always means passed; 126+ (shell/signal) always means error.</li>
+<li>Default <code>rejectExitCodes: [1]</code> treats every exit <code>1</code> as a rejection. Many runtimes also exit <code>1</code> on an uncaught exception, so that default <strong>cannot</strong> distinguish an assertion failure from a crash. Prefer a distinct rejection code (for example <code>10</code>) and let ordinary unexpected exits classify as errors. A process that dies with the same code you declared for rejection still cannot be identified as a crash from the exit code alone.</li>
+<li>Fixture directories resolve <strong>relative to the manifest file</strong>, not the shell cwd.</li>
+</ul>
+
+<h2 id="how-a-run-works">How a run works</h2>
+
+<ol>
+<li>For <strong>each</strong> control check, recursively <strong>copy</strong> the control directory into a <strong>fresh</strong> OS temp dir — one copy per check, not one shared copy for the fixture — run that check command there, capture bounded output + exit code, then delete the copy. Source fixtures are not modified.</li>
+<li>If any control check did not <strong>pass</strong>, stop. Outcome is <code>error</code>, <code>counterexamples</code> is <code>[]</code>, and claims are not validated.</li>
+<li>Otherwise, for every counterexample × every check, do the same: a fresh copy per pair, then run, then delete. All checks run even when one rejects.</li>
+<li>Classify, then write the report.</li>
+</ol>
+
+<p>Exit classification for one command:</p>
+
+<table>
+<thead><tr><th>What happened</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Exit <code>0</code></td><td><code>passed</code></td></tr>
+<tr><td>Exit in <code>rejectExitCodes</code> (default <code>[1]</code>)</td><td><code>rejected</code></td></tr>
+<tr><td>Any other exit, timeout, abort, spawn failure, or fixture problem</td><td><code>error</code></td></tr>
+</tbody>
+</table>
+
+<p>Errors are never counted as caught. Exit <code>1</code> is only a rejection when <code>1</code> is in <code>rejectExitCodes</code>. If the check instead exits <code>10</code> on a deliberate fail (<code>rejectExitCodes: [10]</code>), an uncaught exception that exits <code>1</code> is an <code>error</code>, not evidence that the fault was caught. That split works only when crashes and assertions do <strong>not</strong> share the declared rejection code; not every crash is identifiable from the exit status.</p>
+
+<p>On timeout or <code>AbortSignal</code>, the runner terminates the ordinary shell process group (POSIX: <code>kill(-pid, SIGKILL)</code> after spawning a new group) or process tree (Windows: <code>taskkill /T /F</code>) and waits for cleanup, with output still bounded. Typical descendants (<code>node child.cjs</code> started by the shell) die with the shell. Children that deliberately leave the process group, daemonize, or schedule later work are not guaranteed to stop — this is not a sandbox.</p>
+
+<p>A counterexample is <strong>caught</strong> only if at least one check <em>mapped to its claim</em> rejected it <strong>and</strong> no check on that fixture errored. Otherwise it is <code>escaped</code>, or <code>error</code> (errors take precedence). An unrelated check that happens to reject the fixture does not credit the mapped claim.</p>
+
+<p>A claim is <strong>validated</strong> only if it has at least one mapped counterexample and every one of those is caught. Uncovered or escaped → <code>gap</code>. Execution error → <code>error</code>.</p>
+
+<p>Overall <code>outcome</code>: <code>error</code> if anything errored (including a failed control); else <code>gaps</code> if any claim is a gap; else <code>validated</code>.</p>
+
+<h2 id="isolation-is-not-a-sandbox">Isolation is not a sandbox</h2>
+
+<p>Each check runs in <strong>its own</strong> recursive copy of the fixture — a new temp directory per control/check and per counterexample/check pair, not one shared copy reused across checks — so a command that writes <code>answer.txt</code> cannot poison the next check or the source tree. <strong>Symlinks</strong> (including the fixture root), missing/non-directory paths, and special files (fifo/socket/device) are rejected <em>before</em> the command runs, so a check cannot mutate an external target through a link.</p>
+
+<p>That is isolation of ordinary relative file mutations. It is <strong>not</strong> a security sandbox. A <code>.checks.yaml</code> is trusted executable input: <code>checks[].command</code> is a shell one-liner and can reach anything the process can. Do not feed untrusted manifests to <code>validate-checks</code>.</p>
+
+<h2 id="report-json">Report JSON</h2>
+
+<pre><code>{
+  &quot;name&quot;: &quot;answer-contract&quot;,
+  &quot;goal&quot;: &quot;…&quot;,
+  &quot;assumptions&quot;: [&quot;…&quot;],
+  &quot;gaps&quot;: [&quot;…&quot;],
+  &quot;outcome&quot;: &quot;validated&quot;,
+  &quot;control&quot;: [{ &quot;check&quot;: &quot;answer&quot;, &quot;status&quot;: &quot;passed&quot;, &quot;exitCode&quot;: 0, &quot;feedback&quot;: &quot;…&quot; }],
+  &quot;counterexamples&quot;: [{
+    &quot;id&quot;: &quot;wrong-answer&quot;,
+    &quot;claim&quot;: &quot;correct&quot;,
+    &quot;status&quot;: &quot;caught&quot;,
+    &quot;checks&quot;: [{ &quot;check&quot;: &quot;answer&quot;, &quot;status&quot;: &quot;rejected&quot;, &quot;exitCode&quot;: 1, &quot;feedback&quot;: &quot;…&quot; }]
+  }],
+  &quot;claims&quot;: [{
+    &quot;id&quot;: &quot;correct&quot;,
+    &quot;description&quot;: &quot;The answer is 42&quot;,
+    &quot;status&quot;: &quot;validated&quot;,
+    &quot;caught&quot;: [&quot;wrong-answer&quot;]
+  }]
+}</code></pre>
+
+<p><code>--report</code> writes this file when execution produced a report (including <code>outcome: error</code> after a control/harness failure). Invalid manifests do not produce a report. If the report path cannot be written (the path is a directory, the parent is missing, or permission is denied), the CLI prints an actionable error to stderr and exits <code>2</code>; it does not fall through to the generic handler (exit <code>1</code>).</p>
+
+<h2 id="cli">CLI</h2>
+
+<pre><code>loopgen validate-checks &lt;manifest&gt; [--report &lt;file&gt;]</code></pre>
+
+<table>
+<thead><tr><th>Exit</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><code>validated</code></td></tr>
+<tr><td>1</td><td><code>gaps</code> (escaped or uncovered claims; no execution error)</td></tr>
+<tr><td>2</td><td><code>error</code>, including an invalid manifest or a <code>--report</code> path that cannot be written</td></tr>
+</tbody>
+</table>
+
+<p>Stdout is a short summary. Actionable failures go to stderr.</p>
+
+<h2 id="library">Library</h2>
+
+<pre><code>import {
+  loadChecksFile,
+  parseChecksManifest,
+  runCheckValidation,
+  checkValidationExitCode,
+} from &quot;loop-generator&quot;;
+
+const { manifest, baseDir } = loadChecksFile(&quot;contract.checks.yaml&quot;);
+const report = await runCheckValidation(manifest, {
+  baseDir,            // fixture dirs resolve here, not process.cwd()
+  signal,             // optional AbortSignal; temp copies are removed on every path
+});
+process.exit(checkValidationExitCode(report.outcome));</code></pre>
+
+<p><code>parseChecksManifest</code> throws <code>ChecksManifestError</code> for schema/reference problems.</p>
+
+<h2 id="offline-examples">Offline examples</h2>
+
+<table>
+<thead><tr><th>Manifest</th><th>Check</th><th>Expected</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/check-validation/strong.checks.yaml"><code>examples/check-validation/strong.checks.yaml</code></a></td><td>reads <code>answer.txt</code>, expects <code>42</code></td><td>exit 0, <code>validated</code></td></tr>
+<tr><td><a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/check-validation/weak.checks.yaml"><code>examples/check-validation/weak.checks.yaml</code></a></td><td><code>process.exit(0)</code></td><td>exit 1, <code>gaps</code>, counterexample <code>escaped</code></td></tr>
+</tbody>
+</table>
+
+<pre><code>npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report /tmp/strong.json
+npm run loopgen -- validate-checks examples/check-validation/weak.checks.yaml --report /tmp/weak.json</code></pre>
+
+<p>Both share <code>examples/check-validation/fixtures/{good,bad}</code>.</p>
+
+<h2 id="inside-an-ordinary-loop">Inside an ordinary loop</h2>
+
+<p>Opt in with <code>checkValidation.manifest</code> on a <code>.loop.yaml</code> to run this gate before baseline or any agent invocation. Binding matches the declared command text and timeout (the same invocation), not identical fixture or candidate implementations, and not transitive command dependencies. Input integrity is re-checked after validation, after baseline, after each iteration, and on every later terminal path. Details: <a href="check-validation-integration.html">Check validation inside a loop</a>.</p>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

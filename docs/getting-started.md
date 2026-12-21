@@ -1,0 +1,243 @@
+# Getting started
+
+`loop-generator` is a definition-of-done engine for coding agents. You define the checks that are red today and go green only when the work is finished; the engine drives any coding agent inside a guarded workspace, feeds every failure back, and ends with a report you can review before accepting a single diff.
+
+> [!TIP]
+> **Prefer to learn by doing?** Open the [interactive workshop](https://shortstackengineer.github.io/loop-generator/course/#/big-picture). Watch a weak test pass a broken retry client, tighten the check, try to fool it, and download a runnable project at the end — no install or API key needed.
+
+<!-- id: install -->
+## Install
+
+Requires Node.js 20 or newer. From a checkout of the repository:
+
+```bash
+npm ci
+```
+
+All commands in this guide use `npm run loopgen -- <args>`, which runs the CLI directly from source with no build step. To install the `loopgen` binary globally on your PATH from this checkout, build and link it once:
+
+```bash
+npm run build && npm link
+```
+
+The built-in `mock` driver is scripted and runs completely offline — no API key or external CLI is needed to try the demos below. When you are ready to run a real coding agent (Claude, Codex, Grok, GitHub Copilot, Cursor, Antigravity, an ACP agent, or a local model via OpenCode), see the [Drivers guide](./drivers.md).
+
+<!-- id: delegate -->
+## Run the offline retry demo
+
+The [retry example](../examples/retry/retry.loop.yaml) asks an agent to fix a client that retries three times with a fixed 100 ms delay instead of exponential backoff (100, 200, and 400 ms). A naive test that only counts attempts would pass the broken code; this loop checks the actual delays and ensures permanent errors propagate immediately.
+
+```bash
+npm run loopgen -- verify examples/retry/retry.loop.yaml
+npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
+npm run loopgen -- review retry.loop.report.json
+```
+
+What happens in those three commands:
+
+1. **`verify`** lints the spec, validates the check fixtures against known-good and faulty implementations, and proves the baseline starts **RED** (`READY`) — spending zero agent turns.
+2. **`run`** copies the project into a temporary workspace (under `profile: autonomous`), lets the scripted `mock` agent patch the delay schedule, confirms no protected files were touched, and replays the net patch in a fresh copy.
+3. **`review`** prints a human-readable summary of the outcome, changed files, replay checks (`Replay checks: retry ✓`), and any warnings. Your original example directory stays untouched.
+
+> [!NOTE]
+> Want an even smaller smoke test? Run `npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml`. Run it a second time and watch it fail immediately with `baseline-vacuous` after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with `rm -rf examples/building-blocks/.workspace`.
+
+To start a supervised loop in your own repo, scaffold a contract draft with `loopgen init path/to/project` (see the [delegation guide](./delegation.md)) or generate a spec interactively with `loopgen generate -i --verify` (see [Authoring a loop](./authoring-loops.md)).
+
+<!-- id: concepts -->
+## Core concepts
+
+Everything in `loop-generator` snaps onto five small building blocks:
+
+| Piece | What it does | Built-ins |
+| --- | --- | --- |
+| **Driver** | Wraps a coding agent behind one interface | `claude-agent-sdk`, `codex`, `grok`, `github-copilot`, `cursor`, `antigravity`, `acp`, `opencode`, `mock` |
+| **Evaluator** | Runs a check against the workspace and returns pass/fail plus actionable feedback | `command`, `experiment` |
+| **Task type** | Frames the prompt and default check scaffolding for a class of work | `function`, `api`, `webapp`, `experiment`, `generic` |
+| **Observer** | Consumes run telemetry (loop outcomes and agent trajectory) without affecting verdicts | `jsonl`, `otlp` |
+| **Success criteria** | Declarative rule over evaluator results | `all-pass`, `pass`, `score`, `all` / `any` / `not` |
+
+The `command` evaluator covers anything with a CLI and an exit code — test suites, type checkers, linters, builds, and custom scripts. The `experiment` evaluator parses a numeric metric (from JSON output or a file) and compares it against thresholds or baselines for performance and A/B tuning.
+
+List everything registered in your build, or test any driver against the behavioral conformance suite:
+
+```bash
+npm run loopgen -- list
+npm run loopgen -- verify-driver mock
+```
+
+<!-- id: spec -->
+## The spec
+
+A single `.loop.yaml` holds the entire contract — versioned, code-reviewable, and decoupled from whichever agent runs it:
+
+```yaml
+version: 1
+name: add-retry-to-fetchUser
+task:
+  type: function
+stack:
+  language: typescript
+  packageManager: npm
+workspace:
+  dir: ./target          # directory the agent may edit (relative to this file)
+  snapshot: none         # none (default) | git — writes checkpoint refs under refs/loopgen/<run>/
+  ignore: []             # extra globs excluded from change detection
+requirements: |
+  Add exponential backoff (max 3 retries) to fetchUser(). Keep the signature.
+driver:
+  uses: claude-agent-sdk
+  options:
+    model: claude-opus-4-8
+    maxTurns: 30
+evaluators:
+  - uses: command
+    as: tests
+    guard: [test, package.json]
+    options: { command: npm test }
+  - uses: command
+    as: typecheck
+    options: { command: npx tsc --noEmit }
+success:
+  type: all-pass         # every evaluator must pass
+limits:
+  maxIterations: 6
+  baseline: strict       # strict (default) | true | false — checks must start RED
+  specGuard: error       # error (default) | warn | off — editing this spec fails the run
+  evaluatorGuard: error  # error (default) | warn | off — editing watched test files fails the run
+  maxCostUsd: 5.0        # optional — stop with budget-exceeded past this cumulative cost
+  maxTokens: 2000000     # optional — cumulative input + output token ceiling
+evaluation:
+  concurrency: 1         # sequential by default (safe for shared databases/state)
+observability:           # optional — stream telemetry
+  observers:
+    - uses: jsonl        # or otlp; see Observing runs
+      options: { file: trace.jsonl }
+```
+
+To add stronger pre-run and post-green assurance to any spec, see:
+
+- **Delegation profiles** (`profile: explore | supervised | autonomous`) in [Delegation & profiles](./delegation.md).
+- **Executable check validation** (`checkValidation.manifest`) in [Check validation inside a loop](./check-validation-integration.md).
+- **Post-green adversarial falsification** (`challenge:`) in [Adversarial falsification](./adversarial-falsification.md) and [`loopgen promote`](./promote.md).
+- **Field-by-field guidance** in [Authoring a loop](./authoring-loops.md) and [Observing runs](./observing-runs.md).
+
+<!-- id: examples -->
+## Examples
+
+The [examples directory](../examples/README.md) is a guided tour ordered from the smallest offline loop up to multi-stage patterns:
+
+- **Retry walkthrough (`examples/retry/`)** — repeatable offline backoff task plus ready-to-run variants for Codex, ACP, Antigravity, and Cursor.
+- **Building blocks (`examples/building-blocks/`)** — `mock-demo` (offline), one spec per driver, `function` / `api` / `experiment` task types, and a batch manifest.
+- **Loop patterns (`examples/patterns/`)** — established agentic patterns expressed as guarded specs: the Ralph Wiggum loop, evaluator-optimizer, and a `discover → implement → verify` harness.
+- **Check validation (`examples/check-validation/`)** — strong vs. weak `.checks.yaml` manifests and an integrated offline loop.
+- **Self-contained projects (`examples/projects/`)** — end-to-end eval projects that run without pointing at your own repo.
+
+<!-- id: batch -->
+## Batch runs (punch lists)
+
+To run many small, independently checkable tasks across one or more repositories, list them in a `.batch.yaml` manifest:
+
+```yaml
+# punch-list.batch.yaml
+version: 1
+concurrency: 2          # up to 2 distinct workspaces in parallel
+continueOnError: true   # a failure in one branch does not stop unrelated items
+defaults:
+  maxIterations: 6      # merged into every item (item-level values win)
+items:
+  - name: add-retry
+    spec: loops/add-retry.loop.yaml
+    base: /repos/service-a
+  - name: fix-pagination
+    spec: loops/fix-pagination.loop.yaml
+    base: /repos/service-a
+    needs: [add-retry]              # runs only after add-retry succeeds
+  - name: dark-mode
+    spec: loops/dark-mode.loop.yaml
+    base: /repos/web
+```
+
+```bash
+npm run loopgen -- batch punch-list.batch.yaml --report batch-report.json
+
+# offline demo:
+npm run loopgen -- batch examples/building-blocks/punch-list.batch.yaml
+```
+
+The scheduler honors `needs` dependencies and the `concurrency` cap while automatically serializing any items that resolve to the same workspace — so parallel runs across separate repos never collide inside one working tree. A failed or skipped dependency cascades to its dependents. Items can also declare `inline:` specs instead of separate files.
+
+<!-- id: extending -->
+## Extending it
+
+The engine exposes four typed plug-in registries — **drivers**, **evaluators**, **task types**, and **observers**. Register your own and pass them to `LoopEngine`; adding a plug-in never requires editing the engine or its trust guards. (Custom observers are covered in [Observing runs](./observing-runs.md#custom).)
+
+### Write a custom evaluator
+
+```ts
+import { type Evaluator } from "loop-generator";
+
+export const coverageEvaluator: Evaluator = {
+  type: "coverage",
+  async evaluate(ctx) {
+    const pct = await measureCoverage(ctx.workdir);
+    return {
+      passed: pct >= 0.9,
+      score: pct,
+      feedback: `coverage ${(pct * 100).toFixed(1)}% (need >= 90%)`,
+    };
+  },
+};
+```
+
+### Add a new driver and test conformance
+
+Implement `AgentDriver`, then verify it against the exported behavioral conformance suite:
+
+```ts
+import { runDriverConformance, formatConformanceReport } from "loop-generator/testing";
+import { myDriver } from "./my-driver";
+
+const report = await runDriverConformance({ makeDriver: () => myDriver });
+console.log(formatConformanceReport(report)); // pass/fail per behavioral contract
+```
+
+The harness drives your backend in temporary workspaces and checks that it reports a name, creates a requested file, applies feedback across iterations, and handles aborts. You can run it from the CLI too:
+
+```bash
+npm run loopgen -- verify-driver claude-agent-sdk
+```
+
+The in-repo `add-driver` skill ([`.agents/skills/add-driver/`](../.agents/skills/add-driver/)) scaffolds a new backend and iterates on `verify-driver` one scenario at a time.
+
+### Embed the engine as a library
+
+```ts
+import { LoopEngine, createDefaultRegistries, parseSpec } from "loop-generator";
+
+const engine = new LoopEngine(createDefaultRegistries());
+const report = await engine.run(parseSpec(spec), { baseDir: process.cwd() });
+console.log(report.outcome, report.reason);
+```
+
+<!-- id: development -->
+## Development
+
+Standard inner-loop commands from a checkout:
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+CI quality gates and documentation build:
+
+```bash
+npm run coverage         # vitest + v8 (gate: 85% lines/functions/statements, 80% branches)
+npm run mutation         # Stryker mutation testing (gate: 70% mutation score)
+npm run test:acceptance  # end-to-end tests against the built CLI
+npm run docs:build       # regenerate site/docs/*.html from docs/*.md
+```
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for workshop and preparation-fixture checks.

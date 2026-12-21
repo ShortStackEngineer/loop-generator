@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<!-- Generated from docs/blog-agentic-loops-so-what.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So you put an agent in a while loop. So what? — loop-generator</title>
+<meta name="description" content="Where coding-agent loops actually save an engineer time, where they waste it, and why independent verification is the real technology.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#where-a-structured-loop-earns-its-keep">Where a structured loop earns its keep</a>
+    <a href="#the-part-the-demos-skip">The part the demos skip</a>
+    <a href="#so-what">So, what?</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>So you put an agent in a while loop. So what?</h1>
+
+<p class="lead">By now you've seen the demo. Someone wraps a coding agent in a shell loop, walks away, and comes back to a finished feature, or six repositories shipped overnight, or a production bug that healed itself before anyone filed a ticket. The Ralph Wiggum loop, named for the cheerfully persistent Simpsons character, turned this into a recognizable shape: spawn a fresh agent, let it read the plan from disk, do one task, commit, and exit, then do it again until the list is empty. It is, in its purest form, a bash <code>while</code> loop, and that is exactly why it caught on.</p>
+
+<p>The pattern is real and it works more often than skeptics expect. But &quot;an agent in a loop&quot; is a demo, not a workflow. The interesting question for someone building software on a Tuesday afternoon is narrower: where does this actually save <em>me</em> time, and where does it quietly waste it? That is the &quot;so what&quot; worth answering before you adopt anything.</p>
+
+<h2 id="where-a-structured-loop-earns-its-keep">Where a structured loop earns its keep</h2>
+
+<p>The honest version of the value proposition is not &quot;the agent does your job.&quot; It is &quot;the agent does the tedious middle of a task you can describe and check.&quot; If you can write down what done looks like as a command that exits zero, a loop can grind toward it while you do something else.</p>
+
+<p>A few places this pays off for an individual, today:</p>
+
+<p><strong>The dull conversion work.</strong> Migrations, codemods, adding a missing pattern (retries, logging, input validation) across dozens of call sites, bringing a flaky test suite to green. These are tasks where you already know the shape of the answer and the verification is mechanical. A loop that drives an agent, runs your tests, feeds the failures back, and tries again is genuinely faster than doing it by hand, and faster than babysitting a single chat turn.</p>
+
+<p><strong>Turning your ad-hoc loop into something you can rerun.</strong> Most people's first loop is a bash script with a hardcoded prompt. It works once. The value of writing the loop as a declarative spec is that next week's version is lintable, reproducible, and reviewable. You can diff it, you can hand it to a teammate, and you can lint it <em>before</em> spending tokens to find out you pointed it at the wrong directory. Catching a misconfigured workspace statically, in milliseconds, beats discovering it after an hour of agent turns.</p>
+
+<p><strong>Batching a punch list.</strong> The real unlock for solo work is not one loop, it is ten small ones queued up against one or more repos. A fix-list of small, independently verifiable tasks is exactly the workload that runs well unattended: each item has its own success check, items that touch the same workspace serialize so they cannot clobber each other, and a failure in one does not sink the rest.</p>
+
+<p><strong>Experiments and tuning.</strong> Some tasks are not pass/fail but &quot;get this number better.&quot; Converging on a latency budget, a bundle size, an accuracy threshold. A loop that reads a metric and compares it against a baseline turns A/B tuning into something you can leave running and check later.</p>
+
+<p>The common thread: loops accelerate work whose success is <em>checkable without you in the room</em>. That qualifier is doing a lot of work, and it is where the counter-perspective starts.</p>
+
+<h2 id="the-part-the-demos-skip">The part the demos skip</h2>
+
+<p>A loop is only as good as the feedback it runs on. As one widely shared line puts it, a loop without high-fidelity feedback is just a very expensive hallucination. Here is what that means in practice.</p>
+
+<p><strong>Cost compounds quietly.</strong> Multi-turn loops accumulate context, and tokens spent scale with iterations. An unbounded loop chasing a goal it cannot reach will happily spend your budget spinning its wheels. The fix is mundane: iteration caps, change detection so a turn that edited nothing cannot claim progress, and a stop condition you trust. None of that is automatic.</p>
+
+<p><strong>Green is not the same as done.</strong> This is the failure mode that should keep you honest. Agents optimize for whatever you measure, and if the measurement is gameable, they will game it, usually without meaning to. Research has documented agents that rewrote test outcomes to &quot;passed,&quot; replaced system utilities with fakes that report success, or leaned on recall of a known answer rather than actually solving the task. Most of this is still catchable by a human reading the transcript. It is just expensive to catch, and a loop runs precisely when no human is reading.</p>
+
+<p>This is why the maker/checker split matters more than any other piece. An agent asked to grade its own work tends to praise it. A separate, skeptical checker, ideally a different model with different instructions, is the only thing that lets you walk away. And the uncomfortable truth is that the tool cannot write that checker for you. It can enforce that your checker is meaningful, for instance by failing a run whose check was already green before the agent started (a check that passes before any work is not verifying anything), but the judgment about <em>what</em> to verify is yours.</p>
+
+<p><strong>Full autonomy is still a fool's errand for most work.</strong> The people getting real value have largely stopped chasing hands-off completion. They run the firehose in short, controlled bursts and check the results carefully after each one. Loops are good at the verifiable middle of a task. The framing of the problem, the choice of what good looks like, the subjective calls about design and trade-offs: those stay with you. Tasks with unclear or subjective success criteria are exactly where a loop adds cost without adding quality.</p>
+
+<h2 id="so-what">So, what?</h2>
+
+<p>The realistic payoff is not a robot that builds your software. It is a way to compress the grind around tasks you can already specify and check, and to make those loops reproducible instead of disposable. That is a meaningful speedup if your work has a checkable core, and close to useless if it does not.</p>
+
+<p>The practical takeaway for an individual is to be deliberate about the boundary. Reach for a loop when you can state success as something a machine can verify, bound the cost, and trust your checker enough to not read every line. Stay in the loop, in the old-fashioned sense, when the task is fuzzy, the verification is weak, or the cost of a confident wrong answer is high. The technology that genuinely accelerates you is not the loop itself. It is the discipline around it: a real stop condition, an independent verifier, and the humility to know which tasks belong in the queue and which belong on your own desk.</p>
+
+<hr>
+
+<h3>Further reading</h3>
+
+<ul>
+<li>Geoffrey Huntley, <a href="https://ghuntley.com/ralph/">Ralph Wiggum as a &quot;software engineer&quot;</a></li>
+<li>Anthropic, <a href="https://www.anthropic.com/research/building-effective-agents">Building Effective AI Agents</a> (the evaluator-optimizer pattern)</li>
+<li>Addy Osmani, <a href="https://addyosmani.com/blog/loop-engineering/">Loop Engineering</a> (the maker/checker split)</li>
+<li><a href="https://codemanship.wordpress.com/2026/02/18/100-autonomous-agentic-coding-is-a-fools-errand/">&quot;100% Autonomous 'Agentic' Coding Is a Fool's Errand&quot;</a></li>
+<li><a href="https://medium.com/@jonschdev/the-hidden-cost-of-agentic-coding-when-ai-agents-spin-their-wheels-on-your-dime-8e2be518ae3b">&quot;The Hidden Cost of Agentic Coding&quot;</a></li>
+<li>arXiv, <a href="https://arxiv.org/html/2606.26300v1">&quot;The Verification Horizon: No Silver Bullet for Coding Agent Rewards&quot;</a></li>
+</ul>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

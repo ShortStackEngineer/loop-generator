@@ -1,10 +1,11 @@
 <!DOCTYPE html>
+<!-- Generated from docs/observing-runs.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Observing runs — loop-generator</title>
-<meta name="description" content="Stream a loop run's three layers of evidence — outcome, iterations, and the agent's inner trajectory — to a JSONL trace, OTLP spans, or your own observer.">
+<meta name="description" content="Stream a loop run's three layers of evidence — outcome, iterations, and the agent's inner trajectory — to JSONL traces, OTLP spans, or custom observers.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -14,7 +15,8 @@
     <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
     <nav class="site-nav">
       <a href="getting-started.html">Getting started</a>
-      <a href="trust.html">Why the green is earned</a>
+      <a href="drivers.html">Drivers</a>
+      <a href="trust.html">Trust</a>
       <a href="authoring.html">Authoring</a>
       <a href="debugging.html">Debugging</a>
       <a class="active" href="observing.html">Observing</a>
@@ -28,88 +30,51 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
-    <a href="#prepare">Preparation receipts</a>
     <a href="#layers">Three layers of evidence</a>
-    <a href="#trace">The --trace flag</a>
+    <a href="#trace">The quickest path: --trace</a>
     <a href="#observers">Observers in the spec</a>
     <a href="#jsonl">The jsonl observer</a>
     <a href="#otlp">The otlp observer</a>
     <a href="#fidelity">Driver event fidelity</a>
-    <a href="#custom">Writing an observer</a>
+    <a href="#custom">Writing a custom observer</a>
     <a href="#library">Library seams</a>
+    <a href="#prepare">Preparation receipts (loopgen prepare)</a>
   </aside>
 
   <main class="docs-content">
-    <h1>Observing runs</h1>
-    <p class="lead">
-      Evaluators tell you <em>what</em> failed; the trace tells you <em>why the
-      agent didn't fix it</em>. Every run can stream its telemetry — loop
-      outcomes plus the agent's inner trajectory — to a JSONL file, to standard
-      OTLP spans, or to an observer you write yourself.
-    </p>
+<h1>Observing runs</h1>
 
-    <h2 id="prepare">Preparation receipts</h2>
-    <p>Inspect <code>readiness.json</code> before looking for a run report.
-    Each call records the prompt revision, hash, driver and elapsed time.
-    Missing usage means unknown. Defaults allow two refinements after the first
-    attempt and five minutes overall. A configured cost limit stops authoring
-    if cost data is missing or the total exceeds the limit. At exactly
-    <code>maxCostUsd</code>, preparation can verify the completed work
-    but cannot start another author call. Follow the escaped IDs across the
-    <a href="../examples/prepare-ready.json">two example rounds</a>. Only a
-    separate <code>run --report</code> records implementation and replay.</p>
+<p class="lead">Evaluators tell you <em>what</em> failed; the trace tells you <em>why the agent didn't fix it</em>. Every run can stream its telemetry — loop outcomes, iteration diffs, and the agent's inner tool-call trajectory — to a JSONL file, standard OTLP spans, or a custom observer you write yourself.</p>
 
-    <h2 id="layers">Three layers of evidence</h2>
-    <p>A run produces evidence at three depths. Each answers a different question:</p>
-    <table>
-      <thead><tr><th>Layer</th><th>What it holds</th><th>Question it answers</th></tr></thead>
-      <tbody>
-        <tr>
-          <td><strong>Outcome</strong></td>
-          <td><code>LoopReport</code>: outcome, reason, warnings, total usage, overall diff</td>
-          <td>Did it work, and can I trust the green?</td>
-        </tr>
-        <tr>
-          <td><strong>Iteration</strong></td>
-          <td>Per-iteration evaluations, changed files, diff stat, stop reason, usage</td>
-          <td>Which check blocked the loop, and when?</td>
-        </tr>
-        <tr>
-          <td><strong>Trajectory</strong></td>
-          <td><code>AgentEvent</code> stream: turns, model messages, tool calls/results, errors</td>
-          <td>What was the agent actually <em>doing</em> in there?</td>
-        </tr>
-      </tbody>
-    </table>
-    <p>
-      The first two layers have always been in the report
-      (<code>--report run.json</code>). Observability adds the third — drivers
-      emit a vendor-neutral event stream from inside each
-      <code>driver.run()</code>, and the engine forwards it tagged with the run
-      id and iteration. The forwarding is crash-proof: a throwing sink can never
-      fail an iteration.
-    </p>
+<h2 id="layers">Three layers of evidence</h2>
 
-    <h2 id="trace">The quickest path: <code>--trace</code></h2>
-<pre><code>loopgen run my.loop.yaml --trace run-trace.jsonl</code></pre>
-    <p>
-      Writes a JSONL execution trace — one JSON object per line, in five record
-      kinds: <code>run.start</code>, <code>agent.event</code>,
-      <code>iteration.end</code>, <code>signal</code>, <code>run.end</code>.
-      Trust-guard warnings become <code>signal</code> records (deduplicated,
-      iteration scope preferred over run scope), so a suspicious green is
-      visible in the trace, not just the terminal. Works offline:
-    </p>
+<p>A run produces evidence at three depths, each answering a different question:</p>
+
+<table>
+<thead><tr><th>Layer</th><th>What it holds</th><th>Question it answers</th></tr></thead>
+<tbody>
+<tr><td><strong>Outcome</strong></td><td><code>LoopReport</code>: outcome, reason, warnings, total usage, overall diff, replay/challenge status</td><td>Did it work, and can I trust the green?</td></tr>
+<tr><td><strong>Iteration</strong></td><td>Per-iteration evaluations, changed files, diff stat, stop reason, usage</td><td>Which check blocked the loop, and when?</td></tr>
+<tr><td><strong>Trajectory</strong></td><td><code>AgentEvent</code> stream: turns, model messages, tool calls and results, errors</td><td>What was the agent actually <em>doing</em> inside that turn?</td></tr>
+</tbody>
+</table>
+
+<p>The first two layers live in <code>--report run.json</code>. Observability adds the third: drivers emit a vendor-neutral event stream from inside <code>driver.run()</code>, and the engine forwards it tagged with the run ID and iteration. Forwarding is isolated so a throwing sink can never fail a run.</p>
+
+<h2 id="trace">The quickest path: <code>--trace</code></h2>
+
+<pre><code>npm run loopgen -- run my.loop.yaml --trace run-trace.jsonl</code></pre>
+
+<p>This writes a JSONL execution trace — one JSON object per line, across five record kinds: <code>run.start</code>, <code>agent.event</code>, <code>iteration.end</code>, <code>signal</code>, and <code>run.end</code>. Trust-guard warnings become <code>signal</code> records (deduplicated, iteration scope preferred over run scope), so a suspicious green is visible in the trace as well as the terminal.</p>
+
+<p>Try it offline:</p>
+
 <pre><code>npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml --trace trace.jsonl</code></pre>
 
-    <h2 id="observers">Observers in the spec</h2>
-    <p>
-      For anything beyond a one-off file, declare observers in the spec. An
-      <strong>Observer</strong> is the fourth plug-in point, alongside drivers,
-      evaluators, and task types: a named, spec-referenceable consumer of a
-      run's telemetry. Resolution mirrors the other plug-ins
-      (<code>uses</code> / <code>as</code> / <code>options</code>):
-    </p>
+<h2 id="observers">Observers in the spec</h2>
+
+<p>For anything beyond a one-off trace file, declare observers in your <code>.loop.yaml</code>. An <strong>Observer</strong> is the fourth plug-in point alongside drivers, evaluators, and task types, using the same <code>uses</code> / <code>as</code> / <code>options</code> syntax:</p>
+
 <pre><code><span class="k">observability:</span>
   <span class="k">observers:</span>
     - <span class="k">uses:</span> jsonl
@@ -118,166 +83,116 @@
       <span class="k">options:</span>
         <span class="k">file:</span> trace.otlp.json
         <span class="k">endpoint:</span> http://localhost:4318/v1/traces</code></pre>
-    <p>Observer guarantees, in the same spirit as the trust guards:</p>
-    <ul>
-      <li>Observers <strong>never change success or failure</strong> — every
-        hook is isolated, so a broken observer degrades telemetry but never
-        fails a run.</li>
-      <li>Observers are <strong>preflighted</strong> — bad options fail before
-        any agent budget is spent.</li>
-      <li><code>onRunEnd</code> may be async and is awaited, so a network export
-        can flush before the run resolves — and it fires on <em>every</em>
-        terminal outcome, not just success.</li>
-      <li>The block is optional and non-strict: existing specs are
-        unaffected.</li>
-    </ul>
 
-    <h2 id="jsonl">The <code>jsonl</code> observer</h2>
-    <p>
-      The offline default: writes the same execution trace as
-      <code>--trace</code>, using the engine's run id as the trace id so the
-      file correlates with the report.
-    </p>
-    <table>
-      <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td><code>file</code></td><td><code>loopgen-trace.jsonl</code></td>
-          <td>Trace file path; relative paths resolve against the run's base dir.</td></tr>
-      </tbody>
-    </table>
+<p>Observers obey four guarantees:</p>
 
-    <h2 id="otlp">The <code>otlp</code> observer</h2>
-    <p>
-      Assembles the run into standard OTLP/JSON spans with
-      <strong>zero OpenTelemetry dependency</strong>. The tree nests four
-      levels — a run root span, an iteration span per loop iteration, a turn
-      span per agent turn, and a child span per tool call beneath its turn —
-      with model output on the turn span and warnings as span events. Drivers
-      that emit no turn detail simply produce a flatter tree (tools hang
-      directly off the iteration).
-    </p>
-    <table>
-      <thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td><code>file</code></td><td><code>loopgen-trace.otlp.json</code></td>
-          <td>Output file; relative paths resolve against the run's base dir.</td></tr>
-        <tr><td><code>serviceName</code></td><td><code>loop-generator</code></td>
-          <td><code>service.name</code> resource attribute on the emitted spans.</td></tr>
-        <tr><td><code>endpoint</code></td><td>—</td>
-          <td>OTLP/HTTP traces URL to POST the spans to, used verbatim (e.g.
-          <code>http://localhost:4318/v1/traces</code>). When omitted, falls back
-          to the standard <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</code> /
-          <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> env vars; no endpoint means
-          file-only.</td></tr>
-        <tr><td><code>headers</code></td><td>—</td>
-          <td>Extra HTTP headers for the export (e.g. an auth token / write key).</td></tr>
-        <tr><td><code>timeoutMs</code></td><td><code>10000</code></td>
-          <td>Abort the export POST after this many ms.</td></tr>
-      </tbody>
-    </table>
-    <p>
-      Because the output is plain OTLP, it lands anywhere OTLP lands: Jaeger,
-      Grafana Tempo, Honeycomb, an agent-trace debugger like Raindrop Workshop,
-      or your own collector. The tool is vendor-neutral by design — bring your
-      own tracing.
-    </p>
+<ul>
+<li><strong>Non-interfering</strong> — hooks are isolated so a broken observer degrades telemetry without ever changing a run's pass/fail outcome.</li>
+<li><strong>Preflighted</strong> — invalid observer options fail before any agent budget is spent.</li>
+<li><strong>Flushed on every exit</strong> — <code>onRunEnd</code> may be async, is awaited before <code>run</code> resolves, and fires on every terminal outcome (not just <code>success</code>).</li>
+<li><strong>Opt-in</strong> — the <code>observability:</code> block is optional; existing specs are unaffected.</li>
+</ul>
 
-    <h2 id="fidelity">Driver event fidelity</h2>
-    <p>
-      Drivers emit whatever their backend exposes and skip what they can't
-      observe — honesty over uniformity. What you'll see per driver today:
-    </p>
-    <table>
-      <thead><tr><th>Driver</th><th>Trajectory detail</th></tr></thead>
-      <tbody>
-        <tr><td><code>claude-agent-sdk</code></td>
-          <td><strong>Fine-grained, live.</strong> Model messages, tool calls and
-          results — each stamped with its agent turn, so the OTLP tree nests
-          run → iteration → turn → tool.</td></tr>
-        <tr><td><code>acp</code></td>
-          <td>Live assistant text, tool calls and completion status within one
-          prompt turn. Fresh sessions can also report USD cost. Context occupancy
-          stays in the raw report and does not count toward token totals.</td></tr>
-        <tr><td><code>codex</code></td>
-          <td>After each invocation, the driver reports turn boundaries, assistant
-          messages, token usage when available and any terminal error.</td></tr>
-        <tr><td><code>github-copilot</code></td>
-          <td>Coarser post-parse trajectory; model output is turn-tagged, so it
-          gets turn spans.</td></tr>
-        <tr><td><code>grok</code></td>
-          <td>Coarse post-parse trajectory + errors; no turn detail, so its
-          spans stay flat on the iteration.</td></tr>
-        <tr><td><code>antigravity</code></td>
-          <td>Final assistant response, reported usage and errors after the CLI exits.
-          The report includes the conversation ID for resuming.</td></tr>
-        <tr><td><code>cursor</code></td>
-          <td>Final assistant response and errors after the CLI exits. Session IDs
-          and usage appear in the report when the selected CLI supplies them.</td></tr>
-        <tr><td><code>opencode</code></td>
-          <td>Coarse post-parse trajectory + errors.</td></tr>
-        <tr><td><code>mock</code></td>
-          <td>No agent events — traces carry the loop-level records only
-          (which is why the offline demo's trace has no tool calls).</td></tr>
-      </tbody>
-    </table>
+<h2 id="jsonl">The <code>jsonl</code> observer</h2>
 
-    <h2 id="custom">Writing an observer</h2>
-    <p>
-      Implement <code>Observer</code>: <code>begin(info)</code> returns a
-      per-run session with any of three optional hooks. Register it like any
-      other plug-in.
-    </p>
-<pre><code><span class="k">import</span> { <span class="k">type</span> Observer, createDefaultRegistries, LoopEngine } <span class="k">from</span> <span class="s">"loop-generator"</span>;
+<p>The offline default. It writes the same JSONL execution trace as <code>--trace</code>, keyed by the engine's run ID so traces correlate directly with <code>LoopReport</code>.</p>
 
-<span class="k">const</span> slack: Observer = {
-  name: <span class="s">"slack"</span>,
+<table>
+<thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>file</code></td><td><code>loopgen-trace.jsonl</code></td><td>Output trace path; relative paths resolve against the run's base directory.</td></tr>
+</tbody>
+</table>
+
+<h2 id="otlp">The <code>otlp</code> observer</h2>
+
+<p>Assembles each run into standard OTLP/JSON spans with <strong>zero OpenTelemetry SDK dependencies</strong>. The span tree nests four levels — <strong>run → iteration → turn → tool call</strong> — attaching model output on turn spans and trust warnings as span events. Drivers without turn detail produce a flatter tree with tool spans directly under the iteration.</p>
+
+<table>
+<thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>file</code></td><td><code>loopgen-trace.otlp.json</code></td><td>Output file; relative paths resolve against the run's base directory.</td></tr>
+<tr><td><code>serviceName</code></td><td><code>loop-generator</code></td><td><code>service.name</code> resource attribute on emitted spans.</td></tr>
+<tr><td><code>endpoint</code></td><td>—</td><td>OTLP/HTTP traces URL to POST spans to verbatim (e.g. <code>http://localhost:4318/v1/traces</code>). Falls back to <code>OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</code> / <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>; omit for file-only export.</td></tr>
+<tr><td><code>headers</code></td><td>—</td><td>Extra HTTP headers for authenticated collectors (e.g. API write keys).</td></tr>
+<tr><td><code>timeoutMs</code></td><td><code>10000</code></td><td>Export HTTP POST timeout in milliseconds.</td></tr>
+</tbody>
+</table>
+
+<p>Because output is standard OTLP, it plugs into Jaeger, Grafana Tempo, Honeycomb, agent-trace debuggers, or any collector you already run.</p>
+
+<h2 id="fidelity">Driver event fidelity</h2>
+
+<p>Drivers emit what their underlying backend exposes and skip what they cannot observe — honesty over artificial uniformity:</p>
+
+<table>
+<thead><tr><th>Driver</th><th>Trajectory detail</th></tr></thead>
+<tbody>
+<tr><td><code>claude-agent-sdk</code></td><td><strong>Fine-grained, live.</strong> Model messages, tool calls, and results stamped with agent turns (full 4-level OTLP tree).</td></tr>
+<tr><td><code>acp</code></td><td>Live assistant text, tool calls, and completion status within one prompt turn; fresh sessions can report USD cost. Context occupancy stays in the raw report and is not added to token totals.</td></tr>
+<tr><td><code>codex</code></td><td>Post-run turn boundaries, assistant messages, token usage when available, and terminal errors.</td></tr>
+<tr><td><code>github-copilot</code></td><td>Coarser post-parse trajectory with turn-tagged model output (produces turn spans).</td></tr>
+<tr><td><code>grok</code></td><td>Coarse post-parse trajectory and errors; flat on the iteration span.</td></tr>
+<tr><td><code>antigravity</code></td><td>Final assistant response, reported usage, and errors after CLI exit, plus conversation ID for resume.</td></tr>
+<tr><td><code>cursor</code></td><td>Final assistant response and errors after CLI exit; session IDs and usage included when supplied by the selected CLI.</td></tr>
+<tr><td><code>opencode</code></td><td>Coarse post-parse trajectory and errors.</td></tr>
+<tr><td><code>mock</code></td><td>Loop-level records only (no agent events or tool calls).</td></tr>
+</tbody>
+</table>
+
+<h2 id="custom">Writing a custom observer</h2>
+
+<p>Implement <code>Observer</code> by returning a per-run session from <code>begin(info)</code> with any combination of <code>onIteration</code>, <code>onAgentEvent</code>, and <code>onRunEnd</code>, then register it on <code>registries.observers</code>:</p>
+
+<pre><code>import { type Observer, createDefaultRegistries, LoopEngine } from &quot;loop-generator&quot;;
+
+const slack: Observer = {
+  name: &quot;slack&quot;,
   begin({ runId, spec, log }) {
-    <span class="k">return</span> {
-      onIteration(report) { <span class="c">/* per-iteration report */</span> },
-      onAgentEvent(event, { iteration }) { <span class="c">/* live trajectory */</span> },
-      <span class="k">async</span> onRunEnd(report) {
-        <span class="c">// awaited by the engine — safe to flush a network export</span>
-        <span class="k">await</span> postToSlack(<span class="s">`${spec.name}: ${report.outcome}`</span>);
+    return {
+      onIteration(report) { /* per-iteration report */ },
+      onAgentEvent(event, { iteration }) { /* live trajectory */ },
+      async onRunEnd(report) {
+        // awaited by the engine — safe to flush network exports
+        await postToSlack(`${spec.name}: ${report.outcome}`);
       },
     };
   },
 };
 
-<span class="k">const</span> registries = createDefaultRegistries();
-registries.observers!.register(slack); <span class="c">// always present from createDefaultRegistries; the field is optional on the type</span>
-<span class="k">const</span> engine = <span class="k">new</span> LoopEngine(registries);</code></pre>
-    <p>
-      Hooks must be side-effect-only and non-throwing; the engine isolates every
-      call regardless. An optional <code>preflight</code> validates options
-      before the run spends anything.
-    </p>
+const registries = createDefaultRegistries();
+registries.observers!.register(slack);
+const engine = new LoopEngine(registries);</code></pre>
 
-    <h2 id="library">Library seams</h2>
-    <p>Embedding the engine instead of running the CLI? Two lower-level seams:</p>
-    <ul>
-      <li><strong><code>RunOptions.onAgentEvent</code></strong> — a direct
-        callback for every driver event, tagged
-        <code>{ runId, iteration }</code>. This is what observers are built
-        on.</li>
-      <li><strong><code>runWithTrace()</code></strong> /
-        <strong><code>createTraceRecorder()</code></strong> — the Stage-1
-        recorder behind <code>--trace</code>, exported with
-        <code>jsonlFileSink</code> and <code>arraySink</code>. It composes with
-        any callbacks you already pass.</li>
-    </ul>
-    <p>
-      The source of truth is the code: <code>src/observers/types.ts</code> (the
-      contract), <code>src/observability/</code> (the trace model),
-      <code>src/drivers/types.ts</code> (<code>AgentEvent</code>).
-    </p>
+<p>Keep hooks side-effect-only and non-throwing (the engine isolates every call regardless). Add an optional <code>preflight</code> method to validate observer options before a run spends tokens.</p>
+
+<h2 id="library">Library seams</h2>
+
+<p>Embedding <code>LoopEngine</code> directly instead of running the CLI? Two lower-level seams are exported from <code>loop-generator</code>:</p>
+
+<ul>
+<li><strong><code>RunOptions.onAgentEvent</code></strong> — direct callback for every driver event, tagged with <code>{ runId, iteration }</code> (the primitive observers build on).</li>
+<li><strong><code>runWithTrace()</code> / <code>createTraceRecorder()</code></strong> — the trace recorder behind <code>--trace</code>, exported alongside <code>jsonlFileSink</code> and <code>arraySink</code> so it composes with your own callbacks.</li>
+</ul>
+
+<p>Code contracts: <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/observers/types.ts"><code>src/observers/types.ts</code></a>, <a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/src/observability"><code>src/observability/</code></a>, and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/drivers/types.ts"><code>src/drivers/types.ts</code></a>.</p>
+
+<h2 id="prepare">Preparation receipts (<code>loopgen prepare</code>)</h2>
+
+<p>Before an implementation run ever starts, <a href="authoring.html#prepare"><code>loopgen prepare</code></a> writes its own audit trail to <code>readiness.json</code> — recording each drafting round's prompt revision, input hash, driver, elapsed time, and which faulty cases escaped or were caught (see the <a href="../examples/prepare-ready.json">scripted two-round example</a>).</p>
+
+<p>By default, preparation allows <strong>2 refinement rounds</strong> after the initial attempt and <strong>5 minutes</strong> overall. If you configure <code>maxCostUsd</code>, missing usage data fails closed rather than spending blind, and hitting the exact cap permits verifying completed work without starting another author call. Implementation and replay evidence are recorded separately when you run <code>loopgen run --report</code>.</p>
   </main>
 </div>
 
 <footer class="site-footer">
   <div class="inner">
-    <span>loop-generator — write the definition of done, any agent does the work, you get the receipt.</span>
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
     <span>
       <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
       <a href="roadmap.html">Roadmap</a> ·
       <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
     </span>

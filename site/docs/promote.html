@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- Generated from docs/promote.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promote counterexamples (loopgen promote) — loop-generator</title>
+<meta name="description" content="Turn falsified adversarial counterexamples into permanent guarded regression checks with loopgen promote.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#options">Options</a>
+    <a href="#exit-codes">Exit codes</a>
+    <a href="#layout-and-the-new-check">Layout and the new check</a>
+    <a href="#library">Library</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Promote counterexamples (<code>loopgen promote</code>)</h1>
+
+<p class="lead"><code>loopgen promote</code> turns a falsified <a href="adversarial-falsification.html">adversarial counterexample</a> into a permanent regression file. Pass <code>--spec</code> to also append a guarded <code>command</code> evaluator to a <code>.loop.yaml</code>.</p>
+
+<p>It reads either a saved run report (<code>loopgen run --report</code>) or a challenge packet (<code>.loopgen/challenge.json</code>). A round is promotable when <code>status</code> is <code>falsified</code> and <code>artifacts</code> is non-empty.</p>
+
+<pre><code>loopgen promote run.report.json --spec task.loop.yaml
+loopgen promote .loopgen/challenge.json --round 0 --name abs-sum --dry-run --json</code></pre>
+
+<h2 id="options">Options</h2>
+
+<table>
+<thead><tr><th>Flag</th><th>Default</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>--to &lt;dir&gt;</code></td><td><code>test/promoted</code></td><td>Directory that receives promoted files</td></tr>
+<tr><td><code>--round &lt;n&gt;</code></td><td>all promotable rounds</td><td>Promote only falsified round <code>n</code></td></tr>
+<tr><td><code>--spec &lt;file&gt;</code></td><td>none</td><td>Append or replace a guarded command evaluator</td></tr>
+<tr><td><code>--name &lt;slug&gt;</code></td><td>sanitized <code>report.spec</code></td><td>Prefix of the destination directory and alias</td></tr>
+<tr><td><code>--force</code></td><td>off</td><td>Overwrite destination files and replace an existing alias</td></tr>
+<tr><td><code>--dry-run</code></td><td>off</td><td>Print the plan; create nothing and write nothing</td></tr>
+<tr><td><code>--json</code></td><td>off</td><td>Print a <code>PromotionReport</code> JSON document on stdout</td></tr>
+</tbody>
+</table>
+
+<h2 id="exit-codes">Exit codes</h2>
+
+<table>
+<thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Promoted, or a dry run found no conflicts</td></tr>
+<tr><td>1</td><td>A destination file or evaluator alias already exists. Nothing was written. Re-run with <code>--force</code>.</td></tr>
+<tr><td>2</td><td>Invalid input or I/O failure: missing or corrupt JSON, no promotable round, unknown or non-falsified <code>--round</code>, unsafe artifact path, invalid <code>--spec</code>, or a write error</td></tr>
+</tbody>
+</table>
+
+<p>Conflicts are checked before any write. A failed write removes files that same call created and restores bytes it overwrote. The spec is replaced only after those files succeed, via a temp file in the same directory and <code>rename</code>.</p>
+
+<p>Errors go to stderr. <code>--json</code> writes only the report to stdout.</p>
+
+<h2 id="layout-and-the-new-check">Layout and the new check</h2>
+
+<p>The slug is <code>name</code>, or else <code>report.spec</code>, sanitized to lowercase <code>[a-z0-9-]+</code> (invalid characters collapse to <code>-</code>, edge dashes are trimmed, empty becomes <code>promoted</code>).</p>
+
+<p>For each artifact, a leading <code>.loopgen/challenges/</code> or <code>.loopgen/</code> prefix is removed. The file is written to:</p>
+
+<pre><code>&lt;to&gt;/&lt;slug&gt;-round-&lt;r&gt;/&lt;subpath&gt;</code></pre>
+
+<p>Artifact paths must be clean workspace-relative paths (<code>isCleanWorkspaceRelativePath</code>): no <code>..</code>, no absolute path, no empty segments. Unsafe paths fail with exit 2 and create nothing.</p>
+
+<p>With <code>--spec</code>, each promoted round adds:</p>
+
+<pre><code>- <span class="k">uses:</span> command
+  <span class="k">as:</span> promoted-&lt;slug&gt;-r&lt;r&gt;
+  <span class="k">options:</span>
+    <span class="k">command:</span> &lt;round command with each artifact path rewritten&gt;
+    <span class="k">timeoutMs:</span> &lt;round.timeoutMs&gt;
+  <span class="k">guard:</span>
+    - &lt;workspace-relative promoted path&gt;</code></pre>
+
+<p>Paths in <code>command</code> and <code>guard</code> are relative to the spec workspace (<code>workspace.dir</code>). <code>--to</code> must land inside that workspace. <code>--force</code> replaces an evaluator with the same <code>as</code>; otherwise an alias collision is exit 1.</p>
+
+<h2 id="library">Library</h2>
+
+<pre><code>import {
+  loadPromotableReport,
+  planPromotion,
+  applyPromotion,
+  promoteFromReportFile,
+} from &quot;loop-generator&quot;;
+
+const report = promoteFromReportFile(&quot;run.report.json&quot;, {
+  to: &quot;test/promoted&quot;,
+  specFile: &quot;task.loop.yaml&quot;,
+  dryRun: true,
+});</code></pre>
+
+<ul>
+<li><code>loadPromotableReport(file)</code> validates the JSON with Zod and rejects unsafe artifact paths (<code>PromotionInputError</code>).</li>
+<li><code>planPromotion(report, options)</code> chooses files and evaluators without writing.</li>
+<li><code>applyPromotion(plan, options)</code> checks conflicts (<code>PromotionConflictError</code>), honors <code>dryRun</code>, and writes.</li>
+<li><code>promoteFromReportFile(file, options)</code> runs all three.</li>
+</ul>
+
+<p><code>PromotionReport</code> is <code>{ source, dryRun, promotedRounds, files, evaluators, specUpdated }</code>.</p>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

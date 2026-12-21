@@ -47,6 +47,10 @@ The summary generator omits local paths and run IDs. The
 | `npm run test:acceptance` | Build and test the CLI end to end. |
 | `npm run coverage` | Check 85% coverage for lines, functions and statements and 80% for branches. |
 | `npm run mutation` | Run Stryker with a 70% mutation score threshold. |
+| `npm run docs:check` | Verify generated `site/docs/*.html` pages and synced assets match `docs/*.md`. |
+
+For documentation changes, edit the canonical Markdown files under `docs/` (internal
+plans live under `docs/plans/`) and regenerate `site/docs/*.html` with `npm run docs:build`.
 
 For workshop changes, follow the [course setup](./course/README.md).
 The workshop has its own dependencies, tests and production build.
