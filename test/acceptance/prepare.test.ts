@@ -29,6 +29,11 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
+it("reports the packed package version when run outside the repository", () => {
+  const { version } = JSON.parse(read(path.join(pkg, "package.json")));
+  expect(cli(["--version"]).trim()).toBe(version);
+});
+
 it("packages the license and a fresh offline demo without local run state", () => {
   expect(read(path.join(pkg, "LICENSE"))).toContain("MIT License");
   const demo = path.join(pkg, "examples/building-blocks");

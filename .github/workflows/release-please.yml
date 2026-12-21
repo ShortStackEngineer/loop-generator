@@ -37,6 +37,13 @@ jobs:
       - uses: googleapis/release-please-action@v4
         id: release
 
+      - name: Link to checks awaiting maintainer approval
+        if: ${{ steps.release.outputs.pr }}
+        env:
+          PR_NUMBER: ${{ fromJSON(steps.release.outputs.pr).number }}
+        run: |
+          echo "Review [release PR #$PR_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR_NUMBER) and select **Approve workflows to run** if prompted. Wait for CI and PR title checks before merging." >> "$GITHUB_STEP_SUMMARY"
+
       # Everything below runs only on the push that actually created a release.
       - uses: actions/checkout@v4
         if: ${{ steps.release.outputs.release_created }}
@@ -55,6 +62,18 @@ jobs:
         run: npm test
       - if: ${{ steps.release.outputs.release_created }}
         run: npm run build
+      - name: Verify release versions before packing
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          manifest=$(node -p "require('./.release-please-manifest.json')['.']")
+          cli=$(node dist/cli/index.js --version)
+          echo "Tag $TAG, package $version, manifest $manifest, CLI $cli"
+          test "$TAG" = "v$version"
+          test "$manifest" = "$version"
+          test "$cli" = "$version"
       - name: Pack tarball
         if: ${{ steps.release.outputs.release_created }}
         id: pack

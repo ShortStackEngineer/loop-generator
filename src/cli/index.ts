@@ -2,6 +2,7 @@
 import { registerPrepare } from "./prepare";
 import { registerWorkflow } from "./workflow";
 import { Command } from "commander";
+import packageJson from "../../package.json";
 import { registerGenerate } from "./generate";
 import { registerRun } from "./run";
 import { registerPromote } from "./promote";
@@ -18,7 +19,7 @@ const program = new Command();
 program
   .name("loopgen")
   .description("Write the definition of done; any agent does the work; you get a report you can review.")
-  .version("0.1.0");
+  .version(packageJson.version);
 
 registerWorkflow(program);
 registerPrepare(program);
