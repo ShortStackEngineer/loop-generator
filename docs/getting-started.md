@@ -37,6 +37,8 @@ npm run loopgen -- review calendar.loop.report.json
 2. **`run`** works in a temporary copy. The first fix ignores replies for other days. The tests pass, but the [challenger](./adversarial-falsification.md) switches **Monday → Tuesday → Monday**. Both Monday replies match the selected day. The older one arrives last and reopens a booked 11 AM slot. That's the failure behind `adversarial challenge: falsified`.
 3. **`review`** shows the result after the agent gives each request its own ID. The original failing case passes and a second challenge finds no new failure (`survived (2 rounds)`). Look for `Replay checks: calendar ✓` to confirm the tests also pass on a fresh copy.
 
+Look for `worker: mock (scripted), challenger: mock (scripted)` in the summary. The JSON report and the workspace's `.loopgen/challenge.json` record the configured roles under `drivers`, even if a run stops before either driver starts. Older reports may omit this field.
+
 Inspect `challenge.rounds[0].feedback` in the report to see the stale reply change the free hours from `[12]` to `[11, 12]`. The original example stays unchanged. A content-hash warning is expected because the fixture has no `.git` directory.
 
 Optionally, preview where [`promote`](./promote.md) would save the failing case as a regression test. This dry run writes no files.
@@ -48,7 +50,15 @@ npm run loopgen -- promote calendar.loop.report.json --dry-run --to examples/cal
 > [!NOTE]
 > Want an even smaller smoke test? Run `npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml`. Run it a second time and watch it fail immediately with `baseline-vacuous` after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with `rm -rf examples/building-blocks/.workspace`.
 
-To start a supervised loop in your own repo, scaffold a contract draft with `loopgen init path/to/project` (see the [delegation guide](./delegation.md)) or generate a spec interactively with `loopgen generate -i --verify` (see [Authoring a loop](./authoring-loops.md)).
+### Try a supervised loop in your project
+
+From the Loop Generator checkout, replace `path/to/project` with your project root.
+
+```bash
+npm run loopgen -- init path/to/project
+```
+
+This creates a supervised draft in `loop-contract/`. [Implement the check and fill in the working and broken examples](./delegation.md#design-the-check) before running `verify`. If you only need a YAML template for an existing test suite, see [`generate --workspace`](./authoring-loops.md#4-generate-the-skeleton-then-edit).
 
 <!-- id: concepts -->
 ## Core concepts

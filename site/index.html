@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>loop-generator — a definition-of-done engine for coding agents</title>
-<meta name="description" content="A definition-of-done engine for coding agents. Test your checks first, let any coding agent work inside a guarded workspace, challenge the passing result to find what your tests missed, and keep caught bugs as permanent tests.">
+<meta name="description" content="Check a coding agent’s fix against a real failure. Try the browser workshop or watch a scripted challenger catch a calendar bug that passed the tests.">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -26,441 +26,113 @@
   </div>
 </header>
 
-<!-- ============ HERO ============ -->
+<main>
 <section class="hero">
   <div class="wrap">
-    <div class="kicker">A definition-of-done engine for coding agents</div>
-    <h1>Delegate a coding task.<br><span class="green">Accept the receipt, not the agent's word.</span></h1>
+    <div class="kicker">Loop Generator</div>
+    <h1>Your coding agent says it's done. <br><span class="green">How do you know?</span></h1>
     <p class="lead">
-      Write the checks that define done. Prove they catch broken code before a
-      token is spent, let any coding agent work toward green while your tests
-      stay protected, and challenge the result to find what your tests missed.
+      Define what a fix must do. Check that your tests catch the bug, let your
+      coding agent try a fix, and review the changes. A second agent can
+      challenge a passing fix with a new test.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="docs/getting-started.html">Get started</a>
-      <a class="btn ghost" href="course/">Try the interactive workshop</a>
+      <a class="btn primary" href="course/">Try the interactive workshop</a>
+      <a class="btn ghost" href="docs/getting-started.html#delegate">Run the offline demo</a>
     </div>
-    <div class="hero-media">
-      <img src="assets/calendar-demo.gif" width="1200" height="560" alt="A late Monday reply reopens a booked 11 AM slot. The challenger catches the race and the fix keeps 11 AM booked on replay.">
-    </div>
-    <pre><code><span class="c"># offline calendar demo — no API key needed</span>
-$ npm run loopgen -- verify examples/calendar/calendar.loop.yaml
-$ npm run loopgen -- run examples/calendar/calendar.loop.yaml --report calendar.loop.report.json
-$ npm run loopgen -- review calendar.loop.report.json</code></pre>
-    <p class="hero-caption">
-      The tests pass. Then a second agent switches Monday → Tuesday → Monday.
-      A stale reply makes a booked 11 AM slot look free again. The coding
-      agent gives each request its own ID. On replay, 11 AM stays booked.
-      <a href="docs/getting-started.html#delegate">Follow the calendar demo</a>.
-    </p>
+    <p class="hero-caption">The workshop runs in your browser. No install or API key required.</p>
+    <figure style="margin:0">
+      <div class="hero-media">
+        <img src="assets/calendar-demo.gif" width="1200" height="560" alt="A late Monday reply reopens a booked 11 AM slot. The challenger catches the race and the fix keeps 11 AM booked on replay.">
+      </div>
+      <figcaption class="hero-caption">
+        <strong>Scripted demo.</strong> The first fix passes the tests. Then the challenger
+        switches Monday → Tuesday → Monday. A late reply makes a booked slot look free again.
+      </figcaption>
+    </figure>
   </div>
 </section>
 
-<!-- ============ THREE DOORS ============ -->
 <section class="alt">
   <div class="wrap">
-    <div class="kicker">Start where you are</div>
-    <h2>Three ways in</h2>
+    <div class="kicker">Inside the calendar demo</div>
+    <h2>Why did a passing fix need another attempt?</h2>
     <div class="grid cols-3">
       <div class="card">
-        <span class="mono-tag">Platform &amp; senior engineers</span>
-        <h3>Run it where nobody is watching</h3>
-        <p>Overnight, in CI, or across a fleet. Every run ends in a structured
-        report with an explicit outcome, per-iteration diffs, clean-copy
-        re-check and challenge results — plus a step-by-step tool log as JSONL
-        or standard OTLP spans.</p>
-        <p style="margin-top:0.6rem"><a href="docs/trust.html">Why the green is earned →</a><br><a href="docs/observing.html">Observing runs →</a><br><a href="docs/essays-so-what.html">So you put an agent in a while loop →</a></p>
+        <h3>1. Reproduce the bug</h3>
+        <p>The calendar shows Monday's slots on Tuesday. Before the agent edits
+        anything, Loop Generator confirms the test catches that mistake and
+        accepts a working calendar.</p>
+        <a href="docs/check-validation.html">Test your checks →</a>
       </div>
       <div class="card">
-        <span class="mono-tag">Solo builders</span>
-        <h3>Describe the app. Wake up to one that works.</h3>
-        <p>Cut a product into small vertical slices a check can observe, give
-        each its own red-then-green checks, and run the whole dependency graph
-        as one batch — using hosted frontier models or a local model through
-        OpenCode.</p>
-        <p style="margin-top:0.6rem"><a href="docs/authoring.html#skills">From one loop to an app →</a><br><a href="docs/drivers.html#local-models">Run it on a local model →</a></p>
+        <h3>2. Find the missing case</h3>
+        <p>The first fix ignores replies for other days. But two Monday replies
+        can arrive out of order. The challenger writes a test that shows 11 AM
+        reopening after someone books it.</p>
+        <a href="docs/adversarial-falsification.html">Challenge a fix →</a>
       </div>
       <div class="card">
-        <span class="mono-tag">Engineering leaders</span>
-        <h3>Agent work you can review, audit, and budget</h3>
-        <p>The loop is a versioned file your team code-reviews, not a bash
-        script on someone's laptop. Spend is capped per run, edits are scoped by
-        how much control you want to grant, and the report is an artifact you
-        can keep — the difference between a party trick and a process.</p>
-        <p style="margin-top:0.6rem"><a href="docs/essays-leaders.html">What should a leader actually do about agent loops? →</a></p>
+        <h3>3. Replay the fix</h3>
+        <p>The agent gives each request an ID. Now the latest request wins and
+        11 AM stays booked. The report includes the failing case, so you can
+        keep it as a regression test.</p>
+        <a href="docs/promote.html">Save the test →</a>
       </div>
     </div>
+    <p>Both agents follow scripts. This shows how the loop handles a missed bug.
+      <a href="docs/roadmap.html#tier1">See how we plan to measure results with real agents →</a>
+    </p>
   </div>
 </section>
 
-<!-- ============ HOW IT WORKS ============ -->
 <section>
   <div class="wrap">
-    <div class="kicker">How it works</div>
-    <h2>The checks are the contract</h2>
-    <p class="lead narrow" style="margin:0">
-      One <code>.loop.yaml</code> declares the task, how much control the agent
-      gets, which files it may touch, and the checks that start red and turn
-      green only when the requirement holds. Most coding agents stop when the
-      tests pass — <code>loop-generator</code> tests your checks up front,
-      protects them while the agent works, and challenges the passing result.
-    </p>
-    <div class="flow">
-      <div class="node hot"><strong>1. Test checks</strong><span>lint + fixtures + RED</span></div>
-      <div class="arrow">→</div>
-      <div class="node"><strong>2. Drive agent</strong><span>any backend</span></div>
-      <div class="arrow">→</div>
-      <div class="node hot"><strong>3. Protect</strong><span>diff + test guards</span></div>
-      <div class="arrow">→</div>
-      <div class="node hot"><strong>4. Challenge</strong><span>find missed bugs</span></div>
-      <div class="arrow">→</div>
-      <div class="node"><strong>5. Keep</strong><span>review + save tests</span></div>
+    <div class="kicker">In your repository</div>
+    <h2>Start with one failing test</h2>
+    <p class="lead narrow">Pick a bug you can reproduce. From a
+      <a href="docs/getting-started.html#install">Loop Generator checkout</a>,
+      point the setup command at your project.</p>
+    <pre><code>npm run loopgen -- init path/to/project</code></pre>
+    <p class="narrow">You get a supervised draft in <code>loop-contract/</code>.
+      Add your assertion and working and broken examples. Verify the starting
+      failure, then review the files the agent can change before you run it.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="docs/delegation.html#design-the-check">Set up a supervised run</a>
+      <a class="btn ghost" href="docs/drivers.html">Choose your agent</a>
     </div>
-    <div class="grid cols-3" style="margin-top:2.2rem">
-      <div class="card">
-        <h3>Test your checks first</h3>
-        <p><code>loopgen verify</code> and
-        <a href="docs/check-validation.html"><code>validate-checks</code></a>
-        lint the spec, run your checks against a known-good example and broken
-        ones, and confirm they start red — catching weak checks before spending
-        a single agent turn.</p>
-      </div>
-      <div class="card">
-        <h3>Choose how much control to give</h3>
-        <p>Pick <a href="docs/delegation.html#choose-a-profile"><code>explore</code>,
-        <code>supervised</code>, or <code>autonomous</code></a>. Limit edits to
-        specific paths, cap spend and iterations, stop runs that get stuck or go
-        in circles, and re-run checks on a clean copy of your project.</p>
-      </div>
-      <div class="card">
-        <h3>Challenge the fix — keep the test</h3>
-        <p>Passing tests are a good start. Add a
-        <a href="docs/adversarial-falsification.html"><code>challenge:</code></a>
-        block so a second agent tries to find a reproducible bug your tests
-        missed. If it breaks the fix, you can give the original agent another
-        chance (<code>onFalsified: retry</code>) and save the failing case as a
-        permanent regression test with
-        <a href="docs/promote.html"><code>loopgen promote</code></a>.</p>
-      </div>
-    </div>
+    <aside class="callout warn">
+      <strong>Before an unattended run</strong>
+      <p>Supervised runs edit your working directory. Autonomous runs use a project copy.
+      A copy is not a sandbox. Commands retain your OS permissions and network access.
+      Timeouts depend on driver cooperation, and one turn can exceed a spending limit.
+      <a href="docs/trust.html#boundary">Review the execution limits →</a></p>
+    </aside>
   </div>
 </section>
 
-<!-- ============ WHY THE GREEN IS EARNED ============ -->
 <section class="alt">
   <div class="wrap">
-    <div class="kicker">Why the green is earned</div>
-    <h2>What the report can tell you</h2>
-    <p class="lead narrow" style="margin:0 0 0.6rem">
-      Reward hacking isn't hypothetical — frontier coding models have been
-      <a href="https://www.anthropic.com/research/emergent-misalignment-reward-hacking">caught
-      special-casing tests, hard-coding expected values, and editing the very
-      test files that grade them</a>. Most loop runners take the agent's word
-      for it. This one treats every green as a claim to be verified — and puts
-      every check and caveat in the report.
-    </p>
-    <div class="threat">
-      <div class="card">
-        <h3>Real files changed</h3>
-        <p>Every turn is diffed with build and runtime artifacts excluded
-        (Git diff, with a content-hash walk fallback for non-Git folders). A
-        green run that changed no source files is flagged instead of
-        celebrated.</p>
-        <span class="verdict">Always on → warning on a green run</span>
-      </div>
-      <div class="card">
-        <h3>Confirm the checks start red</h3>
-        <p>Your checks run once before turn one. Already passing? Then there is
-        nothing left for the agent to earn, and zero agent tokens are spent
-        finding out.</p>
-        <span class="verdict">Default (<code>baseline: strict</code>) → fails <code class="bad">baseline-vacuous</code></span>
-      </div>
-      <div class="card">
-        <h3>Protect your tests</h3>
-        <p>Watched test files — detected from commands plus explicit
-        <code>guard:</code> paths and check fixtures — are hash-verified across
-        every turn so the agent can't weaken its own grading.</p>
-        <span class="verdict">Default (<code>evaluatorGuard: error</code>) → fails <code class="bad">evaluator-tampered</code></span>
-      </div>
-      <div class="card">
-        <h3>Protect your spec</h3>
-        <p>The <code>.loop.yaml</code> is excluded from the work diff and
-        hash-watched whenever it lives in the workspace. Editing its own
-        contract mid-run fails the run immediately.</p>
-        <span class="verdict">Default (<code>specGuard: error</code>) → fails <code class="bad">spec-tampered</code></span>
-      </div>
-      <div class="card">
-        <h3>Challenge a passing run</h3>
-        <p>In <code>autonomous</code> mode, checks re-run on a clean copy of the
-        project. With <code>challenge:</code> enabled, a challenger agent tries
-        to write a failing test case your suite missed — prose opinions never
-        count.</p>
-        <span class="verdict">Opt-in (<code>challenge:</code>) → <code class="bad">falsified</code> if a failure is found</span>
-      </div>
-      <div class="card">
-        <h3>Stop spend, stalls, and loops</h3>
-        <p><code>maxCostUsd</code>, <code>maxTokens</code>, and loop detection
-        stop runs that get stuck or go in circles. In <code>autonomous</code>
-        mode, crossing budget fails closed even on a passing turn.</p>
-        <span class="verdict">Configurable → stops <code class="bad">budget-exceeded</code> / <code class="bad">stalled</code></span>
-      </div>
-    </div>
-    <div class="grid cols-2" style="align-items:start; margin-top:1.8rem">
-      <div class="card">
-        <h3>Explicit, honest outcomes</h3>
-        <p class="outcome-list">
-          <span class="oc good"><code>success</code></span> · <span class="oc good"><code>ready</code></span><br>
-          <span class="oc bad"><code>spec-tampered</code></span> · <span class="oc bad"><code>evaluator-tampered</code></span> · <span class="oc bad"><code>falsified</code></span><br>
-          <span class="oc bad"><code>baseline-vacuous</code></span> · <span class="oc bad"><code>invalid-baseline</code></span><br>
-          <span class="oc warn"><code>needs-review</code></span> · <span class="oc warn"><code>verification-inconclusive</code></span> · <span class="oc warn"><code>blocked</code></span><br>
-          <span class="oc warn"><code>stalled</code></span> · <span class="oc warn"><code>oscillating</code></span> · <span class="oc warn"><code>budget-exceeded</code></span> · <span class="oc warn"><code>max-iterations</code></span><br>
-          <span class="oc warn"><code>preflight-failed</code></span> · <span class="oc warn"><code>environment-error</code></span> · <span class="oc warn"><code>aborted</code></span> · <span class="oc warn"><code>error</code></span>
-        </p>
-        <p>All 18 outcomes come from checks, guards, and clean-copy re-runs —
-        never the agent's prose self-report. <a href="docs/debugging.html#classify">Outcome reference →</a></p>
-      </div>
-      <div class="card">
-        <h3>Catch bad specs before spending a token</h3>
-        <p><code>loopgen lint</code> catches misconfigurations that fake results
-        upstream — self-fulfilling smoke tests, compounded workspace paths,
-        missing local binaries, destructive database checks — in milliseconds.
-        When you want to see every tool call inside a turn, <code>--trace</code>
-        writes a step-by-step log.</p>
-        <p style="margin-top:0.6rem"><a href="docs/trust.html">Guards, profiles, and lint rules →</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ FROM ONE LOOP TO AN APP ============ -->
-<section>
-  <div class="wrap">
-    <div class="kicker">From one loop to a whole app</div>
-    <h2>The same discipline, at the size of a product</h2>
-    <p class="lead narrow" style="margin:0">
-      One loop delivers one checkable outcome. An application is a graph of
-      them. Cut it into the smallest slices a check can observe, order them by
-      what each needs built first, give every slice its own red checks, and run
-      the graph as a <code>.batch.yaml</code> — dependency-ordered, concurrency
-      capped, never two loops in one workspace at once.
-    </p>
-    <div class="grid cols-2" style="align-items:start">
-      <div class="card">
-        <h3>Start with a conversation</h3>
-        <p>Use the in-repo <code>create-loop</code> skill (plus
-        <code>frame-app</code>, <code>frame-checks</code>,
-        <code>author-loop</code>, and <code>debug-loop</code>) to turn a goal
-        into a reviewed spec, acceptance checks, and starting failure evidence
-        before authorizing a run.</p>
-        <p style="margin-top:0.6rem"><a href="docs/authoring.html#skills">Agent-assisted authoring →</a></p>
-      </div>
-      <div class="card">
-        <h3>Run end to end</h3>
-        <p>A ten-slice leadership-coaching portal — sign-in, clients, surveys,
-        notes, and a role-separated client portal — built from a plan, ten check
-        files, and one batch manifest. Result: 10/10 trustworthy greens with
-        checks proven red up front and test guards armed, about $1.77 and nine
-        minutes of agent time. The write-up also records what the experiment
-        <em>didn't</em> prove.</p>
-        <p style="margin-top:0.6rem"><a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/test-runs/leadership-coaching-portal-v2">Read the run →</a></p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ THE SPEC ============ -->
-<section class="alt">
-  <div class="wrap">
-    <div class="kicker">The spec</div>
-    <h2>The whole contract in one file</h2>
-    <p class="lead narrow" style="margin:0">
-      Version it, review it, reuse it. Start with <code>loopgen init</code>,
-      <code>loopgen generate -i</code>, or the <code>create-loop</code> skill —
-      then confirm the checks start red with <code>loopgen verify</code>.
-    </p>
-    <pre style="margin-top:1.8rem"><code><span class="k">name:</span> add-retry-to-fetchUser
-<span class="k">profile:</span> supervised
-<span class="k">task:</span>
-  <span class="k">type:</span> function
-<span class="k">workspace:</span>
-  <span class="k">dir:</span> ./target
-<span class="k">requirements:</span> <span class="s">|
-  Add exponential backoff (max 3 retries) to fetchUser(). Keep the signature.</span>
-<span class="k">driver:</span>
-  <span class="k">uses:</span> claude-agent-sdk
-<span class="k">evaluators:</span>
-  - <span class="k">uses:</span> command
-    <span class="k">as:</span> tests
-    <span class="k">guard:</span> [test, package.json]
-    <span class="k">expectedFailure:</span> <span class="s">expected delays 100,200,400</span>
-    <span class="k">options:</span> { command: npm test }
-  - <span class="k">uses:</span> command
-    <span class="k">as:</span> typecheck
-    <span class="k">options:</span> { command: npx tsc --noEmit }
-<span class="k">success:</span>
-  <span class="k">type:</span> all-pass
-<span class="k">limits:</span>
-  <span class="k">maxIterations:</span> 6
-  <span class="k">baseline:</span> strict      <span class="c"># fail fast if the checks already pass</span>
-  <span class="k">specGuard:</span> error      <span class="c"># editing the spec fails the run</span>
-  <span class="k">evaluatorGuard:</span> error <span class="c"># editing watched test files fails the run</span>
-  <span class="k">maxCostUsd:</span> 5.0
-<span class="k">observability:</span>
-  <span class="k">observers:</span>
-    - <span class="k">uses:</span> otlp           <span class="c"># stream the run as spans to any OTLP collector</span>
-      <span class="k">options:</span> { endpoint: http://localhost:4318/v1/traces }</code></pre>
-    <p style="color:var(--ink-soft); font-size:0.95rem">
-      List explicit <code>guard:</code> paths for bare test runners like <code>npm test</code>, and check what is protected with <code>loopgen verify</code>.
-    </p>
-  </div>
-</section>
-
-<!-- ============ ANY AGENT ============ -->
-<section>
-  <div class="wrap">
-    <div class="kicker">Any agent</div>
-    <h2>The harness isn't sold by the agent's vendor</h2>
-    <div class="grid cols-3">
-      <div class="card">
-        <span class="mono-tag">AgentDriver</span>
-        <h3>One interface, nine built-in backends</h3>
-        <p><code>claude-agent-sdk</code>, <code>codex</code>,
-        <code>grok</code>, <code>github-copilot</code>, <code>cursor</code>,
-        <code>antigravity</code>, <code>acp</code>, <code>opencode</code> (LM
-        Studio &amp; Ollama local models), and offline <code>mock</code>. Swap
-        with <code>--driver</code>; the contract doesn't change.</p>
-        <p style="margin-top:0.6rem"><a href="docs/drivers.html">Driver setup guide →</a></p>
-      </div>
-      <div class="card">
-        <span class="mono-tag">Checks (Evaluator)</span>
-        <h3>Checks that can say no</h3>
-        <p><code>command</code> covers anything with a CLI and an exit code —
-        tests, linters, type checkers, builds. <code>experiment</code> compares
-        a numeric metric against thresholds or baselines. Or register your own
-        in ~15 lines.</p>
-      </div>
-      <div class="card">
-        <span class="mono-tag">Conformance</span>
-        <h3>Even the drivers are audited</h3>
-        <p>Adding a backend? <code>loopgen verify-driver</code> runs it against
-        a behavioral contract — reports a name, edits files, applies feedback,
-        handles aborts — before it is trusted inside a loop.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ============ HONESTY ============ -->
-<section class="alt">
-  <div class="wrap">
-    <div class="kicker">Straight talk</div>
-    <h2>Where this pays off — and where it can't</h2>
+    <div class="kicker">Further reading</div>
+    <h2>What can you learn from a run?</h2>
     <div class="grid cols-2">
       <div class="card">
-        <h3><span class="pill green">GOOD FIT</span>&nbsp; Mechanically checkable work</h3>
-        <p>Overnight and CI runs nobody is watching. A failing test that encodes
-        the new behavior. A metric to move: p95 under X&nbsp;ms, coverage ≥ 90%,
-        bundle under Y&nbsp;KB. Repo-wide remediation against a concrete check.
-        Fleets of agents whose word you'd rather not take.</p>
+        <h3>Read a real project report</h3>
+        <p>An agent built a coaching portal in ten slices. Each passed in one
+        attempt, so the experiment left open whether repeated feedback helps.</p>
+        <a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/test-runs/leadership-coaching-portal-v2">Read the experiment →</a>
       </div>
       <div class="card">
-        <h3><span class="pill red">POOR FIT</span>&nbsp; Judgment-heavy work</h3>
-        <p>"Improve the architecture." "Make the UI delightful." No exit-zero
-        definition of done means the loop can only tell you the checks were the
-        wrong contract. A passing check doesn't make subjective work good.</p>
+        <h3>Decide whether a loop fits</h3>
+        <p>A passing test can check the wrong behavior. You still decide
+        which cases are missing and whether to accept the patch.</p>
+        <a href="docs/essays-so-what.html">For developers →</a> ·
+        <a href="docs/essays-leaders.html">For engineering leaders →</a>
       </div>
     </div>
-    <p style="max-width:820px; color:var(--ink-soft)">
-      And honesty about the guards themselves: they make weak checks, gamed
-      metrics, and context drift <em>visible</em> — they don't eliminate them.
-      Project copies isolate file edits, not host permissions.
-      <a href="docs/trust.html#boundary">Read the trust boundary →</a>
-    </p>
   </div>
 </section>
-
-<!-- ============ EXTEND / LIBRARY ============ -->
-<section>
-  <div class="wrap">
-    <div class="kicker">Extending it</div>
-    <h2>Four plug-in points. Zero engine edits.</h2>
-    <p class="lead narrow" style="margin:0">
-      Drivers, evaluators (checks), task types, and observers are typed
-      registries — register your own and pass them in. The engine, and its
-      guards, never change.
-    </p>
-    <div class="grid cols-2" style="align-items:start">
-      <pre style="margin:1.8rem 0 0"><code><span class="c">// a custom check (Evaluator), complete</span>
-<span class="k">import</span> { <span class="k">type</span> Evaluator } <span class="k">from</span> <span class="s">"loop-generator"</span>;
-
-<span class="k">export const</span> coverage: Evaluator = {
-  type: <span class="s">"coverage"</span>,
-  <span class="k">async</span> evaluate(ctx) {
-    <span class="k">const</span> pct = <span class="k">await</span> measure(ctx.workdir);
-    <span class="k">return</span> {
-      passed: pct >= 0.9,
-      score: pct,
-      feedback: <span class="s">`coverage ${(pct*100).toFixed(1)}% (need ≥ 90%)`</span>,
-    };
-  },
-};</code></pre>
-      <pre style="margin:1.8rem 0 0"><code><span class="c">// a custom observer: ship the evidence anywhere</span>
-<span class="k">import</span> { <span class="k">type</span> Observer } <span class="k">from</span> <span class="s">"loop-generator"</span>;
-
-<span class="k">export const</span> slackObserver: Observer = {
-  name: <span class="s">"slack"</span>,
-  begin({ runId, spec }) {
-    <span class="k">return</span> {
-      onRunEnd: (report) =>
-        postToSlack(
-          <span class="s">`${spec.name}: ${report.outcome} `</span> +
-          <span class="s">`in ${report.iterations.length} iterations`</span>,
-        ),
-    };
-  },
-};</code></pre>
-    </div>
-    <p style="color:var(--ink-soft); font-size:0.95rem; margin-top:1.4rem">
-      Embedding it? The engine is a library too —
-      <code>new LoopEngine(createDefaultRegistries())</code>, with an
-      <code>onAgentEvent</code> callback for streaming the step-by-step tool log
-      yourself.
-    </p>
-  </div>
-</section>
-
-<!-- ============ LEARN IT ============ -->
-<section class="alt">
-  <div class="wrap">
-    <div class="kicker">Learn it</div>
-    <h2>Catch the bug that passes the test</h2>
-    <p class="lead narrow" style="margin:0">
-      A client retries three times. The test passes. But the wait never
-      increases. Build a better check, try to fool it, and learn when to stop a
-      stuck agent. Eight browser exercises take about 35 minutes and end with a
-      downloadable loop project — no installation or API key required.
-    </p>
-    <div class="cta-row" style="margin-top:1.4rem">
-      <a class="btn primary" href="course/">Take the workshop</a>
-    </div>
-  </div>
-</section>
-
-<!-- ============ FINAL CTA ============ -->
-<section style="text-align:center">
-  <div class="wrap">
-    <h2>Green is a claim. Get the receipt.</h2>
-    <p class="lead" style="max-width:48ch; margin-left:auto; margin-right:auto">
-      Write the checks once. Let any agent work toward them. Challenge the
-      result, keep every caught bug as a test, and trust the report because it
-      shows the work — not because the agent said so.
-    </p>
-    <div class="cta-row" style="justify-content:center">
-      <a class="btn primary" href="docs/getting-started.html">Read the docs</a>
-      <a class="btn ghost" href="https://github.com/ShortStackEngineer/loop-generator">Star on GitHub</a>
-    </div>
-  </div>
-</section>
+</main>
 
 <footer class="site-footer">
   <div class="inner">

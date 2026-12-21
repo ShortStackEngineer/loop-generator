@@ -132,6 +132,15 @@ describe("post-green adversarial falsification CLI acceptance", () => {
     const res = runSpec(spec);
     expect(res.code, res.output).not.toBe(0);
     expect(res.report?.outcome).toBe("falsified");
+    expect(res.report.drivers).toEqual({
+      worker: { uses: "mock", scripted: true },
+      challenger: { uses: "mock", scripted: true },
+    });
+    const label = "worker: mock (scripted), challenger: mock (scripted)";
+    expect(res.stdout).toContain(label);
+    const review = spawnSync(process.execPath, [cli, "review", "report.json"], { cwd: root, encoding: "utf8" });
+    expect(review.status, review.stderr).toBe(0);
+    expect(review.stdout).toContain(label);
     expect(res.report?.success).toBe(false);
     expect(res.report?.challenge?.status).toBe("falsified");
     expect(res.report?.challenge?.rounds).toHaveLength(1);

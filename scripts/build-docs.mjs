@@ -56,7 +56,7 @@ export const PAGES = [
     source: "docs/ROADMAP.md",
     output: "site/docs/roadmap.html",
     nav: "roadmap",
-    description: "See what's next for loop-generator, from reviewing an agent's work between attempts to turning the bugs it finds into lasting tests.",
+    description: "How we'll compare agent workflows on real bugs, measure review effort and make the first run easier to understand.",
   },
   {
     source: "docs/delegation.md",

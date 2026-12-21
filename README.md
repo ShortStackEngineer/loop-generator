@@ -2,9 +2,9 @@
 
 **A definition-of-done engine for coding agents.**
 
-Write the checks that define done. Prove they catch broken code before a token
-is spent, let any coding agent work toward green while your tests stay
-protected, and challenge the passing result to find what your tests missed.
+Define what a fix must do, check that your tests catch the bug, and review
+what the agent changed. A second agent can challenge a passing fix with a new
+test case.
 
 **[Try the interactive workshop](https://shortstackengineer.github.io/loop-generator/course/)** ·
 **[Read the docs](https://shortstackengineer.github.io/loop-generator/docs/getting-started.html)** ·
@@ -12,8 +12,9 @@ protected, and challenge the passing result to find what your tests missed.
 
 ## How it works
 
-You ask an agent to fix a calendar that sometimes shows Monday's availability
-on Tuesday. The agent ignores replies for other days. The tests pass.
+In this scripted demo, you ask an agent to fix a calendar that sometimes shows
+Monday's availability on Tuesday. The agent ignores replies for other days.
+The tests pass.
 
 Then a second agent [challenges the fix](./docs/adversarial-falsification.md) by
 switching **Monday → Tuesday → Monday**. Someone books 11 AM between the two
@@ -60,8 +61,8 @@ npm run loopgen -- promote calendar.loop.report.json --dry-run --to examples/cal
 
 ## Why the green is earned
 
-Most coding agents stop when the tests pass — and take the model's word that
-it finished. `loop-generator` turns every green into a receipt you can inspect:
+A passing run tells you which checks passed. The report also shows what
+changed and which safeguards were active.
 
 - **Test your checks first** — `loopgen lint`, `loopgen verify`, and
   [`validate-checks`](./docs/check-validation.md) confirm your checks catch
@@ -92,11 +93,12 @@ it finished. `loop-generator` turns every green into a receipt you can inspect:
 | --- | --- |
 | **Explore** *(default)* | Iterate on checks in place while shaping a task. |
 | **Supervised** | Review agent diffs in your working directory with red-first checks, protected tests, and stall/duration limits. |
-| **Autonomous** | Limit edits to declared paths in a project copy, require tested check fixtures, enforce strict budgets, and re-run checks on a clean copy. |
+| **Autonomous** | Audit edits against declared paths in a project copy, require tested check fixtures, check reported spending, and re-run checks on a clean copy. |
 
 > **Trust boundary:** Passing checks only prove what you test. Project copies
 > isolate normal file edits, not host OS permissions — run only reviewed specs
-> and commands, and use an external sandbox for untrusted code.
+> and commands, and use an external sandbox for untrusted code. Timeouts
+> depend on driver cooperation. One turn can exceed a spending limit.
 > [Read the full trust model](./docs/lint-and-trust.md#execution-and-security-boundary).
 
 ## Start with a conversation
@@ -123,4 +125,4 @@ lets you review skill proposals or build the retry loop by hand in your browser
 - **Core guides:** [Getting started](./docs/getting-started.md) · [Drivers & local models](./docs/drivers.md) · [Why the green is earned](./docs/lint-and-trust.md) · [Authoring a loop](./docs/authoring-loops.md) · [Debugging a run](./docs/debugging-loops.md) · [Observing runs](./docs/observing-runs.md)
 - **Verification & workflows:** [Delegation & profiles](./docs/delegation.md) · [Test your checks first](./docs/check-validation.md) · [Challenge a passing run](./docs/adversarial-falsification.md) · [Save caught bugs as regression tests](./docs/promote.md) · [Experimental `loopgen prepare`](./docs/authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare)
 - **Essays:** [So you put an agent in a while loop. So what?](./docs/blog-agentic-loops-so-what.md) · [What should a leader actually do about agent loops?](./docs/blog-agentic-loops-so-what-leaders.md)
-- **Examples & contributing:** [Browse examples](./examples/README.md) · [Roadmap](./docs/ROADMAP.md) · [Contributing](./CONTRIBUTING.md)
+- **Examples & contributing:** [Browse examples](./examples/README.md) · [Roadmap](./docs/ROADMAP.md) · [Contributing](./CONTRIBUTING.md) · [MIT license](./LICENSE)
