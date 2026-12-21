@@ -116,14 +116,19 @@ npm run loopgen -- lint punch-list.batch.yaml<span class="c">   # lints the mani
 npm run loopgen -- lint my.loop.yaml --strict<span class="c">   # exit non-zero on warnings too</span>
 npm run loopgen -- lint my.loop.yaml --json<span class="c">     # machine-readable findings</span></code></pre>
 
+<p>Key rules (see <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/rules.ts"><code>src/lint/rules.ts</code></a> and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/index.ts"><code>src/lint/index.ts</code></a> for the complete catalog, including advisory/info rules such as <code>SPEC-WORKDIR-MISSING</code>, <code>SPEC-EVAL-CWD-MIXED</code>, <code>SPEC-PRIOR-LESSON</code>, <code>SPEC-REQ-UNVERIFIED-ARTIFACT</code>, and <code>SPEC-BASELINE-RECOMMENDED</code>):</p>
+
 <table>
 <thead><tr><th>Rule</th><th>Severity</th><th>What it catches</th></tr></thead>
 <tbody>
-<tr><td><code>SPEC-WORKDIR-NOT-PROJECT</code></td><td><span class="pill red">error</span></td><td>Resolved workspace is not a Git repo and lacks stack markers (catches compounded relative paths like <code>../..</code> applied twice).</td></tr>
-<tr><td><code>SPEC-EVAL-BINARY-MISSING</code><br><code>SPEC-EVAL-FILE-MISSING</code></td><td><span class="pill red">error</span></td><td>A project-local binary (<code>./script.sh</code>, <code>bin/foo</code>) or referenced script does not exist where the check will run.</td></tr>
+<tr><td><code>SPEC-WORKDIR-NOT-PROJECT</code></td><td><span class="pill red">error</span></td><td>Resolved workspace is neither a Git repo nor contains stack markers (catches compounded relative paths like <code>../..</code> applied twice).</td></tr>
+<tr><td><code>SPEC-DRIVER-UNKNOWN</code><br><code>SPEC-CHALLENGE-DRIVER-UNKNOWN</code><br><code>SPEC-EVAL-UNKNOWN</code><br><code>SPEC-NO-EVALUATORS</code></td><td><span class="pill red">error</span></td><td>Unknown driver or evaluator name, or a spec with no evaluators declared.</td></tr>
+<tr><td><code>SPEC-EVAL-BINARY-MISSING</code></td><td><span class="pill red">error</span></td><td>A project-local binary (<code>./script.sh</code>, <code>bin/foo</code>) does not exist where the check will run.</td></tr>
+<tr><td><code>SPEC-EVAL-FILE-MISSING</code></td><td><span class="pill amber">warn</span></td><td>A script or file referenced in an evaluator command does not exist in the workspace.</td></tr>
 <tr><td><code>SPEC-EVAL-DESTRUCTIVE-ENV</code></td><td><span class="pill amber">warn</span></td><td>A check mutates a database without a test environment configured.</td></tr>
 <tr><td><code>SPEC-EVAL-SHARED-RESOURCE</code></td><td><span class="pill amber">warn</span></td><td>Multiple stateful checks configured with <code>evaluation.concurrency &gt; 1</code> may race on shared state.</td></tr>
 <tr><td><code>SPEC-SMOKE-SELF-FULFILLING</code></td><td><span class="pill amber">warn</span></td><td>A smoke test seeds its own data without calling a real entrypoint, risking false greens.</td></tr>
+<tr><td><code>BATCH-INVALID</code></td><td><span class="pill red">error</span></td><td>Malformed batch manifest or broken item spec reference.</td></tr>
 <tr><td><code>BATCH-MAXITER-OVERRIDE</code><br><code>BATCH-NEEDS-AS-ORDERING</code><br><code>BATCH-FAILFAST-CHAIN</code></td><td><span class="pill amber">warn</span></td><td>Batch manifest pitfalls: item overrides, unnecessary <code>needs</code> chains, and fail-fast cascades.</td></tr>
 </tbody>
 </table>

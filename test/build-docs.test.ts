@@ -65,6 +65,26 @@ describe("scripts/build-docs.mjs", () => {
     );
   });
 
+  it("strips the full fence indentation from code blocks nested in ordered lists", () => {
+    const md = [
+      "# Drivers",
+      "",
+      "1. Configure the driver:",
+      "   ```yaml",
+      "   driver:",
+      "     uses: opencode",
+      "   ```",
+      "2. Run it:",
+      "   ```bash",
+      "   npm run loopgen -- run spec.loop.yaml",
+      "   ```",
+    ].join("\n");
+
+    const rendered = renderMarkdown(md, "docs/drivers.md");
+    expect(rendered.html).toContain('<pre><code><span class="k">driver:</span>\n  <span class="k">uses:</span> opencode</code></pre>');
+    expect(rendered.html).toContain("<pre><code>npm run loopgen -- run spec.loop.yaml</code></pre>");
+  });
+
   it("maps GitHub heading slugs in Markdown links to preserved HTML anchor IDs", () => {
     const targetMd = [
       "# Guide",

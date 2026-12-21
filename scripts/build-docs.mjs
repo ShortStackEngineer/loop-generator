@@ -430,11 +430,12 @@ function parseList(lines, startIndex, sourceFile, headingIndex) {
         continue;
       }
       if (next.trim().startsWith("```")) {
+        const fenceIndent = next.match(/^(\s*)/)[1].length;
         const lang = next.trim().slice(3).trim();
         i++;
         const codeLines = [];
+        const stripRe = new RegExp(`^ {0,${fenceIndent}}`);
         while (i < lines.length && !lines[i].trim().startsWith("```")) {
-          const stripRe = new RegExp(`^ {0,${baseIndent + 2}}`);
           codeLines.push(lines[i].replace(stripRe, ""));
           i++;
         }

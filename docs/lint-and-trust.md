@@ -77,13 +77,18 @@ npm run loopgen -- lint my.loop.yaml --strict   # exit non-zero on warnings too
 npm run loopgen -- lint my.loop.yaml --json     # machine-readable findings
 ```
 
+Key rules (see [`src/lint/rules.ts`](../src/lint/rules.ts) and [`src/lint/index.ts`](../src/lint/index.ts) for the complete catalog, including advisory/info rules such as `SPEC-WORKDIR-MISSING`, `SPEC-EVAL-CWD-MIXED`, `SPEC-PRIOR-LESSON`, `SPEC-REQ-UNVERIFIED-ARTIFACT`, and `SPEC-BASELINE-RECOMMENDED`):
+
 | Rule | Severity | What it catches |
 | --- | --- | --- |
-| `SPEC-WORKDIR-NOT-PROJECT` | <span class="pill red">error</span> | Resolved workspace is not a Git repo and lacks stack markers (catches compounded relative paths like `../..` applied twice). |
-| `SPEC-EVAL-BINARY-MISSING`<br>`SPEC-EVAL-FILE-MISSING` | <span class="pill red">error</span> | A project-local binary (`./script.sh`, `bin/foo`) or referenced script does not exist where the check will run. |
+| `SPEC-WORKDIR-NOT-PROJECT` | <span class="pill red">error</span> | Resolved workspace is neither a Git repo nor contains stack markers (catches compounded relative paths like `../..` applied twice). |
+| `SPEC-DRIVER-UNKNOWN`<br>`SPEC-CHALLENGE-DRIVER-UNKNOWN`<br>`SPEC-EVAL-UNKNOWN`<br>`SPEC-NO-EVALUATORS` | <span class="pill red">error</span> | Unknown driver or evaluator name, or a spec with no evaluators declared. |
+| `SPEC-EVAL-BINARY-MISSING` | <span class="pill red">error</span> | A project-local binary (`./script.sh`, `bin/foo`) does not exist where the check will run. |
+| `SPEC-EVAL-FILE-MISSING` | <span class="pill amber">warn</span> | A script or file referenced in an evaluator command does not exist in the workspace. |
 | `SPEC-EVAL-DESTRUCTIVE-ENV` | <span class="pill amber">warn</span> | A check mutates a database without a test environment configured. |
 | `SPEC-EVAL-SHARED-RESOURCE` | <span class="pill amber">warn</span> | Multiple stateful checks configured with `evaluation.concurrency > 1` may race on shared state. |
 | `SPEC-SMOKE-SELF-FULFILLING` | <span class="pill amber">warn</span> | A smoke test seeds its own data without calling a real entrypoint, risking false greens. |
+| `BATCH-INVALID` | <span class="pill red">error</span> | Malformed batch manifest or broken item spec reference. |
 | `BATCH-MAXITER-OVERRIDE`<br>`BATCH-NEEDS-AS-ORDERING`<br>`BATCH-FAILFAST-CHAIN` | <span class="pill amber">warn</span> | Batch manifest pitfalls: item overrides, unnecessary `needs` chains, and fail-fast cascades. |
 
 Exit codes: `2` on any error, `1` on warnings with `--strict`, `0` otherwise. Error-severity workspace rules also run automatically during preflight on every `loopgen run` (skip only with `--skip-preflight`).

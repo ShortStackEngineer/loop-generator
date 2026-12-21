@@ -199,14 +199,14 @@ npm run loopgen -- run examples/retry/acp.loop.yaml</code></pre>
 <li>Install the <code>opencode</code> CLI and load a <strong>tool-calling</strong> model in LM Studio or Ollama. (A chat-only GGUF will reply in prose and edit nothing.)</li>
 <li>Confirm model IDs match between your server (<code>curl http://127.0.0.1:1234/v1/models</code>) and OpenCode (<code>opencode models</code>). Always include the <code>lmstudio/</code> or <code>ollama/</code> prefix so OpenCode resolves the provider correctly.</li>
 <li>Configure the driver block:
-<pre><code> <span class="k">driver:</span>
-   <span class="k">uses:</span> opencode
-   <span class="k">options:</span>
-     <span class="k">model:</span> lmstudio/qwen/qwen3-coder-next
-     <span class="k">dangerouslySkipPermissions:</span> true</code></pre></li>
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> opencode
+  <span class="k">options:</span>
+    <span class="k">model:</span> lmstudio/qwen/qwen3-coder-next
+    <span class="k">dangerouslySkipPermissions:</span> true</code></pre></li>
 <li>Scaffold a RED target and run the example:
-<pre><code> npm run loopgen -- init-target opencode-feature
- npm run loopgen -- run examples/building-blocks/opencode-feature.loop.yaml</code></pre></li>
+<pre><code>npm run loopgen -- init-target opencode-feature
+npm run loopgen -- run examples/building-blocks/opencode-feature.loop.yaml</code></pre></li>
 </ol>
 
 <p>Preflight warns (without failing) if <code>model</code> is omitted, lacks a <code>provider/</code> prefix, or an <code>lmstudio/</code> model cannot reach <code>http://127.0.0.1:1234/v1/models</code>.</p>

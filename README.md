@@ -36,8 +36,10 @@ npm run loopgen -- review retry.loop.report.json
 ```
 
 Look for `READY` before the run and `Replay checks: retry ✓` in the review
-summary. Your checkout stays untouched. To install `loopgen` on your PATH from
-this checkout, run `npm run build && npm link`.
+summary. Because the retry fixture intentionally omits `.git`, seeing a
+non-Git content-hash fallback warning is expected. Your checkout stays
+untouched. To install `loopgen` on your PATH from this checkout, run
+`npm run build && npm link`.
 
 ## Why the green is earned
 

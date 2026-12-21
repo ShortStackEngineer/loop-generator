@@ -171,9 +171,11 @@ generic handler (exit `1`).
 
 ## CLI
 
+```bash
+npm run loopgen -- validate-checks <manifest> [--report <file>]
 ```
-loopgen validate-checks <manifest> [--report <file>]
-```
+
+*(After `npm run build && npm link`, you can invoke `loopgen validate-checks` directly.)*
 
 | Exit | Meaning |
 | --- | --- |

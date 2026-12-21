@@ -46,7 +46,7 @@ The [trust guards](./lint-and-trust.md) make these failure modes *visible*; they
 | Path | Best for | What it produces |
 | --- | --- | --- |
 | **[`create-loop` skill](#start-with-a-conversation-agent-skills)** | Starting from a natural-language goal inside your coding agent | Acceptance checks, `.loop.yaml`, counterexample evidence, and a pre-run review |
-| **[`loopgen init`](./delegation.md#design-the-check)** | Supervised or autonomous loops in an existing repo with check fixtures | A `loop-contract/` directory with a failing check stub, `good/` & `bad/` fixtures, and `.loop.yaml` |
+| **[`loopgen init`](./delegation.md#design-the-check)** | Supervised loops in an existing repo (scaffolds `editable` and fixtures ready to upgrade to `autonomous`) | A `loop-contract/` directory with a failing check stub, `good/` & `bad/` fixtures, and a `supervised` `.loop.yaml` |
 | **[`loopgen generate -i`](#4-generate-the-skeleton-then-edit)** | Quickly scaffolding a `.loop.yaml` for any stack or existing test suite | A schema-valid `.loop.yaml` ready to edit and verify |
 | **[`loopgen prepare`](#experimental-prepare-a-contract-from-an-issue-loopgen-prepare)** *(experimental)* | Turning a supported Node retry bug report into a validated contract via CLI | Multi-round claims, evidence, readiness report, and verified `.loop.yaml` |
 
@@ -93,7 +93,7 @@ Open the workspace and gather ground truth before generating anything:
 - **Stack** — read `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Gemfile`, or `pom.xml`.
 - **Real commands** — replace scaffold guesses (`npm test`, `pytest -q`) with the exact test, lint, and build scripts the repo uses in CI.
 - **Target symbols and paths** — inspect the files and functions involved so `requirements` references real names.
-- **Git status** — change detection and snapshots work best in a Git repository; non-repos trigger `SPEC-WORKDIR-NOT-PROJECT`.
+- **Git status** — change detection and snapshots work best in a Git repository; a workspace that is neither a Git repo nor contains stack markers (`package.json`, `pyproject.toml`, etc.) triggers `SPEC-WORKDIR-NOT-PROJECT`.
 - **State and side effects** — check whether tests touch a shared database or dev server; that determines `evaluation.concurrency` and whether `limits.baseline: strict` is safe to run twice.
 
 <!-- id: decide -->
@@ -137,7 +137,7 @@ Run two zero-agent-budget gates before launching a real run:
 npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict
 ```
 
-Fix every error and warning. See the [lint reference](./lint-and-trust.md#linting-before-you-run) for every rule and exit code.
+Fix every error and warning. See the [lint reference](./lint-and-trust.md#linting-before-you-run) for key lint rules and exit codes (and [`src/lint/rules.ts`](../src/lint/rules.ts) for the full rule catalog).
 
 ### b. Verify baseline and fixtures
 

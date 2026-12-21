@@ -43,8 +43,10 @@
 
 <p>It reads either a saved run report (<code>loopgen run --report</code>) or a challenge packet (<code>.loopgen/challenge.json</code>). A round is promotable when <code>status</code> is <code>falsified</code> and <code>artifacts</code> is non-empty.</p>
 
-<pre><code>loopgen promote run.report.json --spec task.loop.yaml
-loopgen promote .loopgen/challenge.json --round 0 --name abs-sum --dry-run --json</code></pre>
+<pre><code>npm run loopgen -- promote run.report.json --spec task.loop.yaml
+npm run loopgen -- promote .loopgen/challenge.json --round 0 --name abs-sum --dry-run --json</code></pre>
+
+<p><em>(After <code>npm run build &amp;&amp; npm link</code>, you can invoke <code>loopgen promote</code> directly.)</em></p>
 
 <h2 id="options">Options</h2>
 

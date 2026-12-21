@@ -96,7 +96,7 @@
 <thead><tr><th>Path</th><th>Best for</th><th>What it produces</th></tr></thead>
 <tbody>
 <tr><td><strong><a href="#skills"><code>create-loop</code> skill</a></strong></td><td>Starting from a natural-language goal inside your coding agent</td><td>Acceptance checks, <code>.loop.yaml</code>, counterexample evidence, and a pre-run review</td></tr>
-<tr><td><strong><a href="delegation.html#design-the-check"><code>loopgen init</code></a></strong></td><td>Supervised or autonomous loops in an existing repo with check fixtures</td><td>A <code>loop-contract/</code> directory with a failing check stub, <code>good/</code> &amp; <code>bad/</code> fixtures, and <code>.loop.yaml</code></td></tr>
+<tr><td><strong><a href="delegation.html#design-the-check"><code>loopgen init</code></a></strong></td><td>Supervised loops in an existing repo (scaffolds <code>editable</code> and fixtures ready to upgrade to <code>autonomous</code>)</td><td>A <code>loop-contract/</code> directory with a failing check stub, <code>good/</code> &amp; <code>bad/</code> fixtures, and a <code>supervised</code> <code>.loop.yaml</code></td></tr>
 <tr><td><strong><a href="#generate"><code>loopgen generate -i</code></a></strong></td><td>Quickly scaffolding a <code>.loop.yaml</code> for any stack or existing test suite</td><td>A schema-valid <code>.loop.yaml</code> ready to edit and verify</td></tr>
 <tr><td><strong><a href="#prepare"><code>loopgen prepare</code></a></strong> <em>(experimental)</em></td><td>Turning a supported Node retry bug report into a validated contract via CLI</td><td>Multi-round claims, evidence, readiness report, and verified <code>.loop.yaml</code></td></tr>
 </tbody>
@@ -147,7 +147,7 @@ Verify the contract and stop for review.</code></pre>
 <li><strong>Stack</strong> — read <code>package.json</code>, <code>pyproject.toml</code>, <code>go.mod</code>, <code>Cargo.toml</code>, <code>Gemfile</code>, or <code>pom.xml</code>.</li>
 <li><strong>Real commands</strong> — replace scaffold guesses (<code>npm test</code>, <code>pytest -q</code>) with the exact test, lint, and build scripts the repo uses in CI.</li>
 <li><strong>Target symbols and paths</strong> — inspect the files and functions involved so <code>requirements</code> references real names.</li>
-<li><strong>Git status</strong> — change detection and snapshots work best in a Git repository; non-repos trigger <code>SPEC-WORKDIR-NOT-PROJECT</code>.</li>
+<li><strong>Git status</strong> — change detection and snapshots work best in a Git repository; a workspace that is neither a Git repo nor contains stack markers (<code>package.json</code>, <code>pyproject.toml</code>, etc.) triggers <code>SPEC-WORKDIR-NOT-PROJECT</code>.</li>
 <li><strong>State and side effects</strong> — check whether tests touch a shared database or dev server; that determines <code>evaluation.concurrency</code> and whether <code>limits.baseline: strict</code> is safe to run twice.</li>
 </ul>
 
@@ -187,7 +187,7 @@ Verify the contract and stop for review.</code></pre>
 
 <pre><code>npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict</code></pre>
 
-<p>Fix every error and warning. See the <a href="trust.html#lint">lint reference</a> for every rule and exit code.</p>
+<p>Fix every error and warning. See the <a href="trust.html#lint">lint reference</a> for key lint rules and exit codes (and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/rules.ts"><code>src/lint/rules.ts</code></a> for the full rule catalog).</p>
 
 <h3 id="b-verify-baseline-and-fixtures">b. Verify baseline and fixtures</h3>
 

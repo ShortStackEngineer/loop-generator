@@ -5,9 +5,11 @@
 It reads either a saved run report (`loopgen run --report`) or a challenge packet (`.loopgen/challenge.json`). A round is promotable when `status` is `falsified` and `artifacts` is non-empty.
 
 ```bash
-loopgen promote run.report.json --spec task.loop.yaml
-loopgen promote .loopgen/challenge.json --round 0 --name abs-sum --dry-run --json
+npm run loopgen -- promote run.report.json --spec task.loop.yaml
+npm run loopgen -- promote .loopgen/challenge.json --round 0 --name abs-sum --dry-run --json
 ```
+
+*(After `npm run build && npm link`, you can invoke `loopgen promote` directly.)*
 
 ## Options
 
