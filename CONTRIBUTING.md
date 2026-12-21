@@ -1,6 +1,9 @@
 # Contributing to loop-generator
 
-Use Node.js 20 or newer. From the repository root, run `npm ci`.
+Use Node.js 26 for development. With nvm, run `nvm install` from the repository
+root to use the version in `.nvmrc`. Then run `npm ci`.
+CI tests Node.js 24 and 26. Keep CLI and library code compatible with Node.js
+20 and newer, as specified by `package.json` and the build target.
 The CLI and tests work offline after installation. You can develop against
 the scripted mock driver without a provider account.
 
