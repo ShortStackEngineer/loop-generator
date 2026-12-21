@@ -78,6 +78,7 @@ describe("buildChallengePacket", () => {
     const packet = buildChallengePacket(sampleReport());
 
     expect(packet.kind).toBe("loopgen.challenge");
+    expect(packet).not.toHaveProperty("drivers");
     expect(packet.version).toBe(1);
     expect(packet.runId).toBe("run-1");
     expect(packet.requirements).toBe("do the thing");
@@ -235,6 +236,8 @@ describe("challenge packet on every run", () => {
 
     expect(first.outcome).toBe("success");
     expect(second.outcome).toBe("baseline-vacuous");
+    expect(second.drivers).toStrictEqual({ worker: { uses: "mock", scripted: true } });
+    expect(packet.drivers).toEqual(second.drivers);
     expect(second.iterations).toHaveLength(0);
     expect(packet.runId).toBe(second.runId);
     expect(packet.runId).not.toBe(firstId);
@@ -274,6 +277,7 @@ describe("challenge packet on every run", () => {
       name: "preflight",
       requirements: "the ask that never reached an agent",
       driver: { uses: "failing-preflight" },
+      challenge: { driver: { uses: "mock" }, command: "node probe.cjs" },
       limits: { maxIterations: 1 },
     });
 
@@ -281,6 +285,13 @@ describe("challenge packet on every run", () => {
     const packet = readPacket(workdir);
 
     expect(report.outcome).toBe("preflight-failed");
+    expect(report.iterations).toHaveLength(0);
+    expect(report.drivers).toStrictEqual({
+      worker: { uses: "failing-preflight", scripted: false },
+      challenger: { uses: "mock", scripted: true },
+    });
+    expect(packet.drivers).toEqual(report.drivers);
+    expect(formatReport(report)).toContain("Configured drivers — worker: failing-preflight, challenger: mock (scripted)");
     expect(packet.outcome).toBe("preflight-failed");
     expect(packet.reason).toContain("binary missing");
     expect(packet.requirements).toBe("the ask that never reached an agent");
@@ -320,6 +331,20 @@ describe("challenge packet on every run", () => {
 });
 
 describe("formatReport", () => {
+  it("omits the configured drivers line for older reports and empty driver records", () => {
+    expect(formatReport(sampleReport())).not.toContain("Configured drivers");
+    expect(formatReport(sampleReport({ drivers: JSON.parse("{}") }))).not.toContain("Configured drivers");
+  });
+
+  it("skips null and undefined roles while keeping the other driver's label", () => {
+    const worker = { uses: "codex", scripted: false };
+    const fromMemory = sampleReport({ drivers: { worker, challenger: undefined } });
+    const fromJson = sampleReport({ drivers: JSON.parse('{"worker":{"uses":"codex","scripted":false},"challenger":null}') });
+    for (const report of [fromMemory, fromJson]) {
+      expect(formatReport(report)).toContain("Configured drivers — worker: codex\n");
+    }
+  });
+
   it("prints the challenge packet path with the outcome", () => {
     const text = formatReport({
       ...sampleReport({ outcome: "success", success: true, reason: "all checks passed", warnings: ["stayed a warning"] }),

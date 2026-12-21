@@ -37,7 +37,7 @@ npm run loopgen -- review calendar.loop.report.json
 2. **`run`** works in a temporary copy. The first fix ignores replies for other days. The tests pass, but the [challenger](./adversarial-falsification.md) switches **Monday → Tuesday → Monday**. Both Monday replies match the selected day. The older one arrives last and reopens a booked 11 AM slot. That's the failure behind `adversarial challenge: falsified`.
 3. **`review`** shows the result after the agent gives each request its own ID. The original failing case passes and a second challenge finds no new failure (`survived (2 rounds)`). Look for `Replay checks: calendar ✓` to confirm the tests also pass on a fresh copy.
 
-Look for `worker: mock (scripted), challenger: mock (scripted)` in the summary. The JSON report records the configured roles under `drivers`, even if a run stops before either driver starts. Older reports may omit this field.
+Look for `worker: mock (scripted), challenger: mock (scripted)` in the summary. The JSON report and the workspace's `.loopgen/challenge.json` record the configured roles under `drivers`, even if a run stops before either driver starts. Older reports may omit this field.
 
 Inspect `challenge.rounds[0].feedback` in the report to see the stale reply change the free hours from `[12]` to `[11, 12]`. The original example stays unchanged. A content-hash warning is expected because the fixture has no `.git` directory.
 

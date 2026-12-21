@@ -73,7 +73,7 @@ npm run loopgen -- review calendar.loop.report.json</code></pre>
 <li><strong><code>review</code></strong> shows the result after the agent gives each request its own ID. The original failing case passes and a second challenge finds no new failure (<code>survived (2 rounds)</code>). Look for <code>Replay checks: calendar ✓</code> to confirm the tests also pass on a fresh copy.</li>
 </ol>
 
-<p>Look for <code>worker: mock (scripted), challenger: mock (scripted)</code> in the summary. The JSON report records the configured roles under <code>drivers</code>, even if a run stops before either driver starts. Older reports may omit this field.</p>
+<p>Look for <code>worker: mock (scripted), challenger: mock (scripted)</code> in the summary. The JSON report and the workspace's <code>.loopgen/challenge.json</code> record the configured roles under <code>drivers</code>, even if a run stops before either driver starts. Older reports may omit this field.</p>
 
 <p>Inspect <code>challenge.rounds[0].feedback</code> in the report to see the stale reply change the free hours from <code>[12]</code> to <code>[11, 12]</code>. The original example stays unchanged. A content-hash warning is expected because the fixture has no <code>.git</code> directory.</p>
 

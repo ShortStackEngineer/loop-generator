@@ -10,7 +10,6 @@ let root: string;
 
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), "loopgen-generate-"));
-  mkdirSync(path.join(root, "specs"));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -22,7 +21,7 @@ function generate(...args: string[]) {
 }
 
 describe("generate CLI", () => {
-  it("points to the project from the spec even when written elsewhere", () => {
+  it("creates the output directory and points the spec at the project", () => {
     mkdirSync(path.join(root, "my app"));
     const result = generate("--workspace", "my app");
     expect(result.status, result.stderr).toBe(0);

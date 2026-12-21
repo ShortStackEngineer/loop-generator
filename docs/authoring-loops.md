@@ -122,9 +122,9 @@ npm run loopgen -- generate \
   -m 6 --workspace ./my-app -o ./add-retry.loop.yaml
 ```
 
-Pass `-i` for an interactive walkthrough (with `-d opencode`, it also prompts for a `provider/model` ID such as `lmstudio/...`).
+Pass `-i` for an interactive walkthrough. It asks for the project root unless you supply `--workspace`. With `-d opencode`, it also prompts for a `provider/model` ID such as `lmstudio/...`.
 
-`--workspace` accepts a path from your current directory. The generator saves `workspace.dir` relative to the output file. If you omit the flag, the spec's own directory is the workspace.
+`--workspace` accepts a path from your current directory. The generator creates missing output directories and saves `workspace.dir` relative to the output file. If you leave the project root blank, the spec's own directory is the workspace.
 
 Replace the suggested commands with your project's checks, add `guard:` paths on bare runners and set `expectedFailure` on the acceptance check. If the suggested commands already reproduce the bug, add `--verify` when generating the draft. This runs lint and the checks without an agent. Lint errors skip execution, and an already-passing suite fails verification. Inspect the failure to confirm it reproduces the intended bug.
 
@@ -136,7 +136,7 @@ Run two zero-agent-budget gates before launching a real run:
 ### a. Lint clean
 
 ```bash
-npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict
+npm run loopgen -- lint ./add-retry.loop.yaml --strict
 ```
 
 Fix every error and warning. See the [lint reference](./lint-and-trust.md#linting-before-you-run) for key lint rules and exit codes (and [`src/lint/rules.ts`](../src/lint/rules.ts) for the full rule catalog).
@@ -144,7 +144,7 @@ Fix every error and warning. See the [lint reference](./lint-and-trust.md#lintin
 ### b. Verify baseline and fixtures
 
 ```bash
-npm run loopgen -- verify ./loops/add-retry.loop.yaml
+npm run loopgen -- verify ./add-retry.loop.yaml
 ```
 
 `verify` lints the spec, validates any configured check-validation fixtures, runs driver preflight, and evaluates the baseline without calling an agent. Set `expectedFailure` to a distinctive diagnostic string from your failing acceptance check, confirm regression checks stay green, and inspect the listed guarded paths.
@@ -155,7 +155,7 @@ npm run loopgen -- verify ./loops/add-retry.loop.yaml
 Once `verify` reports `READY`, run the loop and save a report (and optionally a `--trace` file):
 
 ```bash
-npm run loopgen -- run ./loops/add-retry.loop.yaml --report run.json --trace trace.jsonl
+npm run loopgen -- run ./add-retry.loop.yaml --report run.json --trace trace.jsonl
 npm run loopgen -- review run.json
 ```
 

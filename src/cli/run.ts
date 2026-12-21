@@ -78,12 +78,12 @@ export function formatReport(report: LoopReport): string {
   const lines: string[] = [];
   const mark = report.success ? "✓ SUCCESS" : "✗ FAILED";
   lines.push(`\n${mark} — ${report.spec}`);
-  if (report.drivers) {
-    const roles = Object.entries(report.drivers).map(([role, driver]) =>
-      `${role}: ${driver.uses}${driver.scripted ? " (scripted)" : ""}`,
-    );
-    lines.push(`Configured drivers — ${roles.join(", ")}`);
+  const roles: string[] = [];
+  for (const role of ["worker", "challenger"] as const) {
+    const driver = report.drivers?.[role];
+    if (driver?.uses) roles.push(`${role}: ${driver.uses}${driver.scripted ? " (scripted)" : ""}`);
   }
+  if (roles.length) lines.push(`Configured drivers — ${roles.join(", ")}`);
   lines.push(`outcome: ${report.outcome} — ${report.reason}`);
   if (report.challenge) {
     const n = report.challenge.rounds.length;

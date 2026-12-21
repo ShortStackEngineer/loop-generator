@@ -16,7 +16,7 @@ npm run loopgen -- promote .loopgen/challenge.json --round 0 --name abs-sum --dr
 | Flag | Default | Effect |
 | --- | --- | --- |
 | `--to <dir>` | `test/promoted` | Directory that receives the saved regression files |
-| `--round <n>` | all promotable rounds | Keep only failing round `n` |
+| `--round <n>` | all promotable rounds | Keep only the failing round at zero-based index `n`. The first round is `0`. |
 | `--spec <file>` | none | Append or replace a guarded `command` check in the `.loop.yaml` |
 | `--name <slug>` | sanitized `report.spec` | Prefix for the destination directory and check alias |
 | `--force` | off | Overwrite destination files and replace an existing alias |

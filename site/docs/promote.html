@@ -54,7 +54,7 @@ npm run loopgen -- promote .loopgen/challenge.json --round 0 --name abs-sum --dr
 <thead><tr><th>Flag</th><th>Default</th><th>Effect</th></tr></thead>
 <tbody>
 <tr><td><code>--to &lt;dir&gt;</code></td><td><code>test/promoted</code></td><td>Directory that receives the saved regression files</td></tr>
-<tr><td><code>--round &lt;n&gt;</code></td><td>all promotable rounds</td><td>Keep only failing round <code>n</code></td></tr>
+<tr><td><code>--round &lt;n&gt;</code></td><td>all promotable rounds</td><td>Keep only the failing round at zero-based index <code>n</code>. The first round is <code>0</code>.</td></tr>
 <tr><td><code>--spec &lt;file&gt;</code></td><td>none</td><td>Append or replace a guarded <code>command</code> check in the <code>.loop.yaml</code></td></tr>
 <tr><td><code>--name &lt;slug&gt;</code></td><td>sanitized <code>report.spec</code></td><td>Prefix for the destination directory and check alias</td></tr>
 <tr><td><code>--force</code></td><td>off</td><td>Overwrite destination files and replace an existing alias</td></tr>

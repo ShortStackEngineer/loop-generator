@@ -1,4 +1,4 @@
-import { writeFileSync, existsSync } from "node:fs";
+import { writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
 import { input, select, confirm } from "@inquirer/prompts";
@@ -105,6 +105,7 @@ export function registerGenerate(program: Command): void {
       let framework = flags.framework;
       let driver = flags.driver ?? "claude-agent-sdk";
       let requirements = flags.requirements;
+      let workspace = flags.workspace;
       let maxIterations = flags.maxIterations ? Number(flags.maxIterations) : undefined;
       let driverOptions: Record<string, unknown> | undefined;
 
@@ -137,6 +138,7 @@ export function registerGenerate(program: Command): void {
           validate: (v) => v.trim() !== "" || "required",
         });
         maxIterations ??= Number(await input({ message: "Max iterations:", default: "5" }));
+        workspace ??= await input({ message: "Project root (leave blank for the output file's directory):" });
       }
 
       // Validate required fields for non-interactive use.
@@ -161,7 +163,7 @@ export function registerGenerate(program: Command): void {
         requirements: requirements!,
         driver,
         driverOptions,
-        workspaceDir: flags.workspace ? path.relative(path.dirname(outPath), path.resolve(flags.workspace)) || "." : undefined,
+        workspaceDir: workspace ? path.relative(path.dirname(outPath), path.resolve(workspace)) || "." : undefined,
         maxIterations,
       };
 
@@ -175,6 +177,7 @@ export function registerGenerate(program: Command): void {
         if (!overwrite) throw new Error(`Refusing to overwrite ${outPath} (use --force).`);
       }
 
+      mkdirSync(path.dirname(outPath), { recursive: true });
       writeFileSync(outPath, yaml);
       console.log(`Wrote ${outPath}`);
 

@@ -175,9 +175,9 @@ Verify the contract and stop for review.</code></pre>
   -r &quot;Add exponential backoff (max 3 retries) to fetchUser(); keep the signature.&quot; \
   -m 6 --workspace ./my-app -o ./add-retry.loop.yaml</code></pre>
 
-<p>Pass <code>-i</code> for an interactive walkthrough (with <code>-d opencode</code>, it also prompts for a <code>provider/model</code> ID such as <code>lmstudio/...</code>).</p>
+<p>Pass <code>-i</code> for an interactive walkthrough. It asks for the project root unless you supply <code>--workspace</code>. With <code>-d opencode</code>, it also prompts for a <code>provider/model</code> ID such as <code>lmstudio/...</code>.</p>
 
-<p><code>--workspace</code> accepts a path from your current directory. The generator saves <code>workspace.dir</code> relative to the output file. If you omit the flag, the spec's own directory is the workspace.</p>
+<p><code>--workspace</code> accepts a path from your current directory. The generator creates missing output directories and saves <code>workspace.dir</code> relative to the output file. If you leave the project root blank, the spec's own directory is the workspace.</p>
 
 <p>Replace the suggested commands with your project's checks, add <code>guard:</code> paths on bare runners and set <code>expectedFailure</code> on the acceptance check. If the suggested commands already reproduce the bug, add <code>--verify</code> when generating the draft. This runs lint and the checks without an agent. Lint errors skip execution, and an already-passing suite fails verification. Inspect the failure to confirm it reproduces the intended bug.</p>
 
@@ -187,13 +187,13 @@ Verify the contract and stop for review.</code></pre>
 
 <h3 id="a-lint-clean">a. Lint clean</h3>
 
-<pre><code>npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict</code></pre>
+<pre><code>npm run loopgen -- lint ./add-retry.loop.yaml --strict</code></pre>
 
 <p>Fix every error and warning. See the <a href="trust.html#lint">lint reference</a> for key lint rules and exit codes (and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/rules.ts"><code>src/lint/rules.ts</code></a> for the full rule catalog).</p>
 
 <h3 id="b-verify-baseline-and-fixtures">b. Verify baseline and fixtures</h3>
 
-<pre><code>npm run loopgen -- verify ./loops/add-retry.loop.yaml</code></pre>
+<pre><code>npm run loopgen -- verify ./add-retry.loop.yaml</code></pre>
 
 <p><code>verify</code> lints the spec, validates any configured check-validation fixtures, runs driver preflight, and evaluates the baseline without calling an agent. Set <code>expectedFailure</code> to a distinctive diagnostic string from your failing acceptance check, confirm regression checks stay green, and inspect the listed guarded paths.</p>
 
@@ -201,7 +201,7 @@ Verify the contract and stop for review.</code></pre>
 
 <p>Once <code>verify</code> reports <code>READY</code>, run the loop and save a report (and optionally a <code>--trace</code> file):</p>
 
-<pre><code>npm run loopgen -- run ./loops/add-retry.loop.yaml --report run.json --trace trace.jsonl
+<pre><code>npm run loopgen -- run ./add-retry.loop.yaml --report run.json --trace trace.jsonl
 npm run loopgen -- review run.json</code></pre>
 
 <p>If the run does not finish with a clean green, hand <code>run.json</code> and <code>trace.jsonl</code> to the <a href="debugging.html">Debugging guide</a>.</p>

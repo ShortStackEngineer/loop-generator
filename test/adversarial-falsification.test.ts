@@ -659,6 +659,10 @@ describe("LoopEngine, lint, challenge packet, and CLI formatting integration", (
     const report = await new LoopEngine(registries, silentLogger).run(spec);
     expect(report.outcome).toBe("preflight-failed");
     expect(report.reason).toContain("verifier key missing");
+    expect(report.drivers).toStrictEqual({
+      worker: { uses: "mock", scripted: true },
+      challenger: { uses: "failing-verifier", scripted: false },
+    });
   });
 
   it("counts verifier usage against maxCostUsd and bounds retry feedback to maxFeedbackChars", async () => {
