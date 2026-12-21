@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { captureCommandOutput } from "../core/command-output";
 
 export interface RunCheckCommandOptions {
   cwd: string;
@@ -6,7 +7,7 @@ export interface RunCheckCommandOptions {
   /** Hard timeout; always set by the manifest (default 10000). */
   timeoutMs: number;
   signal?: AbortSignal;
-  /** Cap captured output to avoid unbounded memory on chatty commands. */
+  /** Maximum string length for each of stdout, stderr and combined (default 1,000,000). */
   maxBuffer?: number;
 }
 
@@ -23,7 +24,6 @@ export interface CheckCommandResult {
   aborted: boolean;
 }
 
-const DEFAULT_MAX_BUFFER = 1_000_000; // ~1MB per stream
 /** If close never follows a kill, settle anyway so the run can continue. */
 const KILL_SETTLE_MS = 2_000;
 
@@ -95,7 +95,6 @@ export function runCheckCommand(
   opts: RunCheckCommandOptions,
 ): Promise<CheckCommandResult> {
   const start = Date.now();
-  const maxBuffer = opts.maxBuffer ?? DEFAULT_MAX_BUFFER;
 
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) {
@@ -103,9 +102,6 @@ export function runCheckCommand(
       return;
     }
 
-    let stdout = "";
-    let stderr = "";
-    let combined = "";
     let timedOut = false;
     let aborted = false;
     let settled = false;
@@ -124,15 +120,7 @@ export function runCheckCommand(
       windowsHide: true,
     });
 
-    const append = (chunk: Buffer, stream: "out" | "err"): void => {
-      const text = chunk.toString();
-      if (stream === "out" && stdout.length < maxBuffer) stdout += text;
-      if (stream === "err" && stderr.length < maxBuffer) stderr += text;
-      if (combined.length < maxBuffer) combined += text;
-    };
-
-    child.stdout?.on("data", (c: Buffer) => append(c, "out"));
-    child.stderr?.on("data", (c: Buffer) => append(c, "err"));
+    const output = captureCommandOutput(child, opts.maxBuffer);
 
     const cleanupTimers = (): void => {
       if (timeoutTimer) clearTimeout(timeoutTimer);
@@ -144,9 +132,7 @@ export function runCheckCommand(
     const resultFrom = (code: number | null, signal: NodeJS.Signals | null): CheckCommandResult => ({
       code,
       signal,
-      stdout,
-      stderr,
-      combined,
+      ...output,
       durationMs: Date.now() - start,
       timedOut,
       aborted,

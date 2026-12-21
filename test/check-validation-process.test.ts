@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { spawn, type ChildProcess } from "node:child_process";
 import { runCheckCommand, terminateProcessTree } from "../src/check-validation/exec";
 
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
-function child(pid: number | undefined = 123): ChildProcess {
-  return Object.assign(new EventEmitter(), { pid, stdout: new EventEmitter(), stderr: new EventEmitter(), kill: vi.fn() }) as unknown as ChildProcess;
+type MockChild = ChildProcess & { stdout: PassThrough; stderr: PassThrough };
+function child(pid: number | undefined = 123): MockChild {
+  return Object.assign(new EventEmitter(), { pid, stdout: new PassThrough(), stderr: new PassThrough(), kill: vi.fn() }) as unknown as MockChild;
 }
-let proc: ChildProcess;
+let proc: MockChild;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers();
@@ -26,9 +28,9 @@ it("captures both streams in arrival order, preserving exit signal and elapsed t
     cwd: "/fixture", shell: true, detached: true, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, LOOPGEN_TEST: "yes" }, windowsHide: true,
   });
-  proc.stdout!.emit("data", Buffer.from("first"));
-  proc.stderr!.emit("data", Buffer.from("problem"));
-  proc.stdout!.emit("data", Buffer.from("last"));
+  proc.stdout.write(Buffer.from("first"));
+  proc.stderr.write(Buffer.from("problem"));
+  proc.stdout.write(Buffer.from("last"));
   await vi.advanceTimersByTimeAsync(37);
   proc.emit("close", 7, "SIGTERM");
   expect(await run).toEqual({ code: 7, signal: "SIGTERM", stdout: "firstlast", stderr: "problem", combined: "firstproblemlast", durationMs: 37, timedOut: false, aborted: false });
@@ -40,26 +42,44 @@ it("captures both streams in arrival order, preserving exit signal and elapsed t
 
 it("stops collecting each stream and combined output at the configured boundary", async () => {
   const run = runCheckCommand("chatty", { cwd: "/fixture", timeoutMs: 100, maxBuffer: 4 });
-  for (const stream of [proc.stdout!, proc.stderr!]) {
-    stream.emit("data", Buffer.from("1234"));
-    stream.emit("data", Buffer.from("discard"));
+  for (const stream of [proc.stdout, proc.stderr]) {
+    stream.write(Buffer.from("1234"));
+    stream.write(Buffer.from("discard"));
   }
   proc.emit("close", 0, null);
   expect(await run).toMatchObject({ stdout: "1234", stderr: "1234", combined: "1234" });
 });
 
+it("clips interleaved chunks to the remaining space in each buffer", async () => {
+  const run = runCheckCommand("chatty", { cwd: "/fixture", timeoutMs: 100, maxBuffer: 5 });
+  proc.stdout.write(Buffer.from("ab"));
+  proc.stderr.write(Buffer.from("123456"));
+  proc.stdout.write(Buffer.from("cdef"));
+  proc.emit("close", 0, null);
+  expect(await run).toMatchObject({ stdout: "abcde", stderr: "12345", combined: "ab123" });
+});
+
+it("decodes a UTF-8 character split across reads before applying the limit", async () => {
+  const run = runCheckCommand("chatty", { cwd: "/fixture", timeoutMs: 100, maxBuffer: 2 });
+  const bytes = Buffer.from("éab");
+  proc.stdout.write(bytes.subarray(0, 1));
+  proc.stdout.write(bytes.subarray(1));
+  proc.emit("close", 0, null);
+  expect(await run).toMatchObject({ stdout: "éa", combined: "éa" });
+});
+
 it("honors a zero output budget", async () => {
   const run = runCheckCommand("chatty", { cwd: "/fixture", timeoutMs: 100, maxBuffer: 0 });
-  proc.stdout!.emit("data", Buffer.from("discard"));
-  proc.stderr!.emit("data", Buffer.from("discard"));
+  proc.stdout.write(Buffer.from("discard"));
+  proc.stderr.write(Buffer.from("discard"));
   proc.emit("close", 0, null);
   expect(await run).toMatchObject({ stdout: "", stderr: "", combined: "" });
 });
 
 it("uses the default million-character collection boundary", async () => {
   const run = runCheckCommand("chatty", { cwd: "/fixture", timeoutMs: 100 });
-  proc.stdout!.emit("data", Buffer.from("x".repeat(1_000_000)));
-  proc.stdout!.emit("data", Buffer.from("discard"));
+  proc.stdout.write(Buffer.from("x".repeat(1_000_000)));
+  proc.stdout.write(Buffer.from("discard"));
   proc.emit("close", 0, null);
   const result = await run;
   expect(result.stdout).toBe("x".repeat(1_000_000));
