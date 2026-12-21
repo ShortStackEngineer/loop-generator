@@ -4,9 +4,15 @@ A guided tour of loop-generator, ordered so you can learn by running: start with
 the offline demo, work through one mechanism at a time, then see full loop
 patterns and self-contained projects.
 
+Try the [calendar demo](./calendar/calendar.loop.yaml) to see a challenge catch
+a race condition after the tests pass. Switch Monday → Tuesday → Monday and
+an old reply reopens a booked slot. The scripted agent fixes it and loopgen
+replays the failing case. [Run it offline](../README.md#try-it-locally).
+
 For a repeatable unattended run, try the [retry task](./retry/retry.loop.yaml).
 It catches a constant delay, checks permanent errors and replays the mock's
-patch in a fresh project copy. See the [delegation guide](../docs/delegation.md).
+patch in a fresh project copy. [Watch the retry demo](../docs/assets/retry-demo.gif)
+or read the [delegation guide](../docs/delegation.md).
 
 To give the same task to OpenAI Codex, use the [Codex loop](./retry/codex.loop.yaml).
 It requires the authenticated Codex CLI and uses your account quota.

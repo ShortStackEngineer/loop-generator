@@ -94,6 +94,25 @@ describe("bounded delegation", () => {
     expect(augmentPromptWithStructuredFeedback(fb.text, fb).length).toBeLessThanOrEqual(512);
     expect(fb.evaluations[0]?.feedback).toHaveLength(5000);
   });
+  it("catches the calendar race after the primary check passes and replays the fix", async () => {
+    const {spec: s, baseDir, file} = loadSpecFile("examples/calendar/calendar.loop.yaml");
+    const r = await engine.run(s, {baseDir, specFile: file});
+    try {
+      expect(r.outcome).toBe("success");
+      expect(r.iterations).toMatchObject([
+        {satisfied: false, evaluations: [{name: "calendar", passed: true}]},
+        {satisfied: true, evaluations: [{name: "calendar", passed: true}]},
+      ]);
+      expect(r.challenge?.rounds).toMatchObject([
+        {status: "falsified", exitCode: 10, feedback: expect.stringContaining('got [["Mon",[12]],["Mon",[11,12]]]')},
+        {status: "survived", exitCode: 0},
+      ]);
+      expect(r.replay?.[0]?.passed).toBe(true);
+      expect(r.changedFiles).toEqual(["calendar.cjs"]);
+    } finally {
+      if (r.candidateDir) rmSync(r.candidateDir, {recursive: true, force: true});
+    }
+  });
   it("verifies and replays a scoped patch without modifying the source", async () => {
     const {spec: s, baseDir, file} = loadSpecFile("examples/retry/retry.loop.yaml");
     const source = path.join(baseDir, "app/retry.cjs");

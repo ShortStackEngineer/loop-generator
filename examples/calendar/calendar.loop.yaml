@@ -1,0 +1,104 @@
+version: 1
+name: calendar-availability
+profile: autonomous
+workspace: { dir: app }
+editable: [calendar.cjs]
+requirements: |
+  Only the latest calendar selection may update availability, even when
+  responses arrive out of order. Keep createCalendar(load, show) returning
+  a function that calls load(day, callback) on each selection. Given meetings
+  as [start, end) hours, call show(day, free) with the available one-hour
+  slots starting at 9, 10, 11 and 12.
+driver:
+  uses: mock
+  options:
+    steps:
+      - summary: Ignore replies for days other than the selected day.
+        files:
+          calendar.cjs: |
+            module.exports = function createCalendar(load, show) {
+              let selected;
+              return day => {
+                selected = day;
+                load(day, meetings => {
+                  if (day !== selected) return;
+                  const free = [9, 10, 11, 12].filter(hour =>
+                    !meetings.some(([start, end]) => start <= hour && hour < end)
+                  );
+                  show(day, free);
+                });
+              };
+            };
+      - summary: Give each selection a request ID so an older Monday reply cannot reopen 11 AM.
+        files:
+          calendar.cjs: |
+            module.exports = function createCalendar(load, show) {
+              let latest = 0;
+              return day => {
+                const request = ++latest;
+                load(day, meetings => {
+                  if (request !== latest) return;
+                  const free = [9, 10, 11, 12].filter(hour =>
+                    !meetings.some(([start, end]) => start <= hour && hour < end)
+                  );
+                  show(day, free);
+                });
+              };
+            };
+checkValidation: { manifest: checks.yaml }
+evaluators:
+  - uses: command
+    as: calendar
+    guard: [check.cjs]
+    expectedFailure: stale Monday response
+    options: { command: node check.cjs, timeoutMs: 5000 }
+challenge:
+  driver:
+    uses: mock
+    options:
+      steps:
+        - summary: Return to Monday after someone books 11 AM.
+          files:
+            .loopgen/challenges/probe.cjs: |
+              const createCalendar = require('../../calendar.cjs');
+              const { isDeepStrictEqual } = require('node:util');
+              const replies = [];
+              const shown = [];
+              const select = createCalendar(
+                (day, reply) => replies.push(reply),
+                (day, free) => shown.push([day, free])
+              );
+              select('Mon');
+              select('Tue');
+              select('Mon');
+              replies[2]([[9, 11], [11, 12]]); // Latest Monday. Only noon is free.
+              replies[1]([]);
+              replies[0]([[9, 11]]); // Old Monday. 11 AM was still free.
+              if (!isDeepStrictEqual(shown, [['Mon', [12]]])) {
+                console.error('Mon -> Tue -> Mon: expected only noon, got', JSON.stringify(shown));
+                process.exit(10);
+              }
+        - summary: Refresh the same day before the first reply arrives.
+          files:
+            .loopgen/challenges/probe.cjs: |
+              const createCalendar = require('../../calendar.cjs');
+              const { isDeepStrictEqual } = require('node:util');
+              const replies = [];
+              const shown = [];
+              const select = createCalendar(
+                (day, reply) => replies.push(reply),
+                (day, free) => shown.push([day, free])
+              );
+              select('Wed');
+              select('Wed');
+              replies[0]([]);
+              replies[1]([[10, 12]]);
+              if (!isDeepStrictEqual(shown, [['Wed', [9, 12]]])) {
+                console.error('Refresh showed stale slots:', JSON.stringify(shown));
+                process.exit(10);
+              }
+  command: node .loopgen/challenges/probe.cjs
+  rejectExitCodes: [10]
+  timeoutMs: 5000
+  onFalsified: retry
+limits: { maxIterations: 2, maxDurationMs: 30000 }
