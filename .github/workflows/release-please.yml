@@ -34,13 +34,23 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
+      # A draft has no tag yet. If Release Please also computes the next PR
+      # here, it can replay the entire history against the bumped manifest.
       - uses: googleapis/release-please-action@v4
         id: release
+        with:
+          skip-github-pull-request: true
+
+      - uses: googleapis/release-please-action@v4
+        id: proposal
+        if: ${{ steps.release.outputs.release_created != 'true' }}
+        with:
+          skip-github-release: true
 
       - name: Link to checks awaiting maintainer approval
-        if: ${{ steps.release.outputs.pr }}
+        if: ${{ steps.proposal.outputs.pr }}
         env:
-          PR_NUMBER: ${{ fromJSON(steps.release.outputs.pr).number }}
+          PR_NUMBER: ${{ fromJSON(steps.proposal.outputs.pr).number }}
         run: |
           echo "Review [release PR #$PR_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR_NUMBER) and select **Approve workflows to run** if prompted. Wait for CI and PR title checks before merging." >> "$GITHUB_STEP_SUMMARY"
 
