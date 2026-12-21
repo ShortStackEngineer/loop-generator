@@ -1,8 +1,7 @@
 # Proposal: recursive self-improvement loops
 
-**Status:** exploring · **Roadmap:** Tier 2, item 10 · **Depends on:** existing
-library mode, batch scheduler, trust guards; a native metric evaluator
-([roadmap item 9](../ROADMAP.md#tier-2--needs-design)).
+This idea is still under discussion. It builds on the library, batch scheduler, and trust guards.
+The [roadmap](../ROADMAP.md#what-can-wait) defers built-in coverage checks.
 
 ## Summary
 
@@ -128,13 +127,10 @@ work is, by definition, not checking.
    Ship it under `examples/patterns/` with the same trust-guard commentary the
    other pattern specs carry.
 
-2. **Native metric evaluators (memory, coverage).** The motivating example
-   ("measure memory usage") and the ratchet examples ("100% coverage") both
-   currently require hand-rolling `experiment` (`scoreRegex` + threshold). This
-   is [roadmap item 9](../ROADMAP.md#tier-2--needs-design)
-   and the strongest single unlock for pattern #2 — a first-class evaluator plus
-   a documented custom-evaluator recipe so users can add their own metric without
-   touching core.
+2. **Metric checks (memory, coverage).** Start with `experiment` to compare
+   a JSON metric against a threshold. The roadmap prioritizes a
+   [runnable custom check](../ROADMAP.md#write-your-own-check)
+   for cases that need more than a threshold.
 
 3. **A "self-improvement" guard preset + docs.** Encode the posture table above
    as the recommended default when a spec's `workspace.dir` overlaps the repo
@@ -155,7 +151,7 @@ agent wrapping the orchestrator script — and does not belong in core.
   skill so it is proven lint-clean and starting RED before anyone trusts it.
   Deliverable: a spec + a green run reviewed by hand. No new core code.
 
-- **Phase 1 — the ratchet.** Land the native metric evaluator (item 2), then a
+- **Phase 1 — the ratchet.** Use the metric check (item 2) in a
   strengthening loop that raises a threshold and re-runs on the same area — run
   as Loop B *after* Phase 0's evaluator is blessed. Deliverable: a
   before/after showing the bar moved and the code followed.
@@ -189,7 +185,5 @@ agent wrapping the orchestrator script — and does not belong in core.
 
 - Should the guard preset (item 3) ship as lint advice, a `generate` flag, or
   just docs? Leaning docs-first; graduate on demand.
-- Which metric evaluators are worth making native beyond coverage and memory
-  (bundle size, warning count, benchmark time)? Let the custom-evaluator recipe
-  prove demand before bloating the core, consistent with the roadmap's stance on
-  item 9 and the deferred AST/log evaluators.
+- Which metrics need a built-in check? Try coverage, memory use, bundle size,
+  warning count, and benchmark time with existing or custom checks first.

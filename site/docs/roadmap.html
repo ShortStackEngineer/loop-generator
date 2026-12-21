@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roadmap — loop-generator</title>
-<meta name="description" content="Where loop-generator is headed: protecting verifiable outcomes first, then feedback quality, usability, and ecosystem.">
+<meta name="description" content="See what's next for loop-generator, from reviewing an agent's work between attempts to turning the bugs it finds into lasting tests.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -30,49 +30,68 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
-    <a href="#tier1">Tier 1 — near-term, high leverage</a>
-    <a href="#tier2">Tier 2 — needs design</a>
-    <a href="#prepare">Preparation scope exploring</a>
-    <a href="#deferred">Deferred / not planned</a>
-    <a href="#not-solving">What we are not trying to solve</a>
+    <a href="#tier1">What’s next</a>
+    <a href="#tier2">What we're exploring</a>
+    <a href="#deferred">What can wait</a>
+    <a href="#not-solving">Where you still need judgment</a>
   </aside>
 
   <main class="docs-content">
 <h1>Roadmap</h1>
 
-<p class="lead">The through-line: <code>loop-generator</code>'s differentiator is <strong>verifiable outcomes</strong> — the checks are the contract, backed by layered false-positive defenses. The roadmap protects and strengthens that differentiator first, then improves feedback quality, usability, and ecosystem ergonomics.</p>
+<p class="lead">When a coding agent says it fixed a bug, how do you decide whether to accept the change? We want to make it easier to check the agent's work, step in when it needs help, and keep the tests that catch mistakes.</p>
 
-<p>Status legend: <span class="pill green">planned</span> (agreed, not started) · <span class="pill amber">exploring</span> (needs design) · <span class="pill red">deferred</span> (revisit later). Shipped capabilities move off this page and into the guides.</p>
+<p>These are our priorities, with no fixed release dates. To see what works today, <a href="getting-started.html#delegate">try the offline calendar demo</a>.</p>
 
-<h2 id="tier1">Tier 1 — near-term, high leverage</h2>
+<h2 id="tier1">What’s next</h2>
 
-<p>No open Tier 1 items right now. Recent high-leverage additions — non-Git content-hash change detection, structured feedback propagation across drivers, testing checks up front (<code>validate-checks</code> / <code>checkValidation.manifest</code>), challenging a passing run (<code>challenge:</code>), and saving caught bugs as regression tests (<code>loopgen promote</code>) — have all shipped and are documented in <a href="trust.html">Why the green is earned</a>.</p>
+<h3 id="review-the-work-before-another-attempt">Review the work before another attempt</h3>
 
-<h2 id="tier2">Tier 2 — needs design</h2>
+<p>Pause before the agent tries again. See what changed, which checks failed, and how much you've spent if the driver reports costs. Choose whether to continue, give the agent more guidance, or stop. We want the same choices in the terminal and in apps that use the library. The original checks stay protected.</p>
 
-<h3 id="human-in-the-loop-controls-exploring">Human-in-the-loop controls <span class="pill amber">exploring</span></h3>
+<h3 id="prepare">Turn more bug reports into checks</h3>
 
-<p>Today <code>onIteration</code> cannot pause or abort a run mid-loop; cancellation relies on an external <code>AbortSignal</code>. Planned: an interactive review/step mode (show diff + evaluator output, wait for continue, edit, or abort) and an iteration hook that can return continue vs. abort. This is the largest usability gap for high-stakes or expensive runs.</p>
+<p>Today, <a href="authoring.html#prepare"><code>loopgen prepare</code></a> can turn a bug report about a Node.js retry client into checks you can review. Next, we'll try a different kind of bug, then work toward using your project's existing tests and letting you supervise the fix in your own working directory.</p>
 
-<h3 id="native-coverage-evaluator--custom-evaluator-recipe-exploring">Native coverage evaluator &amp; custom-evaluator recipe <span class="pill amber">exploring</span></h3>
+<h3 id="turn-a-challengers-discovery-into-a-regression-test">Turn a challenger's discovery into a regression test</h3>
 
-<p>Two built-in evaluators ship today (<code>command</code> and <code>experiment</code>). Next up is a native coverage evaluator paired with a copy-pasteable custom-evaluator recipe — the recipe matters more than any single built-in primitive.</p>
+<p>In the calendar demo, the challenger switches from Monday to Tuesday and back to Monday. A late reply makes a booked slot look free again. <a href="promote.html"><code>loopgen promote</code></a> can save that sequence as a test. For autonomous runs, you still have to add the test to your <a href="check-validation.html">checks file</a> and supply working and broken examples.</p>
 
-<h2 id="prepare">Preparation scope <span class="pill amber">exploring</span></h2>
+<p>We want to guide you through those steps and show that the saved test catches the old bug and passes on the fix before you rely on it.</p>
 
-<p>The <a href="authoring.html#prepare">retry contract adapter</a> is the first supported <code>loopgen prepare</code> workflow. Manual authoring and the standalone skills remain the recommended path for supervised loops, other stacks, and custom checks until preparation covers them cleanly. Multi-feature planning, general diagnosis, and live issue intake remain proposals.</p>
+<h3 id="write-your-own-check">Write your own check</h3>
 
-<h2 id="deferred">Deferred / not planned</h2>
+<p>We'll turn the <a href="getting-started.html#write-a-custom-evaluator">custom evaluator example</a> into a complete offline walkthrough. Register a check, watch it fail, see the feedback the agent gets, and run it again after the fix. Then swap in a rule from your own project.</p>
+
+<h3 id="test-the-approach-on-real-bugs">Test the approach on real bugs</h3>
+
+<p>We'll give the same agent past bug reports without showing it the original fixes. First it will work on its own, then in a loop. We'll repeat the comparison after <a href="check-validation.html">testing the checks</a> against known bugs and again with a second agent <a href="adversarial-falsification.html">challenging the fix</a>.</p>
+
+<p>We'll ask maintainers which fixes they would accept and publish the results. How often did a broken fix pass? Which requirements did the agent miss? Did it break anything else? How much did each approach cost in agent time, fees, and human review?</p>
+
+<h2 id="tier2">What we're exploring</h2>
 
 <ul>
-<li><strong>AST-query and log/event-assertion evaluators</strong> — large and speculative; <code>command</code> plus custom evaluators already handle most needs. Let the custom-evaluator recipe prove demand first.</li>
-<li><strong>&quot;Replay last iteration with an edited prompt&quot;</strong> — niche; interactive pause/step covers most of the same value.</li>
-<li><strong>External third-party driver plugin discovery</strong> — the conformance harness is already exported (<code>loop-generator/testing</code>) and documented for extenders. A growth play rather than a correctness one; revisit after Tier 2.</li>
+<li><strong>Make reports easier to review.</strong> Put the original request, the changes, what passed, what remains uncertain, and the next decision together in <a href="delegation.html#review-recover-and-promote"><code>loopgen review</code></a>.</li>
+<li><strong>Plan a larger change from the command line.</strong> Bring the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/.agents/skills/frame-app/SKILL.md"><code>frame-app</code> skill</a> into the CLI so you can split a feature into independently testable tasks and see which ones need to happen first.</li>
+<li><strong>Help explain a failed run.</strong> Bring the <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/.agents/skills/debug-loop/SKILL.md"><code>debug-loop</code> skill</a> into the CLI. Use the saved report to show where things first went wrong and what to try before paying for another attempt.</li>
+<li><strong>Start from a GitHub issue.</strong> Prepare checks directly from an issue. Before automating this step, use past bugs to learn when the tool needs to stop and ask for a human decision.</li>
 </ul>
 
-<h2 id="not-solving">What we are not trying to solve</h2>
+<h2 id="deferred">What can wait</h2>
 
-<p>Some failure modes are inherent to agentic loops — no harness eliminates them, though the <a href="trust.html">trust guards</a> make them visible: weak or mis-specified checks, metric gaming on surface assertions, context drift across long runs, subjective design quality, and underlying LLM unreliability on large novel refactors. See <a href="authoring.html#fit">When a loop fits</a> for how to decide which work belongs in a loop.</p>
+<ul>
+<li><strong>Built-in coverage checks.</strong> The <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/patterns/osmani-harness/verify.loop.yaml"><code>experiment</code> evaluator</a> can already enforce a coverage target. Revisit this if teams need more detail, such as which changed lines have no tests.</li>
+<li><strong>Specialized checks for code structure, logs, and events.</strong> Try a command or a custom check first. Look for recurring needs that are hard to meet with either.</li>
+<li><strong>Replay an attempt with a different prompt.</strong> First see how often people still need to rewind after they can step in between attempts.</li>
+<li><strong>Automatically discover third-party drivers.</strong> You can already <a href="getting-started.html#add-a-new-driver-and-test-conformance">register and test a driver</a> in the library. Revisit automatic loading when teams regularly share drivers across projects.</li>
+</ul>
+
+<h2 id="not-solving">Where you still need judgment</h2>
+
+<p>A passing test can check the wrong behavior. An agent can hard-code an answer, lose track of earlier decisions, or miss a dependency during a large refactor. And a test can't tell you whether a design feels right to use.</p>
+
+<p>You still decide what matters, which cases are missing, and whether to accept the change. See <a href="authoring.html#fit">when a loop fits</a>.</p>
   </main>
 </div>
 

@@ -56,7 +56,7 @@ export const PAGES = [
     source: "docs/ROADMAP.md",
     output: "site/docs/roadmap.html",
     nav: "roadmap",
-    description: "Where loop-generator is headed: protecting verifiable outcomes first, then feedback quality, usability, and ecosystem.",
+    description: "See what's next for loop-generator, from reviewing an agent's work between attempts to turning the bugs it finds into lasting tests.",
   },
   {
     source: "docs/delegation.md",
