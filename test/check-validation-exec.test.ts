@@ -80,15 +80,14 @@ describe("runCheckCommand", () => {
     ).rejects.toThrow();
   });
 
-  it("stops appending output once maxBuffer is reached", async () => {
+  it("caps an oversized write at maxBuffer without stopping the command", async () => {
     const r = await runCheckCommand(
-      "node -e \"let i=0; function w(){ if(i++<30){ process.stdout.write('x'.repeat(20)); setImmediate(w);} else { process.exit(0);} } w()\"",
+      "node -e \"process.stdout.write('x'.repeat(600))\"",
       { cwd: dir, timeoutMs: 2000, maxBuffer: 50 },
     );
     expect(r.code).toBe(0);
-    expect(r.stdout.length).toBeGreaterThan(0);
-    expect(r.stdout.length).toBeLessThan(600);
-    expect(r.stdout.includes("x")).toBe(true);
+    expect(r.stdout).toBe("x".repeat(50));
+    expect(r.combined).toBe(r.stdout);
   });
 
   it("times out a hung command and marks timedOut", async () => {

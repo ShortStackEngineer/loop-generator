@@ -4,7 +4,7 @@
  * Pin exact strings / operators / buffer boundaries that Survived under the baseline.
  */
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildFeedback } from "../src/core/feedback";
@@ -188,34 +188,14 @@ describe("mut: runCommand and tail", () => {
     }
   });
 
-  it("respects maxBuffer on stdout (stops appending once length >= cap)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "mut-exec-"));
-    try {
-      // Delayed writes so the parent sees multiple 'data' events; the
-      // `stdout.length < maxBuffer` guard only bites across chunk boundaries.
-      const writer = path.join(dir, "writer.mjs");
-      writeFileSync(
-        writer,
-        `const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-(async () => {
-  for (let i = 0; i < 15; i++) {
-    process.stdout.write("x".repeat(10));
-    await sleep(15);
-  }
-})();
-`,
-      );
-      const r = await runCommand(`node ${JSON.stringify(writer)}`, { cwd: dir, maxBuffer: 50 });
-      expect(r.code).toBe(0);
-      // Once length reaches 50, further 10-byte chunks are dropped under strict `<`.
-      // A `<=` mutant would keep growing past 50+10.
-      expect(r.stdout.length).toBeGreaterThanOrEqual(50);
-      expect(r.stdout.length).toBeLessThanOrEqual(59); // last accepted chunk can overshoot by <10
-      expect(r.stdout).toMatch(/^x+$/);
-      expect(r.stdout.length).toBeLessThan(150); // full stream would be 150
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it("caps stderr and combined output at maxBuffer for an oversized write", async () => {
+    const r = await runCommand("node -e \"process.stderr.write('error'.repeat(30))\"", {
+      cwd: process.cwd(),
+      maxBuffer: 7,
+    });
+    expect(r.code).toBe(0);
+    expect(r.stderr).toBe("errorer");
+    expect(r.combined).toBe(r.stderr);
   });
 
   it("does not start a timer when timeoutMs is omitted/0-ish", async () => {

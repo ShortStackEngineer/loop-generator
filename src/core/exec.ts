@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { captureCommandOutput } from "./command-output";
 
 export interface RunCommandOptions {
   cwd: string;
@@ -6,7 +7,7 @@ export interface RunCommandOptions {
   /** Hard timeout for the command itself (separate from the iteration timeout). */
   timeoutMs?: number;
   signal?: AbortSignal;
-  /** Cap captured output to avoid unbounded memory on chatty commands. */
+  /** Maximum string length for each of stdout, stderr and combined (default 1,000,000). */
   maxBuffer?: number;
 }
 
@@ -23,15 +24,12 @@ export interface RunCommandResult {
   timedOut: boolean;
 }
 
-const DEFAULT_MAX_BUFFER = 1_000_000; // ~1MB per stream
-
 /**
  * Run a shell command and capture its output. Uses `shell: true` so specs can
  * use familiar one-liners like `npm test && npm run lint`.
  */
 export function runCommand(command: string, opts: RunCommandOptions): Promise<RunCommandResult> {
   const start = Date.now();
-  const maxBuffer = opts.maxBuffer ?? DEFAULT_MAX_BUFFER;
 
   return new Promise((resolve, reject) => {
     if (opts.signal?.aborted) {
@@ -46,23 +44,8 @@ export function runCommand(command: string, opts: RunCommandOptions): Promise<Ru
       signal: opts.signal,
     });
 
-    let stdout = "";
-    let stderr = "";
-    let combined = "";
+    const output = captureCommandOutput(child, opts.maxBuffer);
     let timedOut = false;
-
-    const append = (
-      chunk: Buffer,
-      stream: "out" | "err",
-    ): void => {
-      const text = chunk.toString();
-      if (stream === "out" && stdout.length < maxBuffer) stdout += text;
-      if (stream === "err" && stderr.length < maxBuffer) stderr += text;
-      if (combined.length < maxBuffer) combined += text;
-    };
-
-    child.stdout?.on("data", (c: Buffer) => append(c, "out"));
-    child.stderr?.on("data", (c: Buffer) => append(c, "err"));
 
     let timer: NodeJS.Timeout | undefined;
     if (opts.timeoutMs) {
@@ -83,9 +66,7 @@ export function runCommand(command: string, opts: RunCommandOptions): Promise<Ru
       resolve({
         code,
         signal,
-        stdout,
-        stderr,
-        combined,
+        ...output,
         durationMs: Date.now() - start,
         timedOut,
       });
