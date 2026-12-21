@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- Generated from docs/drivers.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent drivers — loop-generator</title>
+<meta name="description" content="Configure built-in coding agent drivers — Claude, Codex, Grok, GitHub Copilot, Cursor, Antigravity, ACP, OpenCode local models, and mock.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a class="active" href="drivers.html">Drivers</a>
+      <a href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#overview">Built-in drivers at a glance</a>
+    <a href="#hosted">Claude, Grok, and GitHub Copilot</a>
+    <a href="#codex">OpenAI Codex CLI</a>
+    <a href="#antigravity">Google Antigravity CLI</a>
+    <a href="#cursor">Cursor Agent and Grok Build (cursor)</a>
+    <a href="#acp">Agent Client Protocol (acp)</a>
+    <a href="#local-models">Local models (LM Studio / Ollama via OpenCode)</a>
+    <a href="#mock">Scripted offline driver (mock)</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Agent drivers</h1>
+
+<p class="lead"><code>loop-generator</code> decouples your definition of done from the coding agent doing the work. Swap backends with <code>--driver &lt;name&gt;</code> on the CLI or change <code>driver.uses</code> in the <code>.loop.yaml</code> — the checks, guards, and report format stay identical.</p>
+
+<div class="callout">All real agent drivers are <strong>optional</strong> dependencies or external CLIs. You only need credentials for the backend you choose; the scripted <code>mock</code> driver runs fully offline. Keep API keys and tokens in environment variables or CLI logins — never commit secrets into <code>.loop.yaml</code> files.</div>
+
+<h2 id="overview">Built-in drivers at a glance</h2>
+
+<table>
+<thead><tr><th>Driver</th><th>Backend</th><th>Auth / prerequisites</th><th>Trajectory fidelity</th></tr></thead>
+<tbody>
+<tr><td><code>claude-agent-sdk</code></td><td>Anthropic Claude Agent SDK</td><td><code>ANTHROPIC_API_KEY</code> (or Claude login / Bedrock / Vertex)</td><td>Fine-grained live turns &amp; tool calls</td></tr>
+<tr><td><code>codex</code></td><td>OpenAI Codex CLI (<code>codex exec</code>)</td><td><code>npm install -g @openai/codex &amp;&amp; codex login</code></td><td>Post-run turns, messages &amp; usage</td></tr>
+<tr><td><code>grok</code></td><td>Grok Build CLI</td><td><code>XAI_API_KEY</code> or <code>grok</code> interactive login</td><td>Post-parse trajectory &amp; errors</td></tr>
+<tr><td><code>github-copilot</code></td><td>GitHub Copilot CLI (<code>copilot</code>)</td><td>Interactive login or <code>GH_TOKEN</code> / <code>GITHUB_TOKEN</code></td><td>Post-parse turn-tagged trajectory</td></tr>
+<tr><td><code>cursor</code></td><td>Cursor Agent / Grok Build CLI</td><td>Sign in to <code>agent</code>, <code>cursor-agent</code>, or <code>cursor</code></td><td>Final response, session ID &amp; usage</td></tr>
+<tr><td><code>antigravity</code></td><td>Google Antigravity CLI (<code>agy</code>)</td><td>Install <code>agy</code> and sign in once</td><td>Final response, conversation ID &amp; usage</td></tr>
+<tr><td><code>acp</code></td><td>Any ACP v1 stdio agent</td><td>Install agent CLI + <code>@agentclientprotocol/sdk</code></td><td>Live text, tool calls &amp; fresh-session cost</td></tr>
+<tr><td><code>opencode</code></td><td>OpenCode CLI (local &amp; hosted models)</td><td>Install <code>opencode</code> (+ LM Studio / Ollama for local)</td><td>Post-parse trajectory &amp; errors</td></tr>
+<tr><td><code>mock</code></td><td>Scripted offline driver</td><td>None (built in)</td><td>Loop-level records only</td></tr>
+</tbody>
+</table>
+
+<p>Every driver can be verified against the behavioral conformance suite before you trust it inside a loop:</p>
+
+<pre><code>npm run loopgen -- verify-driver &lt;driver-name&gt;</code></pre>
+
+<p>Both <code>run</code> and <code>verify-driver</code> send prompts to hosted backends and may incur charges; <code>verify</code> checks the spec, preflight, and baseline without calling the model.</p>
+
+<h2 id="hosted">Claude, Grok, and GitHub Copilot</h2>
+
+<p>Set credentials in your shell environment (or authenticate interactively with the CLI) before running a loop:</p>
+
+<pre><code>export ANTHROPIC_API_KEY=...<span class="c">  # claude-agent-sdk (or Claude login / Bedrock / Vertex)</span>
+export XAI_API_KEY=...<span class="c">        # grok (or run `grok` interactive login)</span>
+<span class="c"># github-copilot: install `copilot` and sign in once, or set GH_TOKEN / GITHUB_TOKEN</span></code></pre>
+
+<p>Example spec block for <code>claude-agent-sdk</code>:</p>
+
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> claude-agent-sdk
+  <span class="k">options:</span>
+    <span class="k">model:</span> claude-opus-4-8
+    <span class="k">maxTurns:</span> 30
+    <span class="k">resume:</span> true<span class="c">  # optional: continue session after max_turns</span></code></pre>
+
+<h2 id="codex">OpenAI Codex CLI</h2>
+
+<p>Install the Codex CLI, sign in, and try the retry loop in an isolated project copy:</p>
+
+<pre><code>npm install -g @openai/codex
+codex login
+npm run loopgen -- verify examples/retry/codex.loop.yaml
+npm run loopgen -- run examples/retry/codex.loop.yaml</code></pre>
+
+<p>For CI and unattended setups, see the <a href="https://developers.openai.com/codex/noninteractive/">Codex non-interactive authentication docs</a>.</p>
+
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> codex
+  <span class="k">options:</span>
+    <span class="k">reasoningEffort:</span> high
+    <span class="k">resume:</span> true</code></pre>
+
+<p>Key options (all optional):</p>
+
+<ul>
+<li><strong><code>model</code> / <code>reasoningEffort</code></strong> — default to your Codex CLI settings. Supported efforts depend on the model (<code>none</code>, <code>minimal</code>, <code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code>).</li>
+<li><strong><code>resume</code></strong> — starts a fresh thread each iteration unless <code>resume: true</code> and a prior thread ID is available.</li>
+<li><strong><code>env</code></strong> — map of child environment overrides (empty by default). Set <code>CODEX_BIN</code> in the parent environment to point at a non-default binary.</li>
+</ul>
+
+<p>The driver pipes prompts and evaluator feedback over stdin to <code>codex exec --json</code> with Codex's <code>workspace-write</code> sandbox enabled and the Git repository check skipped so temporary project copies work. Note that Codex's sandbox applies only to the agent turn — <code>loopgen</code> evaluator commands still run with host permissions.</p>
+
+<h2 id="antigravity">Google Antigravity CLI</h2>
+
+<p>Install the <a href="https://antigravity.google/docs/cli/headless/">Antigravity CLI</a>, sign in once via <code>agy</code>, and confirm <code>agy --version</code> succeeds. Set <code>AGY_BIN</code> to override the executable path.</p>
+
+<pre><code>npm run loopgen -- verify examples/retry/antigravity.loop.yaml
+npm run loopgen -- run examples/retry/antigravity.loop.yaml
+npm run loopgen -- verify-driver antigravity</code></pre>
+
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> antigravity
+  <span class="k">options:</span>
+    <span class="k">mode:</span> accept-edits
+    <span class="k">effort:</span> high
+    <span class="k">resume:</span> true</code></pre>
+
+<p>Key options:</p>
+
+<ul>
+<li><strong><code>mode</code></strong> — <code>accept-edits</code> (default) allows workspace edits while keeping CLI command permissions active; <code>auto</code> uses the CLI's automatic approval policy; <code>plan</code> may leave files unchanged. A <code>WAITING</code> response blocks the loop for human input.</li>
+<li><strong><code>effort</code> / <code>model</code></strong> — omit for CLI defaults. Efforts are <code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code>, and <code>max</code> (subject to model support).</li>
+<li><strong><code>sandbox</code></strong> — set <code>sandbox: true</code> to request CLI terminal restrictions (left to CLI defaults otherwise).</li>
+<li><strong><code>resume</code> / <code>env</code></strong> — <code>resume</code> defaults to <code>false</code> (enable to reuse the conversation ID); <code>env</code> overrides child environment variables.</li>
+</ul>
+
+<h2 id="cursor">Cursor Agent and Grok Build (<code>cursor</code>)</h2>
+
+<p>Because the <a href="https://docs.grok.com/build/whats-new">Grok Build CLI transition</a> means <code>agent</code> and <code>cursor-agent</code> can expose different flags on the same machine, the <code>cursor</code> driver auto-detects which CLI is installed — or lets you pin one explicitly.</p>
+
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> cursor
+  <span class="k">options:</span>
+    <span class="k">cli:</span> cursor-agent
+    <span class="k">sandbox:</span> enabled</code></pre>
+
+<pre><code>npm run loopgen -- verify examples/retry/cursor.loop.yaml
+npm run loopgen -- run examples/retry/cursor.loop.yaml
+npm run loopgen -- verify-driver cursor</code></pre>
+
+<p>Key options and selection rules:</p>
+
+<ul>
+<li><strong><code>cli</code></strong> — <code>auto</code> (default) probes <code>agent</code>, <code>cursor-agent</code>, then <code>cursor agent</code> via <code>--help</code> and uses the first compatible executable. Pin to <code>agent</code>, <code>cursor-agent</code>, <code>cursor</code>, or <code>grok</code> when multiple CLIs or accounts are installed. (The dedicated <code>grok</code> driver remains available with its own options.)</li>
+<li><strong>Binary overrides</strong> — <code>CURSOR_AGENT_BIN</code> (standalone agent, takes precedence in <code>auto</code> mode), <code>CURSOR_BIN</code> (<code>cursor</code> wrapper), or <code>GROK_BIN</code> (explicit Grok selection).</li>
+<li><strong>Permissions &amp; trust</strong> — Grok Build receives <code>--cwd</code> and <code>acceptEdits</code> when supported; legacy Cursor receives <code>--workspace</code> and optionally <code>trust: true</code> or <code>approveMcps: true</code> (both default <code>false</code>). <code>force: true</code> enables broad tool/command approval (<code>--force</code> / <code>--always-approve</code>) — use only in a trusted, isolated environment.</li>
+<li><strong><code>model</code> / <code>sandbox</code> / <code>resume</code> / <code>env</code></strong> — <code>sandbox</code> accepts <code>enabled</code> or <code>disabled</code>; <code>resume</code> defaults to <code>false</code>; <code>env</code> overrides child environment variables.</li>
+</ul>
+
+<h2 id="acp">Agent Client Protocol (<code>acp</code>)</h2>
+
+<p>Use <code>acp</code> to drive any <a href="https://agentclientprotocol.com/get-started/agents">ACP v1 agent</a> that speaks over stdio and supplies its own tools. The optional <code>@agentclientprotocol/sdk</code> installs automatically with <code>npm install</code> (if you omitted optional dependencies, run <code>npm install --include=optional</code>).</p>
+
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> acp
+  <span class="k">options:</span>
+    <span class="k">command:</span> opencode
+    <span class="k">args:</span> [acp, --pure]
+    <span class="k">permissions:</span> workspace-edits</code></pre>
+
+<pre><code>npm run loopgen -- verify examples/retry/acp.loop.yaml
+npm run loopgen -- verify-driver acp --spec examples/retry/acp.loop.yaml
+npm run loopgen -- run examples/retry/acp.loop.yaml</code></pre>
+
+<p>Key options:</p>
+
+<ul>
+<li><strong><code>command</code></strong> (required) — executable on PATH or absolute path. <strong><code>args</code></strong> defaults to <code>[]</code>; <strong><code>env</code></strong> defaults to <code>{}</code>.</li>
+<li><strong><code>resume</code></strong> — defaults to <code>false</code> (each iteration spawns a fresh process). Set <code>resume: true</code> to reload the prior session when the agent supports <code>session/load</code>.</li>
+<li><strong><code>permissions</code></strong> — controls how <code>loopgen</code> answers one-time permission prompts from the agent:
+<ul>
+<li><code>deny</code> (default) declines all permission requests.</li>
+<li><code>workspace-edits</code> grants one-time edits whose reported absolute paths stay inside the workspace, rejecting shell commands, symlinks, and ambiguous paths.</li>
+<li><code>allow-all</code> grants any one-time request including shell commands — use only in an isolated environment.</li>
+</ul></li>
+</ul>
+
+<div class="callout warn"><strong>Trust and budgeting with ACP:</strong> Even preflight launches <code>command</code> in the workspace to verify the protocol handshake — run only trusted specs. Permission policies apply only when an agent asks; rely on external isolation for untrusted code and <code>editable</code> for post-turn scope audits. ACP context occupancy is not token usage, and USD cost is counted only on fresh sessions (resumed sessions can repeat prior charges), so pair ACP runs with iteration and duration limits.</div>
+
+<h2 id="local-models">Local models (LM Studio / Ollama via OpenCode)</h2>
+
+<p>LM Studio and Ollama are <em>inference servers</em> — they return tokens, not file edits or shell tool calls. <code>loop-generator</code> does not ship an in-tree HTTP coding agent; local models run through the <code>opencode</code> driver, which owns the tool loop and talks to your local server.</p>
+
+<ol>
+<li>Install the <code>opencode</code> CLI and load a <strong>tool-calling</strong> model in LM Studio or Ollama. (A chat-only GGUF will reply in prose and edit nothing.)</li>
+<li>Confirm model IDs match between your server (<code>curl http://127.0.0.1:1234/v1/models</code>) and OpenCode (<code>opencode models</code>). Always include the <code>lmstudio/</code> or <code>ollama/</code> prefix so OpenCode resolves the provider correctly.</li>
+<li>Configure the driver block:
+<pre><code><span class="k">driver:</span>
+  <span class="k">uses:</span> opencode
+  <span class="k">options:</span>
+    <span class="k">model:</span> lmstudio/qwen/qwen3-coder-next
+    <span class="k">dangerouslySkipPermissions:</span> true</code></pre></li>
+<li>Scaffold a RED target and run the example:
+<pre><code>npm run loopgen -- init-target opencode-feature
+npm run loopgen -- run examples/building-blocks/opencode-feature.loop.yaml</code></pre></li>
+</ol>
+
+<p>Preflight warns (without failing) if <code>model</code> is omitted, lacks a <code>provider/</code> prefix, or an <code>lmstudio/</code> model cannot reach <code>http://127.0.0.1:1234/v1/models</code>.</p>
+
+<h2 id="mock">Scripted offline driver (<code>mock</code>)</h2>
+
+<p>The <code>mock</code> driver requires no credentials or network access and executes deterministic file edits defined in <code>driver.options</code>. Use it to test specs, CI smoke paths, check validation, and custom evaluators offline. See <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/retry/retry.loop.yaml"><code>examples/retry/retry.loop.yaml</code></a> and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/examples/building-blocks/mock-demo.loop.yaml"><code>examples/building-blocks/mock-demo.loop.yaml</code></a> for working examples.</p>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

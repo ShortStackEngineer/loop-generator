@@ -27,6 +27,8 @@ jobs:
             package-lock.json
             course/package-lock.json
       - run: npm ci
+      - name: Verify site docs match canonical Markdown
+        run: npm run docs:check
       - run: npm ci --prefix course
       - run: npm --prefix course run build
       - run: npm --prefix course test

@@ -225,3 +225,29 @@ td code { white-space: nowrap; }
 .outcome-list .oc.bad code { background: var(--red-bg); color: var(--red); border-color: transparent; }
 .outcome-list .oc.good code { background: var(--green-bg); color: var(--green-dark); border-color: transparent; }
 .outcome-list .oc.warn code { background: var(--amber-bg); color: var(--amber); border-color: transparent; }
+
+/* ── Markdown doc refinements & hero media ────────── */
+.callout p { margin: 0.45rem 0 0; }
+.callout p:first-child { margin-top: 0; }
+blockquote {
+  margin: 1.4rem 0;
+  padding: 0.6rem 1.1rem;
+  border-left: 3px solid var(--line);
+  color: var(--ink-soft);
+}
+blockquote p { margin: 0.4rem 0; }
+hr { border: none; border-top: 1px solid var(--line); margin: 2rem 0; }
+.hero-media {
+  margin-top: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--code-bg);
+}
+.hero-media img { display: block; width: 100%; height: auto; }
+.hero-caption {
+  color: var(--ink-faint);
+  font-size: 0.9rem;
+  margin-top: 0.75rem;
+}
+

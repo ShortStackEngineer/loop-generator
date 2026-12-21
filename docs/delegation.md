@@ -1,175 +1,141 @@
-# From a failing check to a reviewed patch
+# Delegation, profiles, and review
 
-## Prepare a retry contract
+This guide covers the complete lifecycle of delegating a task safely: designing checks that catch real mistakes, verifying readiness before spending tokens, picking the right delegation profile (`explore`, `supervised`, or `autonomous`), bounding retries and spend, and reviewing the diff before merging.
 
-Follow the [checkout quick start](../README.md#prepare-a-bug-fix-from-a-report)
-or ask a coding agent with the optional [create-loop skill](../.agents/skills/create-loop/SKILL.md)
-to prepare the same issue and stop for review. The CLI owns the verdict.
-The [example configuration](../examples/prepare-retry/prepare.yaml) includes
-scripted role answers and a separate mock fix. Replacing the issue text alone
-will still replay those answers.
-
-Review the three claims and confirm each citation justifies the expectation.
-Compare the first round with the second. A permanent error must cause one
-call and zero waits. Confirm that the control passes, all three faulty
-variants fail for their assigned reasons and only the delay check fails on
-the original. Check the edit scope, costs and the fake clock limitation.
-For a missing control, return with a trusted working example. For unresolved
-product intent, ask the owner before changing a check.
-
-After review, run these commands from the same checkout to try the mock fix.
-
-```sh
-node dist/cli/index.js run prepared/task.loop.yaml --report prepared/run.json
-node dist/cli/index.js review prepared/run.json
-```
-
-Inspect the candidate and replay evidence. The source stays unchanged.
-The [preparation reference](https://shortstackengineer.github.io/loop-generator/docs/authoring.html#prepare)
-covers the API and trust assumptions. Use the following manual path for
-supervised profiles, custom commands and other stacks.
-
+<!-- id: design-the-check -->
 ## Design the check
 
-Start with a specific observable change. In the [retry task](../examples/retry/retry.loop.yaml),
-the starting implementation retries three times. A test that only counts calls
-would accept it. The acceptance check records the delays and also verifies
-that a permanent error propagates immediately.
+Start with a specific, observable behavior. In the [retry example](../examples/retry/retry.loop.yaml), the starting client already retries three times — so a naive test that only counts calls would accept the broken code. The acceptance check records the actual wait schedule (100, 200, and 400 ms) and also confirms that permanent errors propagate immediately without retrying.
 
-Run `loopgen init path/to/project` to create a new `loop-contract/` directory.
-It refuses to overwrite an existing directory. The generated check deliberately
-throws until you replace it. Put a working implementation under `good/` and a
-plausible mistake under `bad/`. Use identical acceptance code in the project
-and both fixtures. The manifest binds the command, alias and timeout. It
-cannot establish that separate copies of your scripts are equivalent.
-
-Choose a distinct rejection code such as 10 for assertions. Include a specific
-message in the failing check's output and set `expectedFailure` to a literal
-substring of that message. Keep it within the captured output tail. Checks
-which must already pass, such as regression tests, should omit that field.
-
-## Verify before delegating
+To scaffold a supervised contract and fixture layout in your own repository:
 
 ```bash
-loopgen verify examples/retry/retry.loop.yaml
-loopgen verify examples/retry/retry.loop.yaml --json
+npm run loopgen -- init path/to/project
 ```
 
-This executes trusted commands, including fixture validation when configured,
-driver preflight and the baseline. It spends no agent turns. Lint errors stop
-execution. Add `--strict` to stop on lint warnings. For in-place runs, checks
-can still write files. Use a disposable checkout for stateful commands.
+`loopgen init` creates a new `loop-contract/` directory (refusing to overwrite an existing one) containing:
 
-- **Ready** means the configured success rule was unmet, checks ran and
-  declared diagnostics matched. Read the actual failures before proceeding.
-- **Already satisfied** means the rule passes now. Check for prior work and
-  weak assertions before changing the baseline policy.
-- **Broken** means a check failed to execute, timed out, or returned a
-  recognized shell execution error. Repair the environment first.
-- **Inconclusive** means evidence such as an expected failure or score is
-  missing. Narrow the claim or improve the check.
+- A failing check stub (throws until you replace it with your real assertion).
+- `good/` and `bad/` fixture directories for a known-good reference and a plausible mistake.
+- A starter `.loop.yaml` and check-validation manifest.
 
-Inspect the protected paths. For a suite command, explicitly guard relevant
-tests, scripts and configuration. Automatic detection covers existing
-test-like paths named in commands. The directory scan is bounded at 5,000
-files. Guards compare hashes at checkpoints. They cannot detect every
-transient edit or a changed external dependency.
+Two practices make check evidence much sharper:
 
+- **Use identical check logic** across the target project and both fixtures. The manifest binds the command, alias, and timeout, but it cannot prove separate copied scripts stay equivalent.
+- **Reserve a distinct rejection exit code** (such as `10`) for assertion failures, and set `expectedFailure` to a literal substring near the end of that failure output. Leave `expectedFailure` unset on regression checks that must already pass.
+
+<!-- id: verify-before-delegating -->
+## Verify before delegating
+
+Before spending a single agent turn, run `verify`:
+
+```bash
+npm run loopgen -- verify examples/retry/retry.loop.yaml
+npm run loopgen -- verify examples/retry/retry.loop.yaml --json
+```
+
+`verify` runs static linting (add `--strict` to fail on warnings), any configured check-validation fixtures, driver preflight, and the starting baseline — with **zero agent invocations**.
+
+| Verdict | Meaning | Next action |
+| --- | --- | --- |
+| **Ready** | Success rule is unmet, checks ran cleanly, and declared `expectedFailure` diagnostics matched | Inspect the actual failure lines and guarded paths, then run. |
+| **Already satisfied** | Success rule passes right now | Check for prior work or weak assertions before relaxing `baseline`. |
+| **Broken** | A check failed to launch, timed out, or returned a shell execution error | Fix the command or environment first. |
+| **Inconclusive** | Expected failure text or metric score was missing | Tighten the check or narrow the claim. |
+
+Always inspect the listed protected paths. Automatic detection watches test-like paths named directly in commands (up to a 5,000-file directory scan); for bare test runners like `npm test`, declare explicit `guard:` entries covering tests, scripts, and config.
+
+<!-- id: choose-a-profile -->
 ## Choose a profile
 
-`profile: explore` uses the normal configurable defaults and edits in place.
-Omitting the profile has the same effect. A strict baseline rejects a passing
-success rule. A broken or inconclusive baseline stops even in warning mode.
+Set `profile:` in your `.loop.yaml` to match how closely you plan to supervise the run:
 
-`profile: supervised` edits in place. It requires at least one
-`expectedFailure`, forces preflight, strict baseline and error-level spec
-and evaluator guards. It defaults to 30 minutes, three stagnant turns and two
-consecutive driver errors. You can change the numeric limits.
+### `profile: explore` *(default)*
 
-`profile: autonomous` adds the following requirements.
+Edits your workspace in place with standard configurable defaults. A strict baseline rejects an already-passing success rule, while a broken or inconclusive baseline stops even in warning mode. Use `explore` while iterating on checks and shaping a task.
 
-- Supply a [fixture manifest](./check-validation-integration.md) covering
-  every evaluator. Use the default `all-pass` rule and command checks with explicit timeouts and protected
-  inputs. Declare `editable` as workspace-relative files or directories,
-  such as `[src, README.md]`. These are literal paths, without globs.
-- Use a small, self-contained workspace. The temporary copy omits
-  `.git`, `.loopgen` and `node_modules`. Links, special files and large
-  inventories are unsupported. Keep credentials outside this workspace.
-  The runner does not install dependencies.
-- Checks must leave the candidate unchanged. The runner audits file changes
-  after turns and rejects changes outside the declared scope. It checks for
-  completed agent work, then applies the net patch to another copy of the
-  original project and repeats the checks. A changed original invalidates replay.
-- The candidate remains in the temporary directory named in the report.
-  The replay and verification-only copies are removed. Save the patch before
-  the operating system cleans up temporary files.
+### `profile: supervised`
 
-**Execution boundary** — a copy separates normal edits. Commands and drivers
-retain their host permissions and can reach other paths, credentials and the
-network. Use an external sandbox for untrusted inputs. Accept only reviewed
-specs, commands and plugins.
+Edits in place with tighter guardrails for human-reviewed runs:
 
+- Requires at least one `expectedFailure` diagnostic.
+- Forces preflight, `baseline: strict`, `specGuard: error`, and `evaluatorGuard: error`.
+- Sets default safety caps: 30 minutes (`maxDurationMs`), 3 stagnant turns (`maxStagnantIterations`), and 2 consecutive driver errors (`maxDriverErrors`). You can still tune the numeric limits.
+
+### `profile: autonomous`
+
+Built for unattended execution, CI, and batch queues. Adds strict isolation, edit scope, and clean-copy re-check requirements on top of `supervised`:
+
+- **Tested checks** — requires a [check-validation manifest](./check-validation-integration.md) covering every check, `all-pass` success criteria, and `command` checks with explicit timeouts and protected inputs.
+- **Explicit edit scope** — declare `editable` as literal workspace-relative files or directories (e.g., `[src, README.md]`, no globs). Any edit outside `editable` fails the audit.
+- **Clean copy & re-check** — runs inside a temporary copy (omitting `.git`, `.loopgen`, and `node_modules`; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a *second* clean copy of the original checkout and re-runs every check. Any change to the original checkout invalidates the re-check.
+- **Candidate preservation** — the winning candidate remains in the temporary directory printed in the report (re-check and verification copies are removed). Save the patch before the OS cleans up temporary directories.
+
+> [!CAUTION]
+> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and check commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
+
+<!-- id: control-retries-and-spending -->
 ## Control retries and spending
 
 | Field under `limits` | Behavior |
-|---|---|
-| `maxIterations` | Maximum agent invocations, default 5 |
-| `iterationTimeoutMs` | Cancellation signal for one turn and its checks |
-| `maxDurationMs` | Run cancellation signal, including baseline and replay |
-| `maxStagnantIterations` | Stop after repeated failures without edits. Also detects an A-B-A-B workspace cycle |
-| `maxRepeatedFailures` | Optional stricter threshold for identical failures even with edits |
-| `maxDriverErrors` | Stop after consecutive driver failures |
-| `maxFeedbackChars` | Feedback budget per turn, default 16,000. Requirements are separate |
-| `maxTokens`, `maxCostUsd` | Post-turn thresholds based on reported usage |
+| --- | --- |
+| `maxIterations` | Maximum agent invocations (default `5`). |
+| `iterationTimeoutMs` | Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed. |
+| `maxDurationMs` | Whole-run duration limit across baseline, turns, checks, and clean-copy re-runs (stops with `budget-exceeded`). |
+| `maxStagnantIterations` | Stops runs that get stuck (repeated failures with no edits) or go in circles (an A-B-A-B workspace cycle, `oscillating`). |
+| `maxRepeatedFailures` | Optional stricter stop for identical failures even when edits occur. |
+| `maxDriverErrors` | Stops with `environment-error` after consecutive driver failures. |
+| `maxFeedbackChars` | Per-turn feedback budget (default `16,000`; requirements are separate). |
+| `maxTokens`, `maxCostUsd` | Post-turn spending thresholds on reported usage. |
 
-Timeouts require cooperative drivers. A spending threshold can be exceeded
-within a turn. Passing over budget produces a warning in place and a failure
-under the autonomous profile. Missing usage also requires autonomous review
-when a spending threshold is configured. Use provider limits for hard caps.
+Timeouts rely on cooperative drivers, and a single turn can overshoot a spend cap before the post-turn check runs. Crossing a budget on a passing turn logs a warning in `explore`/`supervised` and stops with `budget-exceeded` in `autonomous` (missing usage under a budget triggers `needs-review` in `autonomous`). Pair these limits with provider-level billing caps.
 
-## Review, recover and promote
+<!-- id: review-recover-and-promote -->
+## Review, recover, and promote
 
 ```bash
-loopgen run examples/retry/retry.loop.yaml --report retry.loop.report.json
-loopgen review retry.loop.report.json
+npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
+npm run loopgen -- review retry.loop.report.json
 ```
 
-Compare the candidate to the starting checkout. Review each changed file and
-the fixture gaps. Apply just the intended edits to your branch and run the
-project's normal CI before merging. Nothing promotes the candidate automatically.
+Nothing promotes a candidate automatically. Compare the candidate to your starting checkout, review every changed file and any open fixture gaps, apply only the intended edits to your branch, and run your project's normal CI before merging.
+
+Quick outcome triage (see the [full 18-outcome reference](./debugging-loops.md#2-classify-by-outcome) in Debugging):
 
 | Outcome | Next action |
-|---|---|
-| `blocked` | Resolve the decision in the agent's blocker report |
-| `stalled`, `oscillating` | Inspect the last failures and repeated workspace states. Revise the contract or approach before retrying |
-| `environment-error` | Repair driver availability or configuration |
-| `invalid-baseline`, `baseline-vacuous` | Recheck the starting workspace, commands and expected diagnostic |
-| `needs-review`, `verification-inconclusive` | Inspect scope, usage, evaluator writes and replay evidence. Keep the candidate separate |
-| `spec-tampered`, `evaluator-tampered` | Restore trusted inputs before starting a new run |
-| `budget-exceeded`, `max-iterations`, `aborted` | Review partial edits and decide whether to start a new bounded run |
+| --- | --- |
+| `blocked` | Resolve the decision in the agent's blocker report. |
+| `stalled`, `oscillating` | Stuck or going in circles — inspect last failures and repeated states; tighten requirements or split the task. |
+| `environment-error` | Repair driver CLI availability or credentials. |
+| `invalid-baseline`, `baseline-vacuous` | Checks didn't start red as expected — recheck the starting workspace, commands, and `expectedFailure`. |
+| `needs-review`, `verification-inconclusive` | Inspect scope, usage, check writes, and clean-copy re-check evidence; keep candidate separate. |
+| `spec-tampered`, `evaluator-tampered` | Restore protected spec or test files before starting a new run. |
+| `falsified` | A challenger agent found a failing case — inspect it and save it as a regression test with [`loopgen promote`](./promote.md). |
+| `budget-exceeded`, `max-iterations`, `aborted` | Review partial edits before starting a new bounded run. |
 
-Save `--report` for the full evaluation records, handoff and replay. Use
-`--trace` for a detailed trajectory. Logs can contain sensitive output.
-A new run starts with a fresh baseline and does not resume a prior budget.
+Save `--report` for full check records, handoff, and clean-copy re-check evidence, and `--trace` for the step-by-step tool log. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.
 
-## Compare engine versions
+<!-- id: prepare-a-retry-contract -->
+## Prepare a retry contract (`loopgen prepare`)
 
-After installing dependencies, export a trusted earlier revision to an empty
-ignored directory. Choose a revision compatible with your installed dependencies.
+For the supported Node retry workflow, `loopgen prepare` automates drafting and challenging a contract from an issue file before you review and run it. See [Experimental: Prepare a contract from an issue](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) for the full configuration and walkthrough.
+
+After reviewing `prepared/readiness.json`, `prepared/claims.json`, edit scope, and open gaps (confirming all three synthetic faults are caught and only the delay check fails on the original code), run the mock fix explicitly:
 
 ```bash
-mkdir -p .loopgen
-mkdir .loopgen/control
+npm run loopgen -- run prepared/task.loop.yaml --report prepared/run.json
+npm run loopgen -- review prepared/run.json
+```
+
+<!-- id: compare-engine-versions -->
+## Compare engine versions (benchmark harness)
+
+To benchmark this branch against a trusted earlier Git revision on synthetic retry tasks:
+
+```bash
+mkdir -p .loopgen/control
 git archive a0668458 src package.json | tar -x -C .loopgen/control
 node --import tsx scripts/benchmark.mjs .loopgen/control/src/index.ts
 ```
 
-Append `--local MODEL_ID` for LM Studio on loopback port 1234. The harness
-requests only JSON edits to synthetic retry data. It compares one direct
-invocation, the exported engine and this branch on six cases. A separate
-scorer checks all delays and permanent-error behavior. It also checks whether
-missing dependencies, contradictions and ambiguous instructions were escalated.
-The direct arm makes no engine success claim. A correct starting file counts
-as a correct final state. Each arm runs once per case. Repeat trials before
-drawing conclusions about speed or model reliability. Missing prices are
-reported as unknown. This small benchmark does not measure general coding ability.
+Append `--local MODEL_ID` to test against LM Studio on `127.0.0.1:1234`. The harness compares one direct invocation, the exported control engine, and this branch across six synthetic JSON-edit cases — scoring delay schedules, permanent-error behavior, and escalation on missing dependencies, contradictions, or ambiguity. Each arm runs once per case (repeat trials before drawing conclusions about speed or model reliability), and missing price metadata is reported as unknown.

@@ -1,10 +1,11 @@
 <!DOCTYPE html>
+<!-- Generated from docs/lint-and-trust.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Why the green is earned — loop-generator</title>
-<meta name="description" content="The engine's trust guards keep a finished run from reporting a false 'all checks passed' — tamper-watched specs and tests, baseline checks, workspace-diff attestation, budget ceilings — plus a lint that catches a bad spec before any agent runs.">
+<meta name="description" content="How loop-generator proves a green run was earned: control profiles, protected tests and specs, testing checks first, challenging passing runs, lint rules, and spend limits.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -14,7 +15,8 @@
     <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
     <nav class="site-nav">
       <a href="getting-started.html">Getting started</a>
-      <a class="active" href="trust.html">Why the green is earned</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
       <a href="authoring.html">Authoring</a>
       <a href="debugging.html">Debugging</a>
       <a href="observing.html">Observing</a>
@@ -28,220 +30,141 @@
 <div class="wrap docs-body">
   <aside class="docs-toc">
     <div class="toc-title">On this page</div>
-    <a href="#prepare">Preparation boundaries</a>
-    <a href="#trust">What the report can tell you</a>
+    <a href="#profiles">Choose how much control to give (profiles)</a>
+    <a href="#trust">Layered safeguards</a>
+    <a href="#beyond-green">Beyond passing tests: test your checks, challenge the fix, keep the test</a>
     <a href="#lint">Linting before you run</a>
     <a href="#budget">Budget ceilings</a>
+    <a href="#boundary">Execution and security boundary</a>
+    <a href="#prepare">Preparation boundaries (loopgen prepare)</a>
   </aside>
 
   <main class="docs-content">
-    <h1>Why the green is earned</h1>
-    <p class="lead">
-      A run ends in a report, not a claim. This page is what that report can
-      tell you — that the checks were real, that the agent did the work, that
-      nothing it wasn't allowed to touch was touched — how each check is made,
-      which are always on and which you arm in the spec, and where each has
-      honest limits. <code>loopgen lint</code>
-      catches a bad spec before any agent runs at all.
-    </p>
+<h1>Why the green is earned</h1>
 
-    <div class="callout">
-      <strong>Test your protections.</strong> <a href="../course/#/trust-model">Delegate responsibly</a> lets you change the profile, restrict edits and simulate rewriting the acceptance check.
-    </div>
+<p class="lead">A run ends in a report, not a claim. This page explains how <code>loop-generator</code> proves your checks were real, the agent did genuine work, your tests and spec stayed protected, and the passing result held up under challenge — plus where each safeguard has honest limits.</p>
 
-    <h2 id="prepare">Preparation boundaries</h2>
-    <p>Preparation can spend authoring turns and execute trusted project code.
-    Use a disposable environment with no production credentials. Keep secrets
-    out of reports, selected evidence and driver options. The example uses
-    mock drivers. Real drivers may send the supplied source and control to a provider.</p>
-    <p>Choose a reviewed fixture or compatible previous release as the control.
-    Every supplied check must pass there. The validator replays the original
-    and faulty cases twice and checks protected files. An approved exclusion
-    stays visible. Fake-clock evidence leaves real network timing untested.
-    <a href="authoring.html#prepare">Review the scope</a> before implementation.</p>
+<div class="callout"><strong>Test the protections live.</strong> In the workshop's <a href="../course/#/trust-model">Delegate responsibly</a> lesson, switch profiles, restrict editable paths, and try rewriting a check mid-run.</div>
 
-    <h2 id="trust">What the report can tell you</h2>
-    <p>
-      "All checks passed" is only meaningful if the checks actually exercise the
-      new requirement and the agent actually did something. The loop runner that
-      doesn't believe the agent earns that title in layers:
-    </p>
+<h2 id="profiles">Choose how much control to give (profiles)</h2>
 
-    <h3>Real files changed — change detection (git)</h3>
-    <p>
-      Every iteration is diffed non-destructively, via a throwaway index. The
-      report shows a <code>git diff --stat</code>, and a green run that changed
-      no files is flagged as likely vacuous. Build and runtime artifacts (logs,
-      databases, compile caches, generated assets) are excluded so that merely
-      running the test suite can't masquerade as "the agent did work"; add your
-      own globs with <code>workspace.ignore</code>. When the workspace isn't a
-      git repo (or is git-ignored), it falls back to an independent
-      content-hash walk of the working tree — so a driver that omits (or
-      fabricates) <code>changedFiles</code> still can't silence the
-      vacuous-success guard; driver-reported files are only consulted as a
-      secondary signal when the walk hits its file cap. The run then carries a
-      persistent caveat: no unified diff, and very large trees are capped.
-    </p>
+<p>Set <code>profile:</code> in your <code>.loop.yaml</code> to match how closely you plan to review the run:</p>
 
-    <h3>The checks were red before the work — baseline evaluation</h3>
-    <p>
-      The baseline runs the checks once <em>before</em> any agent work. If they
-      already pass, your checks don't test the requirement — there is nothing
-      for the agent to earn — so by default (<code>limits.baseline:
-      "strict"</code>, or <code>--strict-baseline</code>) the run fails right
-      there with <code>baseline-vacuous</code>, before a single agent turn is
-      spent. <code>true</code> (or <code>--baseline</code>) downgrades that to
-      a warning on an otherwise-normal run. <code>false</code> skips the
-      pre-agent run entirely; set it when your checks have side effects (db
-      migrate/seed) that must not run twice. It's stack-agnostic: it just runs
-      whatever evaluators you defined on the pre-agent workspace.
-    </p>
+<table>
+<thead><tr><th>Profile</th><th>Workspace</th><th>What it enforces</th><th>Best for</th></tr></thead>
+<tbody>
+<tr><td><code>explore</code> <em>(default)</em></td><td>Edits in place</td><td>Standard guards (<code>baseline: strict</code>, <code>specGuard: error</code>, <code>evaluatorGuard: error</code>), all configurable</td><td>Iterating on checks while shaping a task</td></tr>
+<tr><td><code>supervised</code></td><td>Edits in place</td><td>Requires at least one <code>expectedFailure</code>; enforces preflight, red-first checks, protected tests/spec, and stall/duration limits (30 min, 3 stuck turns, 2 driver errors)</td><td>Reviewing diffs interactively in your working directory</td></tr>
+<tr><td><code>autonomous</code></td><td>Isolated copy + clean re-check</td><td>Everything in <code>supervised</code>, plus explicit <code>editable</code> scope, <a href="check-validation-integration.html">tested check fixtures</a> covering every check, clean check runs, strict budget stops, and re-running checks on a clean copy</td><td>Unattended runs, CI, and batch queues</td></tr>
+</tbody>
+</table>
 
-    <h3>The checks didn't race each other — sequential evaluators (default)</h3>
-    <p>
-      Evaluators run one at a time (<code>evaluation.concurrency: 1</code>) so
-      checks that share external state (several <code>bin/rails</code> checks
-      against one SQLite database, say) can't race and deadlock into false
-      failures. Raise <code>evaluation.concurrency</code> only for genuinely
-      independent checks that are safe to run in parallel.
-    </p>
+<p>See the <a href="delegation.html">Delegation &amp; profiles guide</a> for the full configuration details and merge checklist.</p>
 
-    <h3>The success criteria weren't rewritten — spec-integrity guard</h3>
-    <p>
-      If the loop spec lives inside the workspace, the agent can edit its own
-      success criteria. The runner watches the spec file, excludes it from the
-      work diff (so a spec-only edit can't fake "work"), and by default
-      (<code>specGuard: "error"</code>) fails the run
-      (<code>spec-tampered</code>) if the agent modified it, so an altered
-      contract can't report green. <code>"warn"</code> lets the green stand
-      with a caveat; <code>"off"</code> disables the watch. Best practice: keep specs outside
-      the target repo.
-    </p>
+<h2 id="trust">Layered safeguards</h2>
 
-    <h3>The tests weren't edited — evaluator-integrity guard</h3>
-    <p>
-      The real success criteria for a <code>command</code> check are the test
-      files it runs, and the agent could fake a green by editing them. The
-      runner watches those files — auto-detected from the command (e.g.
-      <code>bin/rails test test/foo_test.rb</code>), plus any
-      <code>evaluators[].guard</code> paths — excludes them from the work diff,
-      and by default (<code>evaluatorGuard: "error"</code>) fails the run
-      (<code>evaluator-tampered</code>) if any changed. <code>"warn"</code>
-      lets the green stand with a caveat; <code>"off"</code> disables it. A bare
-      runner with no file arguments (<code>npm test</code>) names nothing and is
-      intentionally not watched. When both guards fire, spec-tamper takes
-      precedence.
-    </p>
+<p>&quot;All checks passed&quot; only means something if the checks actually test the requirement and the agent actually solved it. The engine verifies that claim in layers:</p>
 
-    <h3>The agent actually finished — honest outcomes</h3>
-    <p>
-      Drivers report a <code>stopReason</code>
-      (<code>completed | max_turns | aborted | error</code>). When the agent
-      runs out of turns or errors but the checks pass anyway, the run still
-      succeeds (checks are the source of truth), but the report says so instead
-      of showing a clean green. The same honesty applies at the process level:
-      a CLI driver whose binary fails to spawn surfaces as an <code>error</code>
-      rather than a vacuous success, and a user abort takes precedence over the
-      incidental spawn error it causes.
-    </p>
-    <div class="callout">
-      All caveats are collected in <code>report.warnings</code> and printed
-      under <code>⚠ warnings:</code> — and when the run is
-      <a href="observing.html">traced</a>, they also become <code>signal</code>
-      records in the trace and span events in the OTLP tree, so a suspicious
-      green is visible in your tracing UI too. Drivers that report a session id
-      can also resume after a <code>max_turns</code> stop (opt-in:
-      <code>driver.options.resume: true</code>).
-    </div>
+<h3 id="real-files-changed--change-detection">Real files changed — change detection</h3>
 
-    <h2 id="lint">Linting before you run</h2>
-    <p>
-      A misconfigured spec can burn hours before failing for a reason that had
-      nothing to do with the agent. <code>loopgen lint</code> catches those
-      statically, in milliseconds, before any agent turn:
-    </p>
-<pre><code>loopgen lint my-feature.loop.yaml
-loopgen lint punch-list.batch.yaml      <span class="c"># lints the manifest + every item's spec</span>
-loopgen lint my.loop.yaml --strict      <span class="c"># exit non-zero on warnings too</span>
-loopgen lint my.loop.yaml --json        <span class="c"># machine-readable findings</span></code></pre>
-    <p>It flags, among other things:</p>
-    <table>
-      <thead><tr><th>Rule</th><th>Severity</th><th>What it catches</th></tr></thead>
-      <tbody>
-        <tr>
-          <td><code>SPEC-WORKDIR-NOT-PROJECT</code></td>
-          <td><span class="pill red">error</span></td>
-          <td>The resolved workspace isn't a git repo and has no markers for the
-            declared stack, yet the spec expects an existing project. Catches a
-            <code>workspace.dir</code> and a batch <code>base</code> that both go
-            relative and compound (e.g. <code>../..</code> applied twice, landing
-            in <code>$HOME</code>).</td>
-        </tr>
-        <tr>
-          <td><code>SPEC-EVAL-BINARY-MISSING</code><br><code>SPEC-EVAL-FILE-MISSING</code></td>
-          <td><span class="pill red">error</span></td>
-          <td>A check's binary or referenced script doesn't exist where it will
-            run.</td>
-        </tr>
-        <tr>
-          <td><code>SPEC-EVAL-DESTRUCTIVE-ENV</code></td>
-          <td><span class="pill amber">warn</span></td>
-          <td>A check mutates a database without a test env, so it would alter
-            your dev data every iteration.</td>
-        </tr>
-        <tr>
-          <td><code>SPEC-EVAL-SHARED-RESOURCE</code></td>
-          <td><span class="pill amber">warn</span></td>
-          <td>Multiple stateful checks set to run in parallel
-            (<code>evaluation.concurrency &gt; 1</code>) can race on a shared
-            database. Evaluators run sequentially by default, so this only fires
-            when you opt in.</td>
-        </tr>
-        <tr>
-          <td><code>SPEC-SMOKE-SELF-FULFILLING</code></td>
-          <td><span class="pill amber">warn</span></td>
-          <td>A smoke test that creates records but never drives a real endpoint
-            may pass without exercising the feature.</td>
-        </tr>
-        <tr>
-          <td><code>BATCH-MAXITER-OVERRIDE</code><br><code>BATCH-NEEDS-AS-ORDERING</code><br><code>BATCH-FAILFAST-CHAIN</code></td>
-          <td><span class="pill amber">warn</span></td>
-          <td>Batch-manifest pitfalls: item overrides, <code>needs</code> used
-            purely for ordering, and fail-fast chains.</td>
-        </tr>
-      </tbody>
-    </table>
-    <p>
-      Exit codes: <code>2</code> if any errors, <code>1</code> if
-      <code>--strict</code> and warnings, else <code>0</code>. The
-      error-severity workspace checks also run automatically as part of every
-      <code>run</code> (the resolved workspace is printed up front); skip with
-      <code>--skip-preflight</code>.
-    </p>
+<p>Every turn is diffed non-destructively using a throwaway Git index. The report includes a <code>git diff --stat</code>, and a green run that changed no source files is flagged instead of celebrated. Build and runtime artifacts (logs, databases, compile caches, generated assets) are excluded automatically so running tests cannot masquerade as agent work; add custom globs under <code>workspace.ignore</code>.</p>
 
-    <h2 id="budget">Budget ceilings</h2>
-    <p>
-      <code>limits.maxCostUsd</code> and <code>limits.maxTokens</code> (both
-      optional) are post-turn thresholds on driver-reported usage. The engine sums
-      usage across iterations and, when a non-converging iteration pushes the
-      total past a limit, stops with outcome <code>budget-exceeded</code> rather
-      than funding another turn.
-    </p>
-    <ul>
-      <li>A passing turn above the threshold carries a warning. Autonomous runs
-        stop with <code>budget-exceeded</code> even on a passing turn.</li>
-      <li>An un-instrumented driver that reports no usage can never trip a
-        budget. Autonomous runs require review if configured usage is missing.</li>
-      <li><code>maxTokens</code> counts input + output combined.</li>
-    </ul>
+<p>When a workspace is not a Git repository (or is git-ignored), the engine falls back to an independent content-hash walk of the working tree so a driver that omits or fabricates <code>changedFiles</code> still cannot silence the no-changes warning. That fallback carries a persistent warning: no unified diff, and very large trees are capped.</p>
+
+<h3 id="confirm-the-checks-start-red-baseline-strict">Confirm the checks start red (<code>baseline: strict</code>)</h3>
+
+<p>Before the agent's first turn, the engine runs your checks on the starting workspace. If they already pass, there is nothing left for the agent to earn. Under the default (<code>limits.baseline: strict</code>), the run stops immediately with <code>baseline-vacuous</code> after zero agent turns.</p>
+
+<p>Set <code>baseline: true</code> to downgrade an already-passing start to a warning, or <code>baseline: false</code> only when your checks have side effects (such as database migrations) that cannot run twice.</p>
+
+<h3 id="checks-do-not-race--sequential-evaluation">Checks do not race — sequential evaluation</h3>
+
+<p>Checks (<code>evaluators:</code>) run one at a time by default (<code>evaluation.concurrency: 1</code>) so stateful checks sharing a database or server cannot race into spurious failures. Increase <code>evaluation.concurrency</code> only for genuinely independent checks.</p>
+
+<h3 id="protect-your-spec-specguard">Protect your spec (<code>specGuard</code>)</h3>
+
+<p>If a <code>.loop.yaml</code> lives inside <code>workspace.dir</code>, an agent could rewrite its own contract to pass. The engine hashes the spec, excludes it from the work diff, and fails the run with <code>spec-tampered</code> (<code>specGuard: error</code>, default) if it changes. Best practice is still to store specs outside the target repository.</p>
+
+<h3 id="protect-your-tests-evaluatorguard">Protect your tests (<code>evaluatorGuard</code>)</h3>
+
+<p>For <code>command</code> checks, the test files themselves <em>are</em> the contract. The engine hashes test paths auto-detected from each command (for example, <code>bin/rails test test/foo_test.rb</code>) plus any explicit <code>evaluators[].guard</code> paths, excludes them from the work diff, and fails the run with <code>evaluator-tampered</code> (<code>evaluatorGuard: error</code>, default) if any change.</p>
+
+<div class="callout warn"><strong>Guard bare test runners explicitly.</strong> A command with no file arguments (like <code>npm test</code> or <code>pytest</code>) names no specific files on the command line. Add <code>guard: [test, package.json]</code> (or your project's actual test and config paths) so the engine watches them, and inspect what is covered with <code>loopgen verify</code>.</div>
+
+<p>When both spec and test guards fire on the same turn, <code>spec-tampered</code> takes precedence.</p>
+
+<h3 id="honest-agent-outcomes">Honest agent outcomes</h3>
+
+<p>Drivers report a structured <code>stopReason</code> (<code>completed | max_turns | aborted | error</code>). Under in-place profiles (<code>explore</code> / <code>supervised</code>), if checks pass on a turn where the agent errored or ran out of turns, the run still reports <code>success</code> with a caveat in <code>report.warnings</code> — and a <code>signal</code> record when <a href="observing.html">observing runs</a>. Under <code>profile: autonomous</code>, passing checks require confirmed completed agent work (<code>agent.ok</code>, <code>stopReason: completed</code>, and net file changes); an incomplete turn or empty diff fails closed as <code>needs-review</code> instead of <code>success</code>. Drivers with session IDs can resume after <code>max_turns</code> when <code>driver.options.resume: true</code> is set.</p>
+
+<h2 id="beyond-green">Beyond passing tests: test your checks, challenge the fix, keep the test</h2>
+
+<p>Protecting your tests catches tampering and already-green baselines, but a passing run can still hide weak checks or edge cases you hadn't thought of. Three opt-in tools close that gap:</p>
+
+<ol>
+<li><strong>Test your checks first (<code>validate-checks</code> / <code>checkValidation.manifest</code>).</strong> Run your checks against a known-good example and broken examples before any agent turn is spent. Missed bugs stop the run with <code>preflight-failed</code>, and all manifest and fixture files are SHA-256 verified across the run. See <a href="check-validation.html">Test your checks first</a> and <a href="check-validation-integration.html">Testing checks inside a loop</a>.</li>
+<li><strong>Challenge a passing run (<code>challenge:</code>).</strong> After your main checks pass, give a second <strong>challenger agent</strong> a fresh copy of the solution to find a reproducible bug your tests missed. Prose opinions never count — only a runnable failing test case inside <code>challengeDir</code> that exits with a declared rejection code (<code>outcome: falsified</code>). See <a href="adversarial-falsification.html">Challenge a passing run</a>.</li>
+<li><strong>Save caught bugs as permanent tests (<code>loopgen promote</code>).</strong> Turn any caught failing case into a permanent, guarded regression file and wire it directly into your <code>.loop.yaml</code> so every discovered failure makes your test suite stronger. See <a href="promote.html">Save caught bugs as regression tests</a>.</li>
+</ol>
+
+<h2 id="lint">Linting before you run</h2>
+
+<p>A misconfigured spec can waste minutes and tokens before failing for a reason unrelated to the task. <code>loopgen lint</code> catches common traps statically in milliseconds:</p>
+
+<pre><code>npm run loopgen -- lint my-feature.loop.yaml
+npm run loopgen -- lint punch-list.batch.yaml<span class="c">   # lints the manifest and every item spec</span>
+npm run loopgen -- lint my.loop.yaml --strict<span class="c">   # exit non-zero on warnings too</span>
+npm run loopgen -- lint my.loop.yaml --json<span class="c">     # machine-readable findings</span></code></pre>
+
+<p>Key rules (see <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/rules.ts"><code>src/lint/rules.ts</code></a> and <a href="https://github.com/ShortStackEngineer/loop-generator/blob/master/src/lint/index.ts"><code>src/lint/index.ts</code></a> for the complete catalog, including advisory/info rules such as <code>SPEC-WORKDIR-MISSING</code>, <code>SPEC-EVAL-CWD-MIXED</code>, <code>SPEC-PRIOR-LESSON</code>, <code>SPEC-REQ-UNVERIFIED-ARTIFACT</code>, and <code>SPEC-BASELINE-RECOMMENDED</code>):</p>
+
+<table>
+<thead><tr><th>Rule</th><th>Severity</th><th>What it catches</th></tr></thead>
+<tbody>
+<tr><td><code>SPEC-WORKDIR-NOT-PROJECT</code></td><td><span class="pill red">error</span></td><td>Resolved workspace is neither a Git repo nor contains stack markers (catches compounded relative paths like <code>../..</code> applied twice).</td></tr>
+<tr><td><code>SPEC-DRIVER-UNKNOWN</code><br><code>SPEC-CHALLENGE-DRIVER-UNKNOWN</code><br><code>SPEC-EVAL-UNKNOWN</code><br><code>SPEC-NO-EVALUATORS</code></td><td><span class="pill red">error</span></td><td>Unknown driver or check type, or a spec with no checks declared.</td></tr>
+<tr><td><code>SPEC-EVAL-BINARY-MISSING</code></td><td><span class="pill red">error</span></td><td>A project-local binary (<code>./script.sh</code>, <code>bin/foo</code>) does not exist where the check will run.</td></tr>
+<tr><td><code>SPEC-EVAL-FILE-MISSING</code></td><td><span class="pill amber">warn</span></td><td>A script or file referenced in a check command does not exist in the workspace.</td></tr>
+<tr><td><code>SPEC-EVAL-DESTRUCTIVE-ENV</code></td><td><span class="pill amber">warn</span></td><td>A check mutates a database without a test environment configured.</td></tr>
+<tr><td><code>SPEC-EVAL-SHARED-RESOURCE</code></td><td><span class="pill amber">warn</span></td><td>Multiple stateful checks configured with <code>evaluation.concurrency &gt; 1</code> may race on shared state.</td></tr>
+<tr><td><code>SPEC-SMOKE-SELF-FULFILLING</code></td><td><span class="pill amber">warn</span></td><td>A smoke test seeds its own data without calling a real entrypoint, risking false greens.</td></tr>
+<tr><td><code>BATCH-INVALID</code></td><td><span class="pill red">error</span></td><td>Malformed batch manifest or broken item spec reference.</td></tr>
+<tr><td><code>BATCH-MAXITER-OVERRIDE</code><br><code>BATCH-NEEDS-AS-ORDERING</code><br><code>BATCH-FAILFAST-CHAIN</code></td><td><span class="pill amber">warn</span></td><td>Batch manifest pitfalls: item overrides, unnecessary <code>needs</code> chains, and fail-fast cascades.</td></tr>
+</tbody>
+</table>
+
+<p>Exit codes: <code>2</code> on any error, <code>1</code> on warnings with <code>--strict</code>, <code>0</code> otherwise. Error-severity workspace rules also run automatically during preflight on every <code>loopgen run</code> (skip only with <code>--skip-preflight</code>).</p>
+
+<h2 id="budget">Budget ceilings</h2>
+
+<p>Optional <code>limits.maxCostUsd</code> and <code>limits.maxTokens</code> (input + output combined) enforce post-turn spending thresholds on driver-reported usage:</p>
+
+<ul>
+<li>When a non-converging turn pushes cumulative spend past a limit, the engine stops with <code>budget-exceeded</code> rather than funding another turn.</li>
+<li>On a <strong>passing</strong> turn that crosses the threshold, in-place profiles (<code>explore</code> / <code>supervised</code>) report <code>success</code> with a warning, whereas <code>profile: autonomous</code> fails closed with <code>budget-exceeded</code>.</li>
+<li>If a driver reports no usage metrics, in-place runs cannot trip a budget; <code>profile: autonomous</code> flags the run as <code>needs-review</code> whenever a spend limit is configured but usage is missing.</li>
+<li>Because limits are checked after each turn, a single turn can overshoot; pair them with provider-side billing caps for hard ceilings.</li>
+</ul>
+
+<h2 id="boundary">Execution and security boundary</h2>
+
+<div class="callout danger"><p><strong>Isolation is not a security sandbox.</strong> Temporary project copies (<code>profile: autonomous</code>, <code>validate-checks</code>, and <code>challenge:</code>) prevent accidental file edits to your source checkout, and hash guards detect tampered specs and tests at checkpoints. However, check commands, drivers, and plugins execute with your <strong>host OS permissions</strong> — they can reach the network, environment variables, and files outside the workspace.</p>
+<p>- Run only reviewed specs, commands, and plugins. - Keep production credentials out of workspaces, specs, and logs. - Use an external container or VM sandbox for untrusted repositories or code.</p></div>
+
+<h2 id="prepare">Preparation boundaries (<code>loopgen prepare</code>)</h2>
+
+<p>When using the experimental <a href="authoring.html#prepare"><code>loopgen prepare</code></a> workflow, drafting turns execute trusted project code and real drivers may send the supplied source and control directories to a model provider. Run preparation in a disposable environment without production credentials, use a reviewed working implementation as <code>controlDir</code>, and remember that fake-clock tests leave real network timing unverified.</p>
   </main>
 </div>
 
 <footer class="site-footer">
   <div class="inner">
-    <span>loop-generator — write the definition of done, any agent does the work, you get the receipt.</span>
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
     <span>
       <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
       <a href="roadmap.html">Roadmap</a> ·
       <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
     </span>

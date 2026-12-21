@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<!-- Generated from docs/adversarial-falsification.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Challenge a passing run (challenge:) — loop-generator</title>
+<meta name="description" content="Challenge a passing run with a second agent to find reproducible bugs your tests missed — prose opinions never count.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a class="active" href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#spec-configuration">Spec configuration</a>
+    <a href="#modes-onfalsified">Modes (onFalsified)</a>
+    <a href="#isolation-boundary">Isolation boundary</a>
+    <a href="#report-cli-output">Report &amp; CLI output</a>
+    <a href="#next-steps">Next steps</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Challenge a passing run (<code>challenge:</code>)</h1>
+
+<p class="lead">Passing tests are a good start — they prove a solution cleared the checks you thought of up front. Add a <code>challenge:</code> block to a <code>.loop.yaml</code> to give a second <strong>challenger agent</strong> a chance to find something your tests missed. Every reproducible failure it finds can send the fix back for another round — and make your test suite permanently stronger.</p>
+
+<p>The rule is <strong>runnable proof only</strong> (no prose opinions):</p>
+
+<ul>
+<li>The challenger <strong>cannot</strong> pass or fail a solution with commentary.</li>
+<li>It runs on a fresh isolated copy of the candidate and may write files only inside <code>challengeDir</code>.</li>
+<li>A failure counts (<code>falsified</code>) <strong>only</strong> when the challenger writes files inside <code>challengeDir</code> and <code>challenge.command</code> exits with one of <code>rejectExitCodes</code>.</li>
+<li>Timeouts, edits outside <code>challengeDir</code>, or exit codes outside <code>rejectExitCodes</code> are reported as <code>verification-inconclusive</code> — never as <em>&quot;no new failures found&quot;</em> (<code>survived</code>) or <em>&quot;found a failing case&quot;</em> (<code>falsified</code>). Exit codes alone cannot tell an assertion failure from an unexpected crash when both share a declared rejection code (including the default <code>rejectExitCodes: [1]</code>); use a distinct code such as <code>10</code> so unexpected crashes classify as <code>verification-inconclusive</code>.</li>
+</ul>
+
+<h2 id="spec-configuration">Spec configuration</h2>
+
+<pre><code><span class="k">challenge:</span>
+  <span class="k">driver:</span>
+    <span class="k">uses:</span> grok<span class="c">                # any registered AgentDriver (different model/prompt from worker)</span>
+    <span class="k">options:</span>
+      <span class="k">maxTurns:</span> 20
+      <span class="k">alwaysApprove:</span> true
+  <span class="k">command:</span> &quot;node .loopgen/challenges/probe.cjs&quot;
+  <span class="k">challengeDir:</span> &quot;.loopgen/challenges&quot;<span class="c">   # default; workspace-relative, no &quot;..&quot; or &quot;.&quot;</span>
+  <span class="k">rejectExitCodes:</span> [10]<span class="c">                 # default [1]; nonempty integers in 1..125</span>
+  <span class="k">timeoutMs:</span> 30000<span class="c">                      # default 30000</span>
+  <span class="k">onFalsified:</span> retry<span class="c">                    # &quot;fail&quot; (default) | &quot;retry&quot;</span>
+  <span class="k">prompt:</span> &quot;Focus on negative numbers, empty inputs, and boundary conditions.&quot;
+  <span class="k">ignore:</span> []<span class="c">                            # default; workspace-relative paths omitted from the copy</span>
+  <span class="k">nodeModules:</span> omit<span class="c">                     # &quot;omit&quot; (default) | &quot;symlink&quot;</span></code></pre>
+
+<p>Prefer a distinct rejection exit code (such as <code>10</code>) rather than <code>1</code> so a deliberate test failure stays distinguishable from an unexpected runtime crash.</p>
+
+<h2 id="modes-onfalsified">Modes (<code>onFalsified</code>)</h2>
+
+<ul>
+<li><strong><code>onFalsified: fail</code></strong> <em>(default)</em> — When the challenger produces a reproducible failing test case, the run stops immediately with <code>outcome: &quot;falsified&quot;</code>, saving the failing files, command, exit code, and output in <code>LoopReport.challenge</code> and <code>.loopgen/challenge.json</code>.</li>
+<li><strong><code>onFalsified: retry</code></strong> — When iterations remain, the failing case is handed back to the original agent for another round and kept in memory. On later iterations, once your main checks pass again, every retained failing case is re-run against a fresh copy of the updated code before the challenger gets another turn.</li>
+</ul>
+
+<h2 id="isolation-boundary">Isolation boundary</h2>
+
+<p>The challenger edits a fresh OS temporary copy of the candidate (omitting <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>, and rejecting symlinks and special files). Your original workspace is never modified by the challenger. As with <code>validate-checks</code> and <code>profile: autonomous</code>, this separates file writes; it is not an OS security sandbox.</p>
+
+<h3 id="challengeignore"><code>challenge.ignore</code></h3>
+
+<p>Optional list of workspace-relative files or directories to leave out of the temporary copy (default <code>[]</code>).</p>
+
+<p>Each entry is skipped before the copy inspects paths for symlinks or special files — useful if a tool folder like <code>.claude/skills</code> or <code>.grok/skills</code> is a symlink while keeping symlink rejection active everywhere else. Entries must be clean workspace-relative paths (no absolute path, empty segment, <code>&quot;.&quot;</code>, or <code>&quot;..&quot;</code>).</p>
+
+<p><code>ignore</code> only affects copying. If the challenger later creates one of those paths outside <code>challengeDir</code>, it is still caught as a scope violation.</p>
+
+<h3 id="challengenodemodules"><code>challenge.nodeModules</code></h3>
+
+<p>Controls how the temporary copy handles the workspace <code>node_modules</code> directory:</p>
+
+<ul>
+<li><strong><code>omit</code></strong> <em>(default)</em> — do not copy <code>node_modules</code>. A probe that imports an installed package or runs a workspace binary such as <code>vitest</code> cannot resolve it inside the copy.</li>
+<li><strong><code>symlink</code></strong> — after regular files are copied, if <code>&lt;source&gt;/node_modules</code> exists, symlink <code>&lt;temp&gt;/node_modules</code> to <code>&lt;source&gt;/node_modules</code>. The top-level <code>node_modules</code> entry is excluded from the challenger snapshot and diff so it is not flagged as a scope violation.</li>
+</ul>
+
+<p><code>nodeModules: symlink</code> is convenience isolation so ESM probes and package imports work, not a security sandbox. The challenger and <code>challenge.command</code> share the host <code>node_modules</code> tree and can read or modify installed packages.</p>
+
+<h2 id="report-cli-output">Report &amp; CLI output</h2>
+
+<p>When <code>challenge:</code> runs:</p>
+
+<ul>
+<li><code>LoopReport.challenge</code> and <code>.loopgen/challenge.json</code> record <code>{ status: &quot;survived&quot; | &quot;falsified&quot; | &quot;error&quot;, rounds: [...] }</code>, where <code>survived</code> means <strong>no new failures found</strong> and <code>falsified</code> means <strong>a reproducible failing case was found</strong>.</li>
+<li>Failing rounds include <code>artifacts: [{ path, content }]</code> captured before <code>challenge.command</code> runs, so a probe cannot erase itself.</li>
+<li><code>loopgen run</code> prints <code>adversarial challenge: &lt;status&gt; (&lt;N&gt; round(s))</code> and exits non-zero on <code>falsified</code> or <code>verification-inconclusive</code>.</li>
+</ul>
+
+<h2 id="next-steps">Next steps</h2>
+
+<ul>
+<li>Save any caught failing case as a permanent, protected regression test with <a href="promote.html"><code>loopgen promote</code></a>.</li>
+<li>See how challenging a passing run fits alongside check testing and test protection in <a href="trust.html#beyond-green">Why the green is earned</a>.</li>
+</ul>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

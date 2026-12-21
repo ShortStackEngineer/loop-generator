@@ -18,7 +18,7 @@ No existing code was changed to obtain the clean baseline.
 
 - As-authored spec: `loops/instances/validate-checks.loop.yaml`.
 - Acceptance: `test/acceptance/validate-checks.test.ts`.
-- Design/scope: `docs/check-validation-plan.md`.
+- Design/scope: `docs/plans/check-validation-plan.md`.
 - Local raw evidence: `.loopgen/validate-checks/` (gitignored).
 - Master runner: copied to an OS temporary directory before implementation;
   path recorded in `.loopgen/validate-checks/runner-path.txt`.
@@ -112,7 +112,7 @@ implementation source remains identical to the reviewed Grok candidate.
 The full source suite now passes 1,114 tests in 51 files; all 17 built CLI
 acceptance tests pass. Coverage is 98.05% lines/statements, 99.34% functions and
 94.01% branches. Typecheck passed. The next slice is specified separately in
-[the integration plan](../../docs/check-validation-integration-plan.md).
+[the integration plan](../../docs/plans/check-validation-integration-plan.md).
 
 Targeted mutation now passes at **89.33%** across all six new modules, with
 `exec.ts` at **93.17%** (previously 45.96%). Of 656 mutants, 576 were killed by

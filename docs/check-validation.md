@@ -1,33 +1,31 @@
-# Validating the checks themselves
+# Test your checks first (`loopgen validate-checks`)
 
-A green loop is only as strong as the checks that declared it done. This command
-does not run an agent. It runs *your checks* against a known-good fixture and
-against explicit faulty ones, and reports whether those checks actually
-discriminate.
+A green loop is only as strong as the checks that declared it done. `validate-checks`
+does not call an agent — it runs *your checks* against a known-good example
+(`control`) and broken examples (`counterexamples`) to prove your checks actually
+catch mistakes before you spend a single token.
 
+```bash
+npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report evidence.json
 ```
-$ npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report evidence.json
-```
 
-A **validated** result means: every control check passed, and every supplied
-faulty fixture was rejected by a check mapped to its claim. That is evidence
-about *these examples*. It is not proof that every possible faulty
-implementation would fail, that production is correct, or that the checks are
-the right contract.
+A **`validated`** result means every check passed on the good example, and every
+broken example was caught by a check mapped to its claim. That is solid evidence
+about *these examples* — not proof that every possible bug would fail, that
+production is correct, or that your contract covers every requirement.
 
-A **weak check** shows up as an escaped counterexample (`outcome: gaps`). A
-**broken harness** (timeout, abort, missing binary, unexpected exit, control
-rejection) shows up as `outcome: error` — never as a catch. An unexpected
-crash is an error only when its exit code is *not* in `rejectExitCodes`; exit
-codes alone cannot tell an assertion failure from a crash when both use the
-same code (often `1`). An **uncovered claim** (no mapped counterexample)
-remains a gap. Free-form `gaps:` you wrote on the manifest stay on the report
-even when the examples validate.
+A **weak check** shows up as an escaped broken example (`outcome: gaps`). A
+**broken harness** (timeout, abort, missing binary, unexpected exit, or a failing
+control) shows up as `outcome: error` — never as a catch. An unexpected crash is
+an error only when its exit code is *not* in `rejectExitCodes`; exit codes alone
+cannot tell an assertion failure from a crash when both exit `1`. An **uncovered
+claim** (no mapped broken example) remains a gap. Free-form `gaps:` you wrote on
+the manifest stay on the report even when the examples validate.
 
-This does not change existing `.loop.yaml` run success semantics, and old specs
-do not need a checks manifest. To require the same evidence **before** an
-ordinary loop spends an agent turn, set `checkValidation.manifest` on the
-`.loop.yaml` — see [Check validation inside a loop](./check-validation-integration.md).
+This does not change existing `.loop.yaml` run semantics, and old specs do not
+need a checks manifest. To run this gate **before** an ordinary loop spends an
+agent turn, set `checkValidation.manifest` on your `.loop.yaml` — see
+[Testing checks inside a loop](./check-validation-integration.md).
 
 ## Manifest (`.checks.yaml` or JSON)
 
@@ -171,9 +169,11 @@ generic handler (exit `1`).
 
 ## CLI
 
+```bash
+npm run loopgen -- validate-checks <manifest> [--report <file>]
 ```
-loopgen validate-checks <manifest> [--report <file>]
-```
+
+*(After `npm run build && npm link`, you can invoke `loopgen validate-checks` directly.)*
 
 | Exit | Meaning |
 | --- | --- |

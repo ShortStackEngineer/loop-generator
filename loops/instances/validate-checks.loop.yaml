@@ -8,7 +8,7 @@ workspace:
   dir: ../..
   ignore: [.octo-continue.md]
 requirements: |
-  Implement the first check-validation slice described in docs/check-validation-plan.md.
+  Implement the first check-validation slice described in docs/plans/check-validation-plan.md.
   Add `loopgen validate-checks <manifest> --report <file>` and a public library API.
   This task is already running inside loopgen: implement directly, do not scaffold
   another loop, delegate agents, commit, switch branches, or modify guarded files.
@@ -83,7 +83,7 @@ evaluators:
       - package-lock.json
       - tsconfig.json
       - tsup.config.ts
-      - docs/check-validation-plan.md
+      - docs/plans/check-validation-plan.md
   - uses: command
     as: regression
     options: {command: npm test, timeoutMs: 120000}

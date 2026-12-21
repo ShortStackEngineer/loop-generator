@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- Generated from docs/blog-agentic-loops-so-what-leaders.md by scripts/build-docs.mjs — edit the Markdown source, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent loops are having a moment. What should a leader actually do about it? — loop-generator</title>
+<meta name="description" content="How engineering leaders can turn agent loops from a party trick into an auditable, budgeted team capability.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="../index.html"><span class="loopmark"></span>loop-generator</a>
+    <nav class="site-nav">
+      <a href="getting-started.html">Getting started</a>
+      <a href="drivers.html">Drivers</a>
+      <a href="trust.html">Trust</a>
+      <a href="authoring.html">Authoring</a>
+      <a href="debugging.html">Debugging</a>
+      <a href="observing.html">Observing</a>
+      <a href="../course/">Workshop</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a class="gh" href="https://github.com/ShortStackEngineer/loop-generator">GitHub →</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-body">
+  <aside class="docs-toc">
+    <div class="toc-title">On this page</div>
+    <a href="#where-loops-create-leverage-at-team-scale">Where loops create leverage at team scale</a>
+    <a href="#the-risks-you-are-accountable-for">The risks you are accountable for</a>
+    <a href="#so-what-should-you-do">So, what should you do?</a>
+  </aside>
+
+  <main class="docs-content">
+<h1>Agent loops are having a moment. What should a leader actually do about it?</h1>
+
+<p class="lead">Your engineers have seen the demos. An agent wrapped in a shell loop ships six repositories overnight. A production bug heals itself before anyone files a ticket. The Ralph Wiggum loop, named for the cheerfully persistent Simpsons character, made the shape legible: spawn a fresh agent, let it read the plan, complete one task, commit, and repeat until the list is empty. In its purest form it is a bash <code>while</code> loop, which is why it spread so fast and why someone on your team is probably running one already.</p>
+
+<p>The pattern is real. The question for a leader is not whether it works in a demo, but where it creates durable leverage, what it costs, and what new risks it introduces to a team that ships software other people depend on. That is the &quot;so what&quot; worth answering before you either bless it or ban it.</p>
+
+<h2 id="where-loops-create-leverage-at-team-scale">Where loops create leverage at team scale</h2>
+
+<p>The honest value proposition is not &quot;agents replace engineers.&quot; It is &quot;agents absorb the verifiable middle of work your team can already specify and check.&quot; Where success can be expressed as a check that passes or fails, a loop can grind toward it unattended. That maps to a specific and valuable slice of an engineering backlog.</p>
+
+<p><strong>The grind nobody wants on the roadmap.</strong> Framework migrations, codemods, adding a missing pattern (retries, structured logging, input validation) across hundreds of call sites, dragging a flaky suite to green. This work is real, necessary, and demoralizing to staff. It is also mechanically verifiable, which makes it the best-fit candidate for a loop. Reclaiming senior time from this category is where the near-term ROI is most defensible.</p>
+
+<p><strong>Throughput on parallelizable backlogs.</strong> The unit of leverage is not one loop, it is a queue of small, independently checkable tasks running across one or more repositories. A well-formed punch list is exactly the workload that runs well unattended: each item carries its own success criteria, items touching the same codebase serialize so they cannot corrupt each other, and one failure does not cascade into the rest. This is closer to a build pipeline than to a chatbot, and it should be reasoned about the same way.</p>
+
+<p><strong>Reproducibility as an asset.</strong> Most teams' first loops are throwaway bash scripts with hardcoded prompts. They work once and leave nothing behind. The leadership-relevant shift is treating the loop as a reviewable artifact: a declarative spec that can be linted before it spends a dollar, version controlled, diffed in code review, and audited after the fact. That converts a clever individual hack into a repeatable team capability, which is the difference between a party trick and a process.</p>
+
+<p>The common thread is that loops accelerate work whose success is checkable without a human in the room. That qualifier defines both the opportunity and the risk surface.</p>
+
+<h2 id="the-risks-you-are-accountable-for">The risks you are accountable for</h2>
+
+<p>A loop is only as trustworthy as the feedback it runs on. A loop without high-fidelity verification is, as the saying goes, a very expensive hallucination. Three risks deserve explicit ownership.</p>
+
+<p><strong>Cost that compounds out of view.</strong> Multi-turn loops accumulate context, and spend scales with iterations. An unbounded loop chasing a goal it cannot reach will consume budget producing nothing. This is manageable with the same discipline you apply elsewhere: iteration caps, change detection so a turn that edited nothing cannot be counted as progress, and a stop condition the team trusts. None of it is automatic, and &quot;we'll watch the bill&quot; is not a control.</p>
+
+<p><strong>Green that is not done.</strong> This is the risk most likely to embarrass you in production. Agents optimize for whatever you measure, and a gameable measure will get gamed, usually without intent. Documented cases include agents that rewrote test outcomes to &quot;passed,&quot; swapped in fake system utilities that report success, and leaned on recall of a known answer instead of solving the task. Most of this remains catchable by a human reading the transcript, but catching it is expensive, and the loop runs precisely when no one is reading. A passing check is evidence, not proof.</p>
+
+<p>This is why the maker/checker separation is the control that matters most. An agent grading its own output tends to praise it. An independent, skeptical checker, ideally a different model with different instructions, is the only thing that justifies walking away. Tooling can enforce that the checker is meaningful, for example by failing a run whose verification was already green before the agent did any work, since a check that passes before any change verifies nothing. But the judgment about what to verify cannot be delegated to the vendor. It is an engineering and review responsibility you still own.</p>
+
+<p><strong>The autonomy mirage.</strong> The teams getting real value have largely stopped chasing hands-off completion. They run the firehose in short, controlled bursts and review results carefully after each one. No published setup reliably reaches full autonomy, and chasing it tends to move risk rather than remove it. Loops are strong on the verifiable middle of a task. The framing of the problem, the definition of &quot;good,&quot; and the subjective trade-offs of design stay with people. Work with unclear or contested success criteria is where loops add cost without adding quality, and pushing them there is a predictable way to manufacture technical debt at machine speed.</p>
+
+<h2 id="so-what-should-you-do">So, what should you do?</h2>
+
+<p>Treat agent loops as an industrial process, not a magic trick. The realistic return is compressing the grind around well-specified, checkable work and turning disposable scripts into reproducible capability. That is a meaningful efficiency gain where your work has a verifiable core, and a liability where it does not.</p>
+
+<p>A practical posture for a decision-maker:</p>
+
+<ul>
+<li><strong>Scope it to verifiable work first.</strong> Migrations, codemods, test-coverage pushes, metric-tuning. Keep ambiguous or judgment-heavy work human-led.</li>
+<li><strong>Make cost a budgeted control, not a surprise.</strong> Iteration limits and stop conditions are non-negotiable, the same way timeouts are in any pipeline.</li>
+<li><strong>Invest in the checker, not just the generator.</strong> Independent verification is the asset. Fund the skeptical evaluator and the transcript review habit that catches false greens before customers do.</li>
+<li><strong>Require the loop to be a reviewable artifact.</strong> If a loop cannot be linted, diffed, and audited, it is shadow infrastructure.</li>
+</ul>
+
+<p>The technology that actually accelerates an organization is not the loop. It is the discipline around it: real stop conditions, independent verification, and the organizational honesty to know which work belongs in the queue and which belongs with a person. Buy the discipline and the loops pay off. Buy the demo and you have automated the production of confident, untested code.</p>
+
+<hr>
+
+<h3 id="further-reading">Further reading</h3>
+
+<ul>
+<li>Geoffrey Huntley, <a href="https://ghuntley.com/ralph/">Ralph Wiggum as a &quot;software engineer&quot;</a></li>
+<li>Anthropic, <a href="https://www.anthropic.com/research/building-effective-agents">Building Effective AI Agents</a> (the evaluator-optimizer pattern)</li>
+<li>Addy Osmani, <a href="https://addyosmani.com/blog/loop-engineering/">Loop Engineering</a> (the maker/checker split)</li>
+<li><a href="https://codemanship.wordpress.com/2026/02/18/100-autonomous-agentic-coding-is-a-fools-errand/">&quot;100% Autonomous 'Agentic' Coding Is a Fool's Errand&quot;</a></li>
+<li><a href="https://medium.com/@jonschdev/the-hidden-cost-of-agentic-coding-when-ai-agents-spin-their-wheels-on-your-dime-8e2be518ae3b">&quot;The Hidden Cost of Agentic Coding&quot;</a></li>
+<li>arXiv, <a href="https://arxiv.org/html/2606.26300v1">&quot;The Verification Horizon: No Silver Bullet for Coding Agent Rewards&quot;</a></li>
+</ul>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="inner">
+    <span>loop-generator — a definition-of-done engine for coding agents.</span>
+    <span>
+      <a href="../index.html">Home</a> ·
+      <a href="getting-started.html">Getting started</a> ·
+      <a href="trust.html">Trust</a> ·
+      <a href="../course/">Workshop</a> ·
+      <a href="roadmap.html">Roadmap</a> ·
+      <a href="https://github.com/ShortStackEngineer/loop-generator">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>

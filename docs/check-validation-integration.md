@@ -1,11 +1,11 @@
-# Check validation inside an ordinary loop
+# Testing checks inside a loop (`checkValidation`)
 
-Opt in on a `.loop.yaml` so loopgen proves the spec's command evaluators
-distinguish a known-good control from explicit faulty fixtures **before** the
-RED baseline or any agent turn. The ordinary run receipt keeps that evidence
-and its limitations. Specs without the option are unchanged.
+Opt in on any `.loop.yaml` so `loopgen` proves your command checks tell a
+known-good example apart from broken examples **before** confirming the red
+baseline or invoking an agent. The run report keeps that evidence and any open
+gaps. Specs without `checkValidation` are unchanged.
 
-This is tamper-evident provenance, not a sandbox and not continuous
+This is tamper-evident provenance, not a security sandbox and not continuous
 monitoring. Manifest commands are still trusted executable input.
 
 ## Spec field
