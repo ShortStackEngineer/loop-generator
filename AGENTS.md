@@ -5,8 +5,8 @@
 `loop-generator` — a definition-of-done engine for coding agents — is a pure
 TypeScript/Node CLI + library (the `loopgen` binary).
 There is no server, database, or other long-running service to start — the
-"application" is the CLI, and it runs fully offline. Node ≥ 20 is required
-(CI uses Node 22); this VM already has Node 22.
+"application" is the CLI, and it runs fully offline. The CLI supports Node ≥ 20.
+Use Node 26 (`.nvmrc`) for development. CI tests Node 24 and 26.
 
 Standard dev commands live in `package.json` scripts and are documented in
 `CONTRIBUTING.md` and `CLAUDE.md` (Commands section). Use

@@ -22,7 +22,10 @@ All offline, no secrets, so it can safely run on fork PRs.
 | conformance | `node dist/cli/index.js verify-driver mock` | the driver behavioral contract |
 | spec lint | `node dist/cli/index.js lint <each example spec + batch manifest>` | error-severity only: the examples' `./target` scaffolds are created on demand by `init-target`, so `--strict` would fail on the expected `SPEC-WORKDIR-MISSING` warning |
 
-Details: Node 20 + 22 matrix on the test job (engines is `>=20`), npm cache,
+The test job runs on Node 24 and 26. Other jobs use Node 26 from `.nvmrc`.
+The CLI retains its Node 20 build target and `>=20` engine requirement.
+When changing the matrix, update the required coverage check names in the
+default branch ruleset once the new jobs pass. CI uses the npm cache and
 `concurrency: cancel-in-progress` per ref. Build, smoke, conformance, and spec
 lint run as **one job** (`build-smoke`) since they share the build — branch
 protection requires it as a single check by design. **Mutation testing is too slow for
