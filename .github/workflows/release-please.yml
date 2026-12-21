@@ -50,8 +50,9 @@ jobs:
       - name: Link to checks awaiting maintainer approval
         if: ${{ steps.proposal.outputs.pr }}
         env:
-          PR_NUMBER: ${{ fromJSON(steps.proposal.outputs.pr).number }}
+          PR_JSON: ${{ steps.proposal.outputs.pr }}
         run: |
+          PR_NUMBER=$(jq -er '.number' <<< "$PR_JSON")
           echo "Review [release PR #$PR_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR_NUMBER) and select **Approve workflows to run** if prompted. Wait for CI and PR title checks before merging." >> "$GITHUB_STEP_SUMMARY"
 
       # Everything below runs only on the push that actually created a release.
