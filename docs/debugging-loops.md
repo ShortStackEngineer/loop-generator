@@ -33,7 +33,7 @@ If there is no report and the failure happened before any agent turn (`preflight
 | Outcome | What it means | Next step |
 | --- | --- | --- |
 | `success` *(no warnings)* | Criteria passed, work detected, agent completed, replay/challenge clean | Trustworthy green — review the diff and merge. |
-| `success` *(with warnings)* | Criteria passed under `explore` / `supervised`, **but** a guard or caveat fired | Possible false positive → [Step 4 (suspicious success)](#4-investigate-a-suspicious-success-or-needs-review). |
+| `success` *(with warnings)* | Criteria passed, **but** a caveat or warning fired (for example, non-Git content-hash fallback in any profile, or an incomplete agent turn under `explore` / `supervised`) | Review warnings to confirm they are expected → [Step 4 (suspicious success)](#4-investigate-a-suspicious-success-or-needs-review). |
 | `ready` | Returned by `loopgen verify` when baseline starts RED as expected | Ready to run `loopgen run`. |
 
 ### Integrity, verification & post-green checks
@@ -56,8 +56,8 @@ If there is no report and the failure happened before any agent turn (`preflight
 | `stalled` | Got stuck (`maxStagnantIterations` repeated failures with no edits, or `maxRepeatedFailures`) | Inspect the blocked failure; sharpen requirements or fix the environment before retrying. |
 | `oscillating` | Went in circles (detected an A-B-A-B repeating workspace cycle) | The agent is trading one check against another — tighten requirements or split the task. |
 | `blocked` | The agent escalated a missing decision, contradiction, or external blocker | Read the blocker report, resolve the decision in `requirements`, and start a new run. |
-| `budget-exceeded` | Cumulative spend or tokens crossed `maxCostUsd` / `maxTokens` | Diagnose the last iteration like `max-iterations` before raising the cap. |
-| `aborted` | Cancelled via Ctrl-C, an external `AbortSignal`, or `limits.maxDurationMs` (`iterationTimeoutMs` times out only the driver turn and still evaluates partial edits) | Expected on manual interrupt; otherwise raise `maxDurationMs`. |
+| `budget-exceeded` | Cumulative spend (`maxCostUsd` / `maxTokens`) or wall-clock duration (`maxDurationMs`) limit reached | Diagnose the last iteration like `max-iterations` before raising the spend or duration cap. |
+| `aborted` | Cancelled via Ctrl-C or an external `AbortSignal` (`iterationTimeoutMs` times out only the driver turn and still evaluates partial edits; `maxDurationMs` reports `budget-exceeded`) | Expected on manual interrupt. |
 
 ### Setup & environment
 

@@ -81,7 +81,7 @@ Built for unattended execution, CI, and batch queues. Adds strict isolation, edi
 | --- | --- |
 | `maxIterations` | Maximum agent invocations (default `5`). |
 | `iterationTimeoutMs` | Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed. |
-| `maxDurationMs` | Whole-run cancellation signal across baseline, turns, checks, and clean-copy re-runs (stops with `aborted`). |
+| `maxDurationMs` | Whole-run duration limit across baseline, turns, checks, and clean-copy re-runs (stops with `budget-exceeded`). |
 | `maxStagnantIterations` | Stops runs that get stuck (repeated failures with no edits) or go in circles (an A-B-A-B workspace cycle, `oscillating`). |
 | `maxRepeatedFailures` | Optional stricter stop for identical failures even when edits occur. |
 | `maxDriverErrors` | Stops with `environment-error` after consecutive driver failures. |

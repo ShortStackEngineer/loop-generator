@@ -7,7 +7,7 @@ The rule is **runnable proof only** (no prose opinions):
 - The challenger **cannot** pass or fail a solution with commentary.
 - It runs on a fresh isolated copy of the candidate and may write files only inside `challengeDir`.
 - A failure counts (`falsified`) **only** when the challenger writes files inside `challengeDir` and `challenge.command` exits with one of `rejectExitCodes`.
-- Crashes, timeouts, unexpected exit codes, or edits outside `challengeDir` are reported as `verification-inconclusive` — never as *"no new failures found"* (`survived`) or *"found a failing case"* (`falsified`).
+- Timeouts, edits outside `challengeDir`, or exit codes outside `rejectExitCodes` are reported as `verification-inconclusive` — never as *"no new failures found"* (`survived`) or *"found a failing case"* (`falsified`). Exit codes alone cannot tell an assertion failure from an unexpected crash when both share a declared rejection code (including the default `rejectExitCodes: [1]`); use a distinct code such as `10` so unexpected crashes classify as `verification-inconclusive`.
 
 ## Spec configuration
 

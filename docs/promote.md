@@ -61,6 +61,9 @@ With `--spec`, each promoted round appends a protected check:
 
 Paths in `command` and `guard` are relative to `workspace.dir`, and `--to` must land inside that workspace. `--force` replaces an existing check with the same `as` alias; otherwise an alias collision exits `1`.
 
+> [!NOTE]
+> **Using `profile: autonomous`?** Autonomous runs require every check in `.loop.yaml` to be covered by `checkValidation.manifest`. After running `promote --spec`, add the new promoted check (with known-good and broken fixtures) to your `.checks.yaml` manifest before running `loopgen verify`.
+
 ## Library
 
 ```ts

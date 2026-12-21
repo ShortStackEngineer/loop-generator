@@ -48,7 +48,7 @@
 <li>The challenger <strong>cannot</strong> pass or fail a solution with commentary.</li>
 <li>It runs on a fresh isolated copy of the candidate and may write files only inside <code>challengeDir</code>.</li>
 <li>A failure counts (<code>falsified</code>) <strong>only</strong> when the challenger writes files inside <code>challengeDir</code> and <code>challenge.command</code> exits with one of <code>rejectExitCodes</code>.</li>
-<li>Crashes, timeouts, unexpected exit codes, or edits outside <code>challengeDir</code> are reported as <code>verification-inconclusive</code> — never as <em>&quot;no new failures found&quot;</em> (<code>survived</code>) or <em>&quot;found a failing case&quot;</em> (<code>falsified</code>).</li>
+<li>Timeouts, edits outside <code>challengeDir</code>, or exit codes outside <code>rejectExitCodes</code> are reported as <code>verification-inconclusive</code> — never as <em>&quot;no new failures found&quot;</em> (<code>survived</code>) or <em>&quot;found a failing case&quot;</em> (<code>falsified</code>). Exit codes alone cannot tell an assertion failure from an unexpected crash when both share a declared rejection code (including the default <code>rejectExitCodes: [1]</code>); use a distinct code such as <code>10</code> so unexpected crashes classify as <code>verification-inconclusive</code>.</li>
 </ul>
 
 <h2 id="spec-configuration">Spec configuration</h2>

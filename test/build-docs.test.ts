@@ -127,4 +127,24 @@ describe("scripts/build-docs.mjs", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("keeps duplicate subheading HTML IDs in sync with the GitHub slug link mapper", () => {
+    const md = [
+      "# Guide",
+      "",
+      "## Section A",
+      "### Configuration",
+      "## Section B",
+      "### Configuration",
+      "",
+      "See [second config](#configuration-1).",
+    ].join("\n");
+
+    const meta = extractHeadings(md);
+    const index = new Map([["docs/guide.md", meta]]);
+    const rendered = renderMarkdown(md, "docs/guide.md", index);
+    expect(rendered.html).toContain('<h3 id="configuration">Configuration</h3>');
+    expect(rendered.html).toContain('<h3 id="configuration-1">Configuration</h3>');
+    expect(rendered.html).toContain('<a href="#configuration-1">second config</a>');
+  });
 });

@@ -126,7 +126,7 @@ npm run loopgen -- verify examples/retry/retry.loop.yaml --json</code></pre>
 <tbody>
 <tr><td><code>maxIterations</code></td><td>Maximum agent invocations (default <code>5</code>).</td></tr>
 <tr><td><code>iterationTimeoutMs</code></td><td>Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed.</td></tr>
-<tr><td><code>maxDurationMs</code></td><td>Whole-run cancellation signal across baseline, turns, checks, and clean-copy re-runs (stops with <code>aborted</code>).</td></tr>
+<tr><td><code>maxDurationMs</code></td><td>Whole-run duration limit across baseline, turns, checks, and clean-copy re-runs (stops with <code>budget-exceeded</code>).</td></tr>
 <tr><td><code>maxStagnantIterations</code></td><td>Stops runs that get stuck (repeated failures with no edits) or go in circles (an A-B-A-B workspace cycle, <code>oscillating</code>).</td></tr>
 <tr><td><code>maxRepeatedFailures</code></td><td>Optional stricter stop for identical failures even when edits occur.</td></tr>
 <tr><td><code>maxDriverErrors</code></td><td>Stops with <code>environment-error</code> after consecutive driver failures.</td></tr>

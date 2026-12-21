@@ -56,9 +56,9 @@ it finished. `loop-generator` turns every green into a receipt you can inspect:
   `oscillating`), cap spend, and re-run checks on a clean copy.
 - **Challenge the fix — keep every caught bug as a test** — add a
   [`challenge:` block](./docs/adversarial-falsification.md) so a second agent
-  tries to find a reproducible bug your tests missed. If it breaks the fix, the
-  original agent gets another round — and you can save the failing case as a
-  permanent regression test with [`loopgen promote`](./docs/promote.md).
+  tries to find a reproducible bug your tests missed. If it breaks the fix, you
+  can send it back for another round (`onFalsified: retry`) and save the failing
+  case as a permanent regression test with [`loopgen promote`](./docs/promote.md).
 - **Any coding agent, one contract** — swap among 9 built-in
   [drivers](./docs/drivers.md) (`claude-agent-sdk`, `codex`, `grok`,
   `github-copilot`, `cursor`, `antigravity`, `acp`, `opencode` for LM Studio /

@@ -153,6 +153,24 @@ function slugify(text) {
   return githubSlug(text).replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
+function allocateHeadingIds(level, rawText, pendingId, ghCounts, usedHtmlIds) {
+  const baseGh = githubSlug(rawText);
+  const count = ghCounts.get(baseGh) ?? 0;
+  const ghSlug = count === 0 ? baseGh : `${baseGh}-${count}`;
+  ghCounts.set(baseGh, count + 1);
+
+  let htmlId = pendingId || (level === 2 ? slugify(rawText) : ghSlug);
+  if (level >= 2) {
+    if (usedHtmlIds.has(htmlId)) {
+      let n = 1;
+      while (usedHtmlIds.has(`${htmlId}-${n}`)) n++;
+      htmlId = `${htmlId}-${n}`;
+    }
+    usedHtmlIds.add(htmlId);
+  }
+  return { ghSlug, htmlId };
+}
+
 /**
  * Scan headings in a Markdown string to map GitHub heading slugs -> HTML element IDs.
  */
@@ -193,21 +211,8 @@ export function extractHeadings(md) {
     if (heading) {
       const level = heading[1].length;
       const rawText = heading[2].trim();
-      const baseGh = githubSlug(rawText);
-      const count = ghCounts.get(baseGh) ?? 0;
-      const ghSlug = count === 0 ? baseGh : `${baseGh}-${count}`;
-      ghCounts.set(baseGh, count + 1);
+      const { ghSlug, htmlId } = allocateHeadingIds(level, rawText, pendingId, ghCounts, usedHtmlIds);
       githubSlugs.add(ghSlug);
-
-      let htmlId = pendingId || (level === 2 ? slugify(rawText) : ghSlug);
-      if (level >= 2) {
-        if (usedHtmlIds.has(htmlId)) {
-          let n = 2;
-          while (usedHtmlIds.has(`${htmlId}-${n}`)) n++;
-          htmlId = `${htmlId}-${n}`;
-        }
-        usedHtmlIds.add(htmlId);
-      }
       slugToHtmlId.set(ghSlug, htmlId);
       pendingId = null;
       continue;
@@ -463,6 +468,7 @@ export function renderMarkdown(md, sourceFile, headingIndex) {
   let seenH1 = false;
   let pendingLead = false;
   let pendingId = null;
+  const ghCounts = new Map();
   const usedIds = new Set();
 
   let i = 0;
@@ -502,35 +508,22 @@ export function renderMarkdown(md, sourceFile, headingIndex) {
     }
 
     // Headings
-    const heading = trimmed.match(/^(#{1,4})\s+(.*)$/);
+    const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
       const rawText = heading[2].trim();
       const rendered = renderInline(rawText, sourceFile, headingIndex);
+      const { htmlId: id } = allocateHeadingIds(level, rawText, pendingId, ghCounts, usedIds);
       if (level === 1 && !seenH1) {
         title = rawText.replace(/`([^`]+)`/g, "$1").replace(/<[^>]+>/g, "");
         blocks.push(`<h1>${rendered}</h1>`);
         seenH1 = true;
         pendingLead = true;
       } else if (level === 2) {
-        let id = pendingId || slugify(rawText);
-        if (usedIds.has(id)) {
-          let n = 2;
-          while (usedIds.has(`${id}-${n}`)) n++;
-          id = `${id}-${n}`;
-        }
-        usedIds.add(id);
         toc.push({ id, label: rawText.replace(/`([^`]+)`/g, "$1").replace(/<[^>]+>/g, "") });
         blocks.push(`<h2 id="${id}">${rendered}</h2>`);
         pendingLead = false;
       } else {
-        let id = pendingId || githubSlug(rawText);
-        if (usedIds.has(id)) {
-          let n = 2;
-          while (usedIds.has(`${id}-${n}`)) n++;
-          id = `${id}-${n}`;
-        }
-        usedIds.add(id);
         blocks.push(`<h${level} id="${id}">${rendered}</h${level}>`);
         pendingLead = false;
       }

@@ -100,6 +100,8 @@ npm run loopgen -- promote .loopgen/challenge.json --round 0 --name abs-sum --dr
 
 <p>Paths in <code>command</code> and <code>guard</code> are relative to <code>workspace.dir</code>, and <code>--to</code> must land inside that workspace. <code>--force</code> replaces an existing check with the same <code>as</code> alias; otherwise an alias collision exits <code>1</code>.</p>
 
+<div class="callout"><strong>Using <code>profile: autonomous</code>?</strong> Autonomous runs require every check in <code>.loop.yaml</code> to be covered by <code>checkValidation.manifest</code>. After running <code>promote --spec</code>, add the new promoted check (with known-good and broken fixtures) to your <code>.checks.yaml</code> manifest before running <code>loopgen verify</code>.</div>
+
 <h2 id="library">Library</h2>
 
 <pre><code>import {

@@ -137,8 +137,9 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
         <p>Passing tests are a good start. Add a
         <a href="docs/adversarial-falsification.html"><code>challenge:</code></a>
         block so a second agent tries to find a reproducible bug your tests
-        missed. If it breaks the fix, the agent gets another round — and you can
-        save the failing case as a permanent regression test with
+        missed. If it breaks the fix, you can give the original agent another
+        chance (<code>onFalsified: retry</code>) and save the failing case as a
+        permanent regression test with
         <a href="docs/promote.html"><code>loopgen promote</code></a>.</p>
       </div>
     </div>

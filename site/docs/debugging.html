@@ -79,7 +79,7 @@
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
 <tbody>
 <tr><td><code>success</code> <em>(no warnings)</em></td><td>Criteria passed, work detected, agent completed, replay/challenge clean</td><td>Trustworthy green — review the diff and merge.</td></tr>
-<tr><td><code>success</code> <em>(with warnings)</em></td><td>Criteria passed under <code>explore</code> / <code>supervised</code>, <strong>but</strong> a guard or caveat fired</td><td>Possible false positive → <a href="#suspicious">Step 4 (suspicious success)</a>.</td></tr>
+<tr><td><code>success</code> <em>(with warnings)</em></td><td>Criteria passed, <strong>but</strong> a caveat or warning fired (for example, non-Git content-hash fallback in any profile, or an incomplete agent turn under <code>explore</code> / <code>supervised</code>)</td><td>Review warnings to confirm they are expected → <a href="#suspicious">Step 4 (suspicious success)</a>.</td></tr>
 <tr><td><code>ready</code></td><td>Returned by <code>loopgen verify</code> when baseline starts RED as expected</td><td>Ready to run <code>loopgen run</code>.</td></tr>
 </tbody>
 </table>
@@ -108,8 +108,8 @@
 <tr><td><code>stalled</code></td><td>Got stuck (<code>maxStagnantIterations</code> repeated failures with no edits, or <code>maxRepeatedFailures</code>)</td><td>Inspect the blocked failure; sharpen requirements or fix the environment before retrying.</td></tr>
 <tr><td><code>oscillating</code></td><td>Went in circles (detected an A-B-A-B repeating workspace cycle)</td><td>The agent is trading one check against another — tighten requirements or split the task.</td></tr>
 <tr><td><code>blocked</code></td><td>The agent escalated a missing decision, contradiction, or external blocker</td><td>Read the blocker report, resolve the decision in <code>requirements</code>, and start a new run.</td></tr>
-<tr><td><code>budget-exceeded</code></td><td>Cumulative spend or tokens crossed <code>maxCostUsd</code> / <code>maxTokens</code></td><td>Diagnose the last iteration like <code>max-iterations</code> before raising the cap.</td></tr>
-<tr><td><code>aborted</code></td><td>Cancelled via Ctrl-C, an external <code>AbortSignal</code>, or <code>limits.maxDurationMs</code> (<code>iterationTimeoutMs</code> times out only the driver turn and still evaluates partial edits)</td><td>Expected on manual interrupt; otherwise raise <code>maxDurationMs</code>.</td></tr>
+<tr><td><code>budget-exceeded</code></td><td>Cumulative spend (<code>maxCostUsd</code> / <code>maxTokens</code>) or wall-clock duration (<code>maxDurationMs</code>) limit reached</td><td>Diagnose the last iteration like <code>max-iterations</code> before raising the spend or duration cap.</td></tr>
+<tr><td><code>aborted</code></td><td>Cancelled via Ctrl-C or an external <code>AbortSignal</code> (<code>iterationTimeoutMs</code> times out only the driver turn and still evaluates partial edits; <code>maxDurationMs</code> reports <code>budget-exceeded</code>)</td><td>Expected on manual interrupt.</td></tr>
 </tbody>
 </table>
 
