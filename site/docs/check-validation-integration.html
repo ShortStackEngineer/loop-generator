@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check validation inside an ordinary loop — loop-generator</title>
-<meta name="description" content="Gate an ordinary .loop.yaml run on an executable check-validation manifest with tamper-evident input hashing.">
+<title>Testing checks inside a loop (checkValidation) — loop-generator</title>
+<meta name="description" content="Test your checks automatically inside a .loop.yaml run before confirming the red baseline or invoking an agent.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -39,11 +39,11 @@
   </aside>
 
   <main class="docs-content">
-<h1>Check validation inside an ordinary loop</h1>
+<h1>Testing checks inside a loop (<code>checkValidation</code>)</h1>
 
-<p class="lead">Opt in on a <code>.loop.yaml</code> so loopgen proves the spec's command evaluators distinguish a known-good control from explicit faulty fixtures <strong>before</strong> the RED baseline or any agent turn. The ordinary run receipt keeps that evidence and its limitations. Specs without the option are unchanged.</p>
+<p class="lead">Opt in on any <code>.loop.yaml</code> so <code>loopgen</code> proves your command checks tell a known-good example apart from broken examples <strong>before</strong> confirming the red baseline or invoking an agent. The run report keeps that evidence and any open gaps. Specs without <code>checkValidation</code> are unchanged.</p>
 
-<p>This is tamper-evident provenance, not a sandbox and not continuous monitoring. Manifest commands are still trusted executable input.</p>
+<p>This is tamper-evident provenance, not a security sandbox and not continuous monitoring. Manifest commands are still trusted executable input.</p>
 
 <h2 id="spec-field">Spec field</h2>
 

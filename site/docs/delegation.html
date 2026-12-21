@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Delegation, profiles, and review — loop-generator</title>
-<meta name="description" content="Delegation profiles (explore, supervised, autonomous), contract verification, retry limits, review, and patch promotion.">
+<meta name="description" content="Choose how much control to give an agent (explore, supervised, autonomous), verify readiness up front, bound retries and spend, and review diffs before merging.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -108,16 +108,16 @@ npm run loopgen -- verify examples/retry/retry.loop.yaml --json</code></pre>
 
 <h3 id="profile-autonomous"><code>profile: autonomous</code></h3>
 
-<p>Built for unattended execution, CI, and batch queues. Adds strict isolation, scope, and replay requirements on top of <code>supervised</code>:</p>
+<p>Built for unattended execution, CI, and batch queues. Adds strict isolation, edit scope, and clean-copy re-check requirements on top of <code>supervised</code>:</p>
 
 <ul>
-<li><strong>Validated checks</strong> — requires a <a href="check-validation-integration.html">check-validation manifest</a> covering every evaluator, <code>all-pass</code> success criteria, and <code>command</code> checks with explicit timeouts and protected inputs.</li>
+<li><strong>Tested checks</strong> — requires a <a href="check-validation-integration.html">check-validation manifest</a> covering every check, <code>all-pass</code> success criteria, and <code>command</code> checks with explicit timeouts and protected inputs.</li>
 <li><strong>Explicit edit scope</strong> — declare <code>editable</code> as literal workspace-relative files or directories (e.g., <code>[src, README.md]</code>, no globs). Any edit outside <code>editable</code> fails the audit.</li>
-<li><strong>Clean project copy &amp; fresh replay</strong> — runs inside a temporary copy (omitting <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a <em>second</em> fresh copy of the original checkout and replays every check. Any change to the original checkout invalidates replay.</li>
-<li><strong>Candidate preservation</strong> — the winning candidate remains in the temporary directory printed in the report (replay and verification copies are removed). Save the patch before the OS cleans up temporary directories.</li>
+<li><strong>Clean copy &amp; re-check</strong> — runs inside a temporary copy (omitting <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a <em>second</em> clean copy of the original checkout and re-runs every check. Any change to the original checkout invalidates the re-check.</li>
+<li><strong>Candidate preservation</strong> — the winning candidate remains in the temporary directory printed in the report (re-check and verification copies are removed). Save the patch before the OS cleans up temporary directories.</li>
 </ul>
 
-<div class="callout danger"><strong>Execution boundary:</strong> A project copy isolates normal file edits, not host privileges. Drivers and evaluator commands still run with your OS permissions and network access. See <a href="trust.html#boundary">Execution and security boundary</a>.</div>
+<div class="callout danger"><strong>Execution boundary:</strong> A project copy isolates normal file edits, not host privileges. Drivers and check commands still run with your OS permissions and network access. See <a href="trust.html#boundary">Execution and security boundary</a>.</div>
 
 <h2 id="control-retries-and-spending">Control retries and spending</h2>
 
@@ -126,8 +126,8 @@ npm run loopgen -- verify examples/retry/retry.loop.yaml --json</code></pre>
 <tbody>
 <tr><td><code>maxIterations</code></td><td>Maximum agent invocations (default <code>5</code>).</td></tr>
 <tr><td><code>iterationTimeoutMs</code></td><td>Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed.</td></tr>
-<tr><td><code>maxDurationMs</code></td><td>Whole-run cancellation signal across baseline, turns, evaluators, and replay (stops with <code>aborted</code>).</td></tr>
-<tr><td><code>maxStagnantIterations</code></td><td>Stops after repeated failures with no edits, or an A-B-A-B workspace cycle (<code>oscillating</code>).</td></tr>
+<tr><td><code>maxDurationMs</code></td><td>Whole-run cancellation signal across baseline, turns, checks, and clean-copy re-runs (stops with <code>aborted</code>).</td></tr>
+<tr><td><code>maxStagnantIterations</code></td><td>Stops runs that get stuck (repeated failures with no edits) or go in circles (an A-B-A-B workspace cycle, <code>oscillating</code>).</td></tr>
 <tr><td><code>maxRepeatedFailures</code></td><td>Optional stricter stop for identical failures even when edits occur.</td></tr>
 <tr><td><code>maxDriverErrors</code></td><td>Stops with <code>environment-error</code> after consecutive driver failures.</td></tr>
 <tr><td><code>maxFeedbackChars</code></td><td>Per-turn feedback budget (default <code>16,000</code>; requirements are separate).</td></tr>
@@ -150,17 +150,17 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
 <thead><tr><th>Outcome</th><th>Next action</th></tr></thead>
 <tbody>
 <tr><td><code>blocked</code></td><td>Resolve the decision in the agent's blocker report.</td></tr>
-<tr><td><code>stalled</code>, <code>oscillating</code></td><td>Inspect last failures and repeated states; tighten requirements or split the task.</td></tr>
+<tr><td><code>stalled</code>, <code>oscillating</code></td><td>Stuck or going in circles — inspect last failures and repeated states; tighten requirements or split the task.</td></tr>
 <tr><td><code>environment-error</code></td><td>Repair driver CLI availability or credentials.</td></tr>
-<tr><td><code>invalid-baseline</code>, <code>baseline-vacuous</code></td><td>Recheck the starting workspace, commands, and <code>expectedFailure</code>.</td></tr>
-<tr><td><code>needs-review</code>, <code>verification-inconclusive</code></td><td>Inspect scope, usage, evaluator writes, and replay evidence; keep candidate separate.</td></tr>
-<tr><td><code>spec-tampered</code>, <code>evaluator-tampered</code></td><td>Restore trusted inputs before starting a new run.</td></tr>
-<tr><td><code>falsified</code></td><td>Inspect the post-green counterexample and promote it with <a href="promote.html"><code>loopgen promote</code></a>.</td></tr>
+<tr><td><code>invalid-baseline</code>, <code>baseline-vacuous</code></td><td>Checks didn't start red as expected — recheck the starting workspace, commands, and <code>expectedFailure</code>.</td></tr>
+<tr><td><code>needs-review</code>, <code>verification-inconclusive</code></td><td>Inspect scope, usage, check writes, and clean-copy re-check evidence; keep candidate separate.</td></tr>
+<tr><td><code>spec-tampered</code>, <code>evaluator-tampered</code></td><td>Restore protected spec or test files before starting a new run.</td></tr>
+<tr><td><code>falsified</code></td><td>A challenger agent found a failing case — inspect it and save it as a regression test with <a href="promote.html"><code>loopgen promote</code></a>.</td></tr>
 <tr><td><code>budget-exceeded</code>, <code>max-iterations</code>, <code>aborted</code></td><td>Review partial edits before starting a new bounded run.</td></tr>
 </tbody>
 </table>
 
-<p>Save <code>--report</code> for full evaluation records, handoff, and replay evidence, and <code>--trace</code> for the inner agent trajectory. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.</p>
+<p>Save <code>--report</code> for full check records, handoff, and clean-copy re-check evidence, and <code>--trace</code> for the step-by-step tool log. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.</p>
 
 <h2 id="prepare-a-retry-contract">Prepare a retry contract (<code>loopgen prepare</code>)</h2>
 

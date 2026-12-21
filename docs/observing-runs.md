@@ -1,6 +1,6 @@
 # Observing runs
 
-Evaluators tell you *what* failed; the trace tells you *why the agent didn't fix it*. Every run can stream its telemetry — loop outcomes, iteration diffs, and the agent's inner tool-call trajectory — to a JSONL file, standard OTLP spans, or a custom observer you write yourself.
+Checks tell you *what* failed; the trace tells you *why the agent didn't fix it*. Every run can record its outcomes, per-turn diffs, and a step-by-step tool log (trajectory) to a JSONL file, standard OTLP spans, or a custom observer you write yourself.
 
 <!-- id: layers -->
 ## Three layers of evidence
@@ -9,9 +9,9 @@ A run produces evidence at three depths, each answering a different question:
 
 | Layer | What it holds | Question it answers |
 | --- | --- | --- |
-| **Outcome** | `LoopReport`: outcome, reason, warnings, total usage, overall diff, replay/challenge status | Did it work, and can I trust the green? |
-| **Iteration** | Per-iteration evaluations, changed files, diff stat, stop reason, usage | Which check blocked the loop, and when? |
-| **Trajectory** | `AgentEvent` stream: turns, model messages, tool calls and results, errors | What was the agent actually *doing* inside that turn? |
+| **Outcome** | `LoopReport`: outcome, reason, warnings, total usage, overall diff, re-check & challenge status | Did it work, and can I trust the green? |
+| **Iteration** | Per-turn check results, changed files, diff stat, stop reason, usage | Which check blocked the loop, and when? |
+| **Step-by-step tool log (trajectory)** | `AgentEvent` stream: turns, model messages, tool calls and results, errors | What was the agent actually *doing* inside that turn? |
 
 The first two layers live in `--report run.json`. Observability adds the third: drivers emit a vendor-neutral event stream from inside `driver.run()`, and the engine forwards it tagged with the run ID and iteration. Forwarding is isolated so a throwing sink can never fail a run.
 

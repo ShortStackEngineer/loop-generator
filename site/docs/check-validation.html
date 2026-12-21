@@ -4,8 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Validating the checks themselves — loop-generator</title>
-<meta name="description" content="Prove your acceptance checks distinguish a known-good control from faulty counterexamples before spending agent turns.">
+<title>Test your checks first (loopgen validate-checks) — loop-generator</title>
+<meta name="description" content="Test your checks first against a known-good example and broken examples before spending a single agent turn.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -41,17 +41,17 @@
   </aside>
 
   <main class="docs-content">
-<h1>Validating the checks themselves</h1>
+<h1>Test your checks first (<code>loopgen validate-checks</code>)</h1>
 
-<p class="lead">A green loop is only as strong as the checks that declared it done. This command does not run an agent. It runs <em>your checks</em> against a known-good fixture and against explicit faulty ones, and reports whether those checks actually discriminate.</p>
+<p class="lead">A green loop is only as strong as the checks that declared it done. <code>validate-checks</code> does not call an agent — it runs <em>your checks</em> against a known-good example (<code>control</code>) and broken examples (<code>counterexamples</code>) to prove your checks actually catch mistakes before you spend a single token.</p>
 
-<pre><code>$ npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report evidence.json</code></pre>
+<pre><code>npm run loopgen -- validate-checks examples/check-validation/strong.checks.yaml --report evidence.json</code></pre>
 
-<p>A <strong>validated</strong> result means: every control check passed, and every supplied faulty fixture was rejected by a check mapped to its claim. That is evidence about <em>these examples</em>. It is not proof that every possible faulty implementation would fail, that production is correct, or that the checks are the right contract.</p>
+<p>A <strong><code>validated</code></strong> result means every check passed on the good example, and every broken example was caught by a check mapped to its claim. That is solid evidence about <em>these examples</em> — not proof that every possible bug would fail, that production is correct, or that your contract covers every requirement.</p>
 
-<p>A <strong>weak check</strong> shows up as an escaped counterexample (<code>outcome: gaps</code>). A <strong>broken harness</strong> (timeout, abort, missing binary, unexpected exit, control rejection) shows up as <code>outcome: error</code> — never as a catch. An unexpected crash is an error only when its exit code is <em>not</em> in <code>rejectExitCodes</code>; exit codes alone cannot tell an assertion failure from a crash when both use the same code (often <code>1</code>). An <strong>uncovered claim</strong> (no mapped counterexample) remains a gap. Free-form <code>gaps:</code> you wrote on the manifest stay on the report even when the examples validate.</p>
+<p>A <strong>weak check</strong> shows up as an escaped broken example (<code>outcome: gaps</code>). A <strong>broken harness</strong> (timeout, abort, missing binary, unexpected exit, or a failing control) shows up as <code>outcome: error</code> — never as a catch. An unexpected crash is an error only when its exit code is <em>not</em> in <code>rejectExitCodes</code>; exit codes alone cannot tell an assertion failure from a crash when both exit <code>1</code>. An <strong>uncovered claim</strong> (no mapped broken example) remains a gap. Free-form <code>gaps:</code> you wrote on the manifest stay on the report even when the examples validate.</p>
 
-<p>This does not change existing <code>.loop.yaml</code> run success semantics, and old specs do not need a checks manifest. To require the same evidence <strong>before</strong> an ordinary loop spends an agent turn, set <code>checkValidation.manifest</code> on the <code>.loop.yaml</code> — see <a href="check-validation-integration.html">Check validation inside a loop</a>.</p>
+<p>This does not change existing <code>.loop.yaml</code> run semantics, and old specs do not need a checks manifest. To run this gate <strong>before</strong> an ordinary loop spends an agent turn, set <code>checkValidation.manifest</code> on your <code>.loop.yaml</code> — see <a href="check-validation-integration.html">Testing checks inside a loop</a>.</p>
 
 <h2 id="manifest-checksyaml-or-json">Manifest (<code>.checks.yaml</code> or JSON)</h2>
 

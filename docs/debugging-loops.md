@@ -40,12 +40,12 @@ If there is no report and the failure happened before any agent turn (`preflight
 
 | Outcome | What it means | Next step |
 | --- | --- | --- |
-| `baseline-vacuous` | Checks already passed before any agent work (`baseline: strict`) | Checks do not test the requirement — repair them so they start RED ([Authoring](./authoring-loops.md)). |
+| `baseline-vacuous` | Checks already passed before any agent work (`baseline: strict`) — nothing left to earn | Checks do not test the requirement — repair them so they start RED ([Authoring](./authoring-loops.md)). |
 | `invalid-baseline` | Starting checks failed to execute, timed out, or missed `expectedFailure` | Run `loopgen verify` and fix the command, environment, or expected diagnostic. |
-| `spec-tampered` | The agent modified its own `.loop.yaml` mid-run (`specGuard: error`) | Move the spec outside `workspace.dir` and restore the on-disk contract. |
-| `evaluator-tampered` | The agent modified watched test files or check-validation inputs (`evaluatorGuard: error`) | Restore the tests/fixtures and keep `evaluatorGuard: error`. |
-| `falsified` | An independent post-green verifier (`challenge:`) produced a deterministic failing counterexample | Inspect `report.challenge` / `.loopgen/challenge.json`; promote it with [`loopgen promote`](./promote.md) or enable `onFalsified: retry`. |
-| `verification-inconclusive` | Replay, check validation, or adversarial verifier crashed, timed out, or violated scope | Treat as incomplete evidence — fix the harness/environment before accepting edits. |
+| `spec-tampered` | The agent edited its own `.loop.yaml` mid-run (`specGuard: error`) | Move the spec outside `workspace.dir` and restore the on-disk contract. |
+| `evaluator-tampered` | The agent edited watched test files or check fixtures (`evaluatorGuard: error`) | Restore the tests/fixtures and keep `evaluatorGuard: error`. |
+| `falsified` | A challenger agent (`challenge:`) found a reproducible failing test case after checks passed | Inspect `report.challenge` / `.loopgen/challenge.json`; save it as a regression test with [`loopgen promote`](./promote.md) or enable `onFalsified: retry`. |
+| `verification-inconclusive` | Clean-copy re-check, check testing, or challenger crashed, timed out, or violated scope | Treat as incomplete evidence — fix the harness/environment before accepting edits. |
 | `needs-review` | Autonomous run completed with an audit gap (out-of-scope edits, incomplete agent turn, missing usage under a budget, or no net changes) | Inspect the candidate copy and report carefully; keep candidate changes separate. |
 
 ### Convergence, blockers & budget
@@ -53,8 +53,8 @@ If there is no report and the failure happened before any agent turn (`preflight
 | Outcome | What it means | Next step |
 | --- | --- | --- |
 | `max-iterations` | Hit `limits.maxIterations` without satisfying criteria | A check never went green → [Step 3](#3-drill-into-max-iterations-stalled-and-oscillating). |
-| `stalled` | Hit `maxStagnantIterations` (repeated failures with no edits) or `maxRepeatedFailures` | Inspect the blocked failure; sharpen requirements or fix the environment before retrying. |
-| `oscillating` | Detected an A-B-A-B repeating workspace cycle | The agent is trading one check against another — tighten requirements or split the task. |
+| `stalled` | Got stuck (`maxStagnantIterations` repeated failures with no edits, or `maxRepeatedFailures`) | Inspect the blocked failure; sharpen requirements or fix the environment before retrying. |
+| `oscillating` | Went in circles (detected an A-B-A-B repeating workspace cycle) | The agent is trading one check against another — tighten requirements or split the task. |
 | `blocked` | The agent escalated a missing decision, contradiction, or external blocker | Read the blocker report, resolve the decision in `requirements`, and start a new run. |
 | `budget-exceeded` | Cumulative spend or tokens crossed `maxCostUsd` / `maxTokens` | Diagnose the last iteration like `max-iterations` before raising the cap. |
 | `aborted` | Cancelled via Ctrl-C, an external `AbortSignal`, or `limits.maxDurationMs` (`iterationTimeoutMs` times out only the driver turn and still evaluates partial edits) | Expected on manual interrupt; otherwise raise `maxDurationMs`. |

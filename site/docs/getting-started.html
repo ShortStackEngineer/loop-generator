@@ -70,9 +70,9 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
 <p>What happens in those three commands:</p>
 
 <ol>
-<li><strong><code>verify</code></strong> lints the spec, validates the check fixtures against known-good and faulty implementations, and proves the baseline starts <strong>RED</strong> (<code>READY</code>) — spending zero agent turns.</li>
-<li><strong><code>run</code></strong> copies the project into a temporary workspace (under <code>profile: autonomous</code>), lets the scripted <code>mock</code> agent patch the delay schedule, confirms no protected files were touched, and replays the net patch in a fresh copy.</li>
-<li><strong><code>review</code></strong> prints a human-readable summary of the outcome, changed files, replay checks (<code>Replay checks: retry ✓</code>), and any warnings. Your original example directory stays untouched.</li>
+<li><strong><code>verify</code></strong> lints the spec, tests your checks against a known-good example and broken examples, and confirms the checks start <strong>RED</strong> (<code>READY</code>) — spending zero agent turns.</li>
+<li><strong><code>run</code></strong> copies the project into a temporary workspace (under <code>profile: autonomous</code>), lets the scripted <code>mock</code> agent patch the delay schedule, confirms no protected files were touched, and re-runs the checks on a clean copy.</li>
+<li><strong><code>review</code></strong> prints a human-readable summary of the outcome, changed files, clean-copy check results (<code>Replay checks: retry ✓</code>), and any warnings (a non-Git content-hash warning is expected on this fixture). Your original example directory stays untouched.</li>
 </ol>
 
 <div class="callout">Want an even smaller smoke test? Run <code>npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml</code>. Run it a second time and watch it fail immediately with <code>baseline-vacuous</code> after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with <code>rm -rf examples/building-blocks/.workspace</code>.</div>
@@ -87,14 +87,14 @@ npm run loopgen -- review retry.loop.report.json</code></pre>
 <thead><tr><th>Piece</th><th>What it does</th><th>Built-ins</th></tr></thead>
 <tbody>
 <tr><td><strong>Driver</strong></td><td>Wraps a coding agent behind one interface</td><td><code>claude-agent-sdk</code>, <code>codex</code>, <code>grok</code>, <code>github-copilot</code>, <code>cursor</code>, <code>antigravity</code>, <code>acp</code>, <code>opencode</code>, <code>mock</code></td></tr>
-<tr><td><strong>Evaluator</strong></td><td>Runs a check against the workspace and returns pass/fail plus actionable feedback</td><td><code>command</code>, <code>experiment</code></td></tr>
+<tr><td><strong>Checks (<code>evaluators:</code>)</strong></td><td>Runs a check against the workspace and returns pass/fail plus feedback</td><td><code>command</code>, <code>experiment</code></td></tr>
 <tr><td><strong>Task type</strong></td><td>Frames the prompt and default check scaffolding for a class of work</td><td><code>function</code>, <code>api</code>, <code>webapp</code>, <code>experiment</code>, <code>generic</code></td></tr>
-<tr><td><strong>Observer</strong></td><td>Consumes run telemetry (loop outcomes and agent trajectory) without affecting verdicts</td><td><code>jsonl</code>, <code>otlp</code></td></tr>
-<tr><td><strong>Success criteria</strong></td><td>Declarative rule over evaluator results</td><td><code>all-pass</code>, <code>pass</code>, <code>score</code>, <code>all</code> / <code>any</code> / <code>not</code></td></tr>
+<tr><td><strong>Observer</strong></td><td>Records run telemetry (outcomes and step-by-step tool logs) without affecting verdicts</td><td><code>jsonl</code>, <code>otlp</code></td></tr>
+<tr><td><strong>Success criteria</strong></td><td>Declarative rule over check results</td><td><code>all-pass</code>, <code>pass</code>, <code>score</code>, <code>all</code> / <code>any</code> / <code>not</code></td></tr>
 </tbody>
 </table>
 
-<p>The <code>command</code> evaluator covers anything with a CLI and an exit code — test suites, type checkers, linters, builds, and custom scripts. The <code>experiment</code> evaluator parses a numeric metric (from JSON output or a file) and compares it against thresholds or baselines for performance and A/B tuning.</p>
+<p>The <code>command</code> check covers anything with a CLI and an exit code — test suites, type checkers, linters, builds, and custom scripts. The <code>experiment</code> check parses a numeric metric (from JSON output or a file) and compares it against thresholds or baselines for performance and A/B tuning.</p>
 
 <p>List everything registered in your build, or test any driver against the behavioral conformance suite:</p>
 
@@ -132,27 +132,27 @@ npm run loopgen -- verify-driver mock</code></pre>
     <span class="k">as:</span> typecheck
     <span class="k">options:</span> { command: npx tsc --noEmit }
 <span class="k">success:</span>
-  <span class="k">type:</span> all-pass<span class="c">         # every evaluator must pass</span>
+  <span class="k">type:</span> all-pass<span class="c">         # every check must pass</span>
 <span class="k">limits:</span>
   <span class="k">maxIterations:</span> 6
-  <span class="k">baseline:</span> strict<span class="c">       # strict (default) | true | false — checks must start RED</span>
+  <span class="k">baseline:</span> strict<span class="c">       # strict (default) | true | false — confirm checks start RED</span>
   <span class="k">specGuard:</span> error<span class="c">       # error (default) | warn | off — editing this spec fails the run</span>
   <span class="k">evaluatorGuard:</span> error<span class="c">  # error (default) | warn | off — editing watched test files fails the run</span>
   <span class="k">maxCostUsd:</span> 5.0<span class="c">        # optional — stop with budget-exceeded past this cumulative cost</span>
   <span class="k">maxTokens:</span> 2000000<span class="c">     # optional — cumulative input + output token ceiling</span>
 <span class="k">evaluation:</span>
   <span class="k">concurrency:</span> 1<span class="c">         # sequential by default (safe for shared databases/state)</span>
-<span class="k">observability:</span><span class="c">           # optional — stream telemetry</span>
+<span class="k">observability:</span><span class="c">           # optional — record step-by-step tool logs &amp; telemetry</span>
   <span class="k">observers:</span>
     - <span class="k">uses:</span> jsonl<span class="c">        # or otlp; see Observing runs</span>
       <span class="k">options:</span> { file: trace.jsonl }</code></pre>
 
-<p>To add stronger pre-run and post-green assurance to any spec, see:</p>
+<p>To add stronger up-front and post-pass assurance to any spec, see:</p>
 
 <ul>
-<li><strong>Delegation profiles</strong> (<code>profile: explore | supervised | autonomous</code>) in <a href="delegation.html">Delegation &amp; profiles</a>.</li>
-<li><strong>Executable check validation</strong> (<code>checkValidation.manifest</code>) in <a href="check-validation-integration.html">Check validation inside a loop</a>.</li>
-<li><strong>Post-green adversarial falsification</strong> (<code>challenge:</code>) in <a href="adversarial-falsification.html">Adversarial falsification</a> and <a href="promote.html"><code>loopgen promote</code></a>.</li>
+<li><strong>Choose how much control to give</strong> (<code>profile: explore | supervised | autonomous</code>) in <a href="delegation.html">Delegation &amp; profiles</a>.</li>
+<li><strong>Test your checks first</strong> (<code>checkValidation.manifest</code>) in <a href="check-validation-integration.html">Testing checks inside a loop</a>.</li>
+<li><strong>Challenge a passing run</strong> (<code>challenge:</code>) in <a href="adversarial-falsification.html">Challenge a passing run</a> and <a href="promote.html">save caught bugs as regression tests (<code>loopgen promote</code>)</a>.</li>
 <li><strong>Field-by-field guidance</strong> in <a href="authoring.html">Authoring a loop</a> and <a href="observing.html">Observing runs</a>.</li>
 </ul>
 

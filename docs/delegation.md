@@ -64,15 +64,15 @@ Edits in place with tighter guardrails for human-reviewed runs:
 
 ### `profile: autonomous`
 
-Built for unattended execution, CI, and batch queues. Adds strict isolation, scope, and replay requirements on top of `supervised`:
+Built for unattended execution, CI, and batch queues. Adds strict isolation, edit scope, and clean-copy re-check requirements on top of `supervised`:
 
-- **Validated checks** — requires a [check-validation manifest](./check-validation-integration.md) covering every evaluator, `all-pass` success criteria, and `command` checks with explicit timeouts and protected inputs.
+- **Tested checks** — requires a [check-validation manifest](./check-validation-integration.md) covering every check, `all-pass` success criteria, and `command` checks with explicit timeouts and protected inputs.
 - **Explicit edit scope** — declare `editable` as literal workspace-relative files or directories (e.g., `[src, README.md]`, no globs). Any edit outside `editable` fails the audit.
-- **Clean project copy & fresh replay** — runs inside a temporary copy (omitting `.git`, `.loopgen`, and `node_modules`; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a *second* fresh copy of the original checkout and replays every check. Any change to the original checkout invalidates replay.
-- **Candidate preservation** — the winning candidate remains in the temporary directory printed in the report (replay and verification copies are removed). Save the patch before the OS cleans up temporary directories.
+- **Clean copy & re-check** — runs inside a temporary copy (omitting `.git`, `.loopgen`, and `node_modules`; symlinks, special files, and oversized trees are rejected; dependencies are not installed automatically). Checks must leave the workspace clean. Once the agent completes and passes, the engine applies the net patch to a *second* clean copy of the original checkout and re-runs every check. Any change to the original checkout invalidates the re-check.
+- **Candidate preservation** — the winning candidate remains in the temporary directory printed in the report (re-check and verification copies are removed). Save the patch before the OS cleans up temporary directories.
 
 > [!CAUTION]
-> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and evaluator commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
+> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and check commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
 
 <!-- id: control-retries-and-spending -->
 ## Control retries and spending
@@ -81,8 +81,8 @@ Built for unattended execution, CI, and batch queues. Adds strict isolation, sco
 | --- | --- |
 | `maxIterations` | Maximum agent invocations (default `5`). |
 | `iterationTimeoutMs` | Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed. |
-| `maxDurationMs` | Whole-run cancellation signal across baseline, turns, evaluators, and replay (stops with `aborted`). |
-| `maxStagnantIterations` | Stops after repeated failures with no edits, or an A-B-A-B workspace cycle (`oscillating`). |
+| `maxDurationMs` | Whole-run cancellation signal across baseline, turns, checks, and clean-copy re-runs (stops with `aborted`). |
+| `maxStagnantIterations` | Stops runs that get stuck (repeated failures with no edits) or go in circles (an A-B-A-B workspace cycle, `oscillating`). |
 | `maxRepeatedFailures` | Optional stricter stop for identical failures even when edits occur. |
 | `maxDriverErrors` | Stops with `environment-error` after consecutive driver failures. |
 | `maxFeedbackChars` | Per-turn feedback budget (default `16,000`; requirements are separate). |
@@ -105,15 +105,15 @@ Quick outcome triage (see the [full 18-outcome reference](./debugging-loops.md#2
 | Outcome | Next action |
 | --- | --- |
 | `blocked` | Resolve the decision in the agent's blocker report. |
-| `stalled`, `oscillating` | Inspect last failures and repeated states; tighten requirements or split the task. |
+| `stalled`, `oscillating` | Stuck or going in circles — inspect last failures and repeated states; tighten requirements or split the task. |
 | `environment-error` | Repair driver CLI availability or credentials. |
-| `invalid-baseline`, `baseline-vacuous` | Recheck the starting workspace, commands, and `expectedFailure`. |
-| `needs-review`, `verification-inconclusive` | Inspect scope, usage, evaluator writes, and replay evidence; keep candidate separate. |
-| `spec-tampered`, `evaluator-tampered` | Restore trusted inputs before starting a new run. |
-| `falsified` | Inspect the post-green counterexample and promote it with [`loopgen promote`](./promote.md). |
+| `invalid-baseline`, `baseline-vacuous` | Checks didn't start red as expected — recheck the starting workspace, commands, and `expectedFailure`. |
+| `needs-review`, `verification-inconclusive` | Inspect scope, usage, check writes, and clean-copy re-check evidence; keep candidate separate. |
+| `spec-tampered`, `evaluator-tampered` | Restore protected spec or test files before starting a new run. |
+| `falsified` | A challenger agent found a failing case — inspect it and save it as a regression test with [`loopgen promote`](./promote.md). |
 | `budget-exceeded`, `max-iterations`, `aborted` | Review partial edits before starting a new bounded run. |
 
-Save `--report` for full evaluation records, handoff, and replay evidence, and `--trace` for the inner agent trajectory. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.
+Save `--report` for full check records, handoff, and clean-copy re-check evidence, and `--trace` for the step-by-step tool log. Remember that logs can capture sensitive command output. Each new run starts from a fresh baseline and budget.
 
 <!-- id: prepare-a-retry-contract -->
 ## Prepare a retry contract (`loopgen prepare`)

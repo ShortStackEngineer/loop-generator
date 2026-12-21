@@ -7,7 +7,7 @@ Status legend: <span class="pill green">planned</span> (agreed, not started) · 
 <!-- id: tier1 -->
 ## Tier 1 — near-term, high leverage
 
-No open Tier 1 items right now. Recent high-leverage additions — non-git content-hash change detection, structured feedback propagation across drivers, check validation (`validate-checks` / `checkValidation.manifest`), post-green adversarial falsification (`challenge:`), and counterexample promotion (`loopgen promote`) — have all shipped and are documented in [Why the green is earned](./lint-and-trust.md).
+No open Tier 1 items right now. Recent high-leverage additions — non-Git content-hash change detection, structured feedback propagation across drivers, testing checks up front (`validate-checks` / `checkValidation.manifest`), challenging a passing run (`challenge:`), and saving caught bugs as regression tests (`loopgen promote`) — have all shipped and are documented in [Why the green is earned](./lint-and-trust.md).
 
 <!-- id: tier2 -->
 ## Tier 2 — needs design

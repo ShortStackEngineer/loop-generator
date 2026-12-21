@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Debugging a run — loop-generator</title>
-<meta name="description" content="Diagnose a failed, stalled, falsified, or suspiciously green loop run by its outcome — and reproduce the root cause without re-spending agent budget.">
+<meta name="description" content="Diagnose a failed, stuck, challenged, or suspiciously green loop run by its outcome — and reproduce the root cause without re-spending agent budget.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -89,12 +89,12 @@
 <table>
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
 <tbody>
-<tr><td><code>baseline-vacuous</code></td><td>Checks already passed before any agent work (<code>baseline: strict</code>)</td><td>Checks do not test the requirement — repair them so they start RED (<a href="authoring.html">Authoring</a>).</td></tr>
+<tr><td><code>baseline-vacuous</code></td><td>Checks already passed before any agent work (<code>baseline: strict</code>) — nothing left to earn</td><td>Checks do not test the requirement — repair them so they start RED (<a href="authoring.html">Authoring</a>).</td></tr>
 <tr><td><code>invalid-baseline</code></td><td>Starting checks failed to execute, timed out, or missed <code>expectedFailure</code></td><td>Run <code>loopgen verify</code> and fix the command, environment, or expected diagnostic.</td></tr>
-<tr><td><code>spec-tampered</code></td><td>The agent modified its own <code>.loop.yaml</code> mid-run (<code>specGuard: error</code>)</td><td>Move the spec outside <code>workspace.dir</code> and restore the on-disk contract.</td></tr>
-<tr><td><code>evaluator-tampered</code></td><td>The agent modified watched test files or check-validation inputs (<code>evaluatorGuard: error</code>)</td><td>Restore the tests/fixtures and keep <code>evaluatorGuard: error</code>.</td></tr>
-<tr><td><code>falsified</code></td><td>An independent post-green verifier (<code>challenge:</code>) produced a deterministic failing counterexample</td><td>Inspect <code>report.challenge</code> / <code>.loopgen/challenge.json</code>; promote it with <a href="promote.html"><code>loopgen promote</code></a> or enable <code>onFalsified: retry</code>.</td></tr>
-<tr><td><code>verification-inconclusive</code></td><td>Replay, check validation, or adversarial verifier crashed, timed out, or violated scope</td><td>Treat as incomplete evidence — fix the harness/environment before accepting edits.</td></tr>
+<tr><td><code>spec-tampered</code></td><td>The agent edited its own <code>.loop.yaml</code> mid-run (<code>specGuard: error</code>)</td><td>Move the spec outside <code>workspace.dir</code> and restore the on-disk contract.</td></tr>
+<tr><td><code>evaluator-tampered</code></td><td>The agent edited watched test files or check fixtures (<code>evaluatorGuard: error</code>)</td><td>Restore the tests/fixtures and keep <code>evaluatorGuard: error</code>.</td></tr>
+<tr><td><code>falsified</code></td><td>A challenger agent (<code>challenge:</code>) found a reproducible failing test case after checks passed</td><td>Inspect <code>report.challenge</code> / <code>.loopgen/challenge.json</code>; save it as a regression test with <a href="promote.html"><code>loopgen promote</code></a> or enable <code>onFalsified: retry</code>.</td></tr>
+<tr><td><code>verification-inconclusive</code></td><td>Clean-copy re-check, check testing, or challenger crashed, timed out, or violated scope</td><td>Treat as incomplete evidence — fix the harness/environment before accepting edits.</td></tr>
 <tr><td><code>needs-review</code></td><td>Autonomous run completed with an audit gap (out-of-scope edits, incomplete agent turn, missing usage under a budget, or no net changes)</td><td>Inspect the candidate copy and report carefully; keep candidate changes separate.</td></tr>
 </tbody>
 </table>
@@ -105,8 +105,8 @@
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
 <tbody>
 <tr><td><code>max-iterations</code></td><td>Hit <code>limits.maxIterations</code> without satisfying criteria</td><td>A check never went green → <a href="#max-iterations">Step 3</a>.</td></tr>
-<tr><td><code>stalled</code></td><td>Hit <code>maxStagnantIterations</code> (repeated failures with no edits) or <code>maxRepeatedFailures</code></td><td>Inspect the blocked failure; sharpen requirements or fix the environment before retrying.</td></tr>
-<tr><td><code>oscillating</code></td><td>Detected an A-B-A-B repeating workspace cycle</td><td>The agent is trading one check against another — tighten requirements or split the task.</td></tr>
+<tr><td><code>stalled</code></td><td>Got stuck (<code>maxStagnantIterations</code> repeated failures with no edits, or <code>maxRepeatedFailures</code>)</td><td>Inspect the blocked failure; sharpen requirements or fix the environment before retrying.</td></tr>
+<tr><td><code>oscillating</code></td><td>Went in circles (detected an A-B-A-B repeating workspace cycle)</td><td>The agent is trading one check against another — tighten requirements or split the task.</td></tr>
 <tr><td><code>blocked</code></td><td>The agent escalated a missing decision, contradiction, or external blocker</td><td>Read the blocker report, resolve the decision in <code>requirements</code>, and start a new run.</td></tr>
 <tr><td><code>budget-exceeded</code></td><td>Cumulative spend or tokens crossed <code>maxCostUsd</code> / <code>maxTokens</code></td><td>Diagnose the last iteration like <code>max-iterations</code> before raising the cap.</td></tr>
 <tr><td><code>aborted</code></td><td>Cancelled via Ctrl-C, an external <code>AbortSignal</code>, or <code>limits.maxDurationMs</code> (<code>iterationTimeoutMs</code> times out only the driver turn and still evaluates partial edits)</td><td>Expected on manual interrupt; otherwise raise <code>maxDurationMs</code>.</td></tr>

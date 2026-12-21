@@ -106,7 +106,7 @@ Open the workspace and gather ground truth before generating anything:
 - **`limits.baseline`** — keep `strict` (default) so already-green checks fail fast as `baseline-vacuous`. Drop to `false` only for non-idempotent checks.
 - **`limits.specGuard` & `limits.evaluatorGuard`** — keep both at `error` (default) and place the spec outside `workspace.dir`.
 - **`limits.maxIterations` & budget** — treat `maxIterations` as a ceiling, not a target (5–8 is typical). Set `maxCostUsd` or `maxTokens` for unattended runs.
-- **Optional check validation & challenge** — add [`checkValidation.manifest`](./check-validation-integration.md) to validate checks against fixtures pre-run, or [`challenge:`](./adversarial-falsification.md) to run an adversarial verifier post-green.
+- **Optional check testing & challenge** — add [`checkValidation.manifest`](./check-validation-integration.md) to test your checks against good/broken examples up front, or [`challenge:`](./adversarial-falsification.md) to let a challenger agent try to break a passing run.
 
 <!-- id: generate -->
 ## 4. Generate the skeleton, then edit

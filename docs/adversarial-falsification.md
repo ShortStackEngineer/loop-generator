@@ -1,13 +1,13 @@
-# Post-green adversarial falsification
+# Challenge a passing run (`challenge:`)
 
-Passing static checks only proves a candidate cleared the checks you thought of up front. Add a `challenge:` block to a `.loop.yaml` to run an independent verifier agent after the primary checks turn green.
+Passing tests are a good start — they prove a solution cleared the checks you thought of up front. Add a `challenge:` block to a `.loop.yaml` to give a second **challenger agent** a chance to find something your tests missed. Every reproducible failure it finds can send the fix back for another round — and make your test suite permanently stronger.
 
-The rule is **deterministic falsification**:
+The rule is **runnable proof only** (no prose opinions):
 
-- The verifier **cannot** approve or fail a candidate with prose.
-- The verifier runs on a fresh isolated copy of the candidate and may write files only inside `challengeDir`.
-- The candidate is falsified **only** when the verifier produces files inside `challengeDir` and `challenge.command` exits with one of `rejectExitCodes`.
-- Crashes, timeouts, unexpected exit codes, or verifier edits outside `challengeDir` classify as `verification-inconclusive`, never as survival or falsification.
+- The challenger **cannot** pass or fail a solution with commentary.
+- It runs on a fresh isolated copy of the candidate and may write files only inside `challengeDir`.
+- A failure counts (`falsified`) **only** when the challenger writes files inside `challengeDir` and `challenge.command` exits with one of `rejectExitCodes`.
+- Crashes, timeouts, unexpected exit codes, or edits outside `challengeDir` are reported as `verification-inconclusive` — never as *"no new failures found"* (`survived`) or *"found a failing case"* (`falsified`).
 
 ## Spec configuration
 
@@ -28,43 +28,43 @@ challenge:
   nodeModules: omit                     # "omit" (default) | "symlink"
 ```
 
-Prefer a distinct rejection exit code (such as `10`) rather than `1` so assertion failures stay distinguishable from unexpected runtime crashes.
+Prefer a distinct rejection exit code (such as `10`) rather than `1` so a deliberate test failure stays distinguishable from an unexpected runtime crash.
 
-## Modes
+## Modes (`onFalsified`)
 
-- **`onFalsified: fail`** (default) — When a verifier counterexample rejects the candidate, the run stops immediately with `outcome: "falsified"`, preserving the counterexample files, command, exit code, and output in `LoopReport.challenge` and `.loopgen/challenge.json`.
-- **`onFalsified: retry`** — When iterations remain, the counterexample is fed back into the worker's next turn and retained in memory. On later iterations, once primary checks pass again, every retained counterexample is replayed against a fresh isolated copy of the updated candidate before the verifier gets another round.
+- **`onFalsified: fail`** *(default)* — When the challenger produces a reproducible failing test case, the run stops immediately with `outcome: "falsified"`, saving the failing files, command, exit code, and output in `LoopReport.challenge` and `.loopgen/challenge.json`.
+- **`onFalsified: retry`** — When iterations remain, the failing case is handed back to the original agent for another round and kept in memory. On later iterations, once your main checks pass again, every retained failing case is re-run against a fresh copy of the updated code before the challenger gets another turn.
 
 ## Isolation boundary
 
-The verifier edits a fresh OS temporary copy of the candidate (excluding `.git`, `.loopgen`, and `node_modules`, and rejecting symlinks/special files). The worker's workspace is not modified by the verifier. As with `validate-checks` and `profile: autonomous`, this separates filesystem writes; it is not an OS security sandbox.
+The challenger edits a fresh OS temporary copy of the candidate (omitting `.git`, `.loopgen`, and `node_modules`, and rejecting symlinks and special files). Your original workspace is never modified by the challenger. As with `validate-checks` and `profile: autonomous`, this separates file writes; it is not an OS security sandbox.
 
 ### `challenge.ignore`
 
-Optional list of workspace-relative files or directories to leave out of that copy. The default is `[]`.
+Optional list of workspace-relative files or directories to leave out of the temporary copy (default `[]`).
 
-Each entry is applied before the copy `lstat`s the path and rejects symlinks or other special files. A tool directory that is itself a symlink (for example `.claude/skills` or `.grok/skills`) can be listed in `ignore` so isolation succeeds, while every other symlink is still rejected. Entries must be clean workspace-relative paths: no absolute path, empty segment, `"."`, or `".."`.
+Each entry is skipped before the copy inspects paths for symlinks or special files — useful if a tool folder like `.claude/skills` or `.grok/skills` is a symlink while keeping symlink rejection active everywhere else. Entries must be clean workspace-relative paths (no absolute path, empty segment, `"."`, or `".."`).
 
-`ignore` only affects the copy. A verifier that later creates one of those paths outside `challengeDir` is still a scope violation.
+`ignore` only affects copying. If the challenger later creates one of those paths outside `challengeDir`, it is still caught as a scope violation.
 
 ### `challenge.nodeModules`
 
-How the isolated copy treats the workspace `node_modules` tree:
+Controls how the temporary copy handles the workspace `node_modules` directory:
 
-- `omit` (default) — do not copy `node_modules`. A probe that imports an installed package, or that runs `vitest` / another workspace binary from that tree, cannot resolve it inside the copy.
-- `symlink` — after regular files are copied, if `<source>/node_modules` exists, create `<temp>/node_modules` as a symlink to `<source>/node_modules`. The top-level `node_modules` entry is excluded from the verifier snapshot and diff, so the link is not reported as an unsafe file or a scope violation.
+- **`omit`** *(default)* — do not copy `node_modules`. A probe that imports an installed package or runs a workspace binary such as `vitest` cannot resolve it inside the copy.
+- **`symlink`** — after regular files are copied, if `<source>/node_modules` exists, symlink `<temp>/node_modules` to `<source>/node_modules`. The top-level `node_modules` entry is excluded from the challenger snapshot and diff so it is not flagged as a scope violation.
 
-`nodeModules: symlink` is convenience isolation so ESM probes and package imports work. It is not a security sandbox. The verifier and `challenge.command` share the host `node_modules` tree and can read or modify those installed packages. Do not use it when the verifier must be kept away from that tree.
+`nodeModules: symlink` is convenience isolation so ESM probes and package imports work, not a security sandbox. The challenger and `challenge.command` share the host `node_modules` tree and can read or modify installed packages.
 
 ## Report & CLI output
 
-When `challenge` runs:
-- `LoopReport.challenge` and `.loopgen/challenge.json` record `{ status: "survived" | "falsified" | "error", rounds: [...] }`.
-- Falsified rounds include `artifacts: [{ path, content }]` captured before `challenge.command` runs, so a probe cannot erase itself.
+When `challenge:` runs:
+
+- `LoopReport.challenge` and `.loopgen/challenge.json` record `{ status: "survived" | "falsified" | "error", rounds: [...] }`, where `survived` means **no new failures found** and `falsified` means **a reproducible failing case was found**.
+- Failing rounds include `artifacts: [{ path, content }]` captured before `challenge.command` runs, so a probe cannot erase itself.
 - `loopgen run` prints `adversarial challenge: <status> (<N> round(s))` and exits non-zero on `falsified` or `verification-inconclusive`.
 
 ## Next steps
 
-- Turn any falsified counterexample into a permanent guarded regression check with [`loopgen promote`](./promote.md).
-- See how adversarial falsification fits alongside check validation and tamper guards in [Why the green is earned](./lint-and-trust.md#beyond-static-checks-validation-falsification-and-promotion).
-
+- Save any caught failing case as a permanent, protected regression test with [`loopgen promote`](./promote.md).
+- See how challenging a passing run fits alongside check testing and test protection in [Why the green is earned](./lint-and-trust.md#beyond-passing-tests-test-your-checks-challenge-the-fix-keep-the-test).

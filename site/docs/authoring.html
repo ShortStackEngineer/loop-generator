@@ -161,7 +161,7 @@ Verify the contract and stop for review.</code></pre>
 <li><strong><code>limits.baseline</code></strong> — keep <code>strict</code> (default) so already-green checks fail fast as <code>baseline-vacuous</code>. Drop to <code>false</code> only for non-idempotent checks.</li>
 <li><strong><code>limits.specGuard</code> &amp; <code>limits.evaluatorGuard</code></strong> — keep both at <code>error</code> (default) and place the spec outside <code>workspace.dir</code>.</li>
 <li><strong><code>limits.maxIterations</code> &amp; budget</strong> — treat <code>maxIterations</code> as a ceiling, not a target (5–8 is typical). Set <code>maxCostUsd</code> or <code>maxTokens</code> for unattended runs.</li>
-<li><strong>Optional check validation &amp; challenge</strong> — add <a href="check-validation-integration.html"><code>checkValidation.manifest</code></a> to validate checks against fixtures pre-run, or <a href="adversarial-falsification.html"><code>challenge:</code></a> to run an adversarial verifier post-green.</li>
+<li><strong>Optional check testing &amp; challenge</strong> — add <a href="check-validation-integration.html"><code>checkValidation.manifest</code></a> to test your checks against good/broken examples up front, or <a href="adversarial-falsification.html"><code>challenge:</code></a> to let a challenger agent try to break a passing run.</li>
 </ul>
 
 <h2 id="generate">4. Generate the skeleton, then edit</h2>

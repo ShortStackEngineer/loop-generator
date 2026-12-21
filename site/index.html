@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>loop-generator — a definition-of-done engine for coding agents</title>
-<meta name="description" content="A definition-of-done engine for coding agents. Prove your checks catch mistakes, let any coding agent grind toward green inside a guarded workspace, challenge the result, and review an auditable report.">
+<meta name="description" content="A definition-of-done engine for coding agents. Test your checks first, let any coding agent work inside a guarded workspace, challenge the passing result to find what your tests missed, and keep caught bugs as permanent tests.">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -33,25 +33,25 @@
     <h1>Delegate a coding task.<br><span class="green">Accept the receipt, not the agent's word.</span></h1>
     <p class="lead">
       Write the checks that define done. Prove they catch broken code before a
-      token is spent, let any coding agent grind toward green inside a guarded
-      workspace, and review an auditable report before merging.
+      token is spent, let any coding agent work toward green while your tests
+      stay protected, and challenge the result to find what your tests missed.
     </p>
     <div class="cta-row">
       <a class="btn primary" href="docs/getting-started.html">Get started</a>
       <a class="btn ghost" href="course/">Try the interactive workshop</a>
     </div>
     <div class="hero-media">
-      <img src="assets/retry-demo.gif" alt="Offline demo showing a failed delay check, the patch from a fixed 100 ms wait to exponential backoff, and a clean replay in a fresh copy.">
+      <img src="assets/retry-demo.gif" alt="Offline demo showing a failed delay check, the patch from a fixed 100 ms wait to exponential backoff, and a clean re-check on a fresh copy.">
     </div>
     <pre><code><span class="c"># offline retry demo — no API key needed</span>
 $ npm run loopgen -- verify examples/retry/retry.loop.yaml
 $ npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
 $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <p class="hero-caption">
-      A naive test that counts retries passes a client stuck on a 100 ms fixed
-      wait. The retry contract checks the actual delays (100, 200, 400 ms) and
-      immediate permanent-error propagation, proves the baseline fails before
-      spending a turn, and replays the agent's patch in a fresh copy.
+      A naive test that only counts retries passes a client stuck on a 100 ms
+      fixed wait. The retry contract checks the actual delays (100, 200, 400 ms)
+      and immediate permanent-error handling, confirms the checks start red
+      before spending a turn, and re-runs the checks on a clean copy.
     </p>
   </div>
 </section>
@@ -66,9 +66,9 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
         <span class="mono-tag">Platform &amp; senior engineers</span>
         <h3>Run it where nobody is watching</h3>
         <p>Overnight, in CI, or across a fleet. Every run ends in a structured
-        report with an explicit outcome, per-iteration diffs, replay and
-        adversarial-challenge evidence — and streams the agent's trajectory as
-        JSONL or standard OTLP spans.</p>
+        report with an explicit outcome, per-iteration diffs, clean-copy
+        re-check and challenge results — plus a step-by-step tool log as JSONL
+        or standard OTLP spans.</p>
         <p style="margin-top:0.6rem"><a href="docs/trust.html">Why the green is earned →</a><br><a href="docs/observing.html">Observing runs →</a><br><a href="docs/essays-so-what.html">So you put an agent in a while loop →</a></p>
       </div>
       <div class="card">
@@ -85,8 +85,8 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
         <h3>Agent work you can review, audit, and budget</h3>
         <p>The loop is a versioned file your team code-reviews, not a bash
         script on someone's laptop. Spend is capped per run, edits are scoped by
-        profile, and the report is an artifact you can keep — the difference
-        between a party trick and a process.</p>
+        how much control you want to grant, and the report is an artifact you
+        can keep — the difference between a party trick and a process.</p>
         <p style="margin-top:0.6rem"><a href="docs/essays-leaders.html">What should a leader actually do about agent loops? →</a></p>
       </div>
     </div>
@@ -99,44 +99,47 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <div class="kicker">How it works</div>
     <h2>The checks are the contract</h2>
     <p class="lead narrow" style="margin:0">
-      One <code>.loop.yaml</code> declares the task, delegation profile, edit
-      scope, and checks that start red and turn green only when the requirement
-      holds. The engine validates your checks up front, drives the agent inside
-      a guarded loop, challenges the green candidate, and hands you the report.
+      One <code>.loop.yaml</code> declares the task, how much control the agent
+      gets, which files it may touch, and the checks that start red and turn
+      green only when the requirement holds. Most coding agents stop when the
+      tests pass — <code>loop-generator</code> tests your checks up front,
+      protects them while the agent works, and challenges the passing result.
     </p>
     <div class="flow">
-      <div class="node hot"><strong>1. Verify</strong><span>lint + fixtures + RED</span></div>
+      <div class="node hot"><strong>1. Test checks</strong><span>lint + fixtures + RED</span></div>
       <div class="arrow">→</div>
-      <div class="node"><strong>2. Drive</strong><span>any agent backend</span></div>
+      <div class="node"><strong>2. Drive agent</strong><span>any backend</span></div>
       <div class="arrow">→</div>
-      <div class="node hot"><strong>3. Audit</strong><span>diff + tamper guards</span></div>
+      <div class="node hot"><strong>3. Protect</strong><span>diff + test guards</span></div>
       <div class="arrow">→</div>
-      <div class="node hot"><strong>4. Challenge</strong><span>replay + falsify</span></div>
+      <div class="node hot"><strong>4. Challenge</strong><span>find missed bugs</span></div>
       <div class="arrow">→</div>
-      <div class="node"><strong>5. Report</strong><span>review + promote</span></div>
+      <div class="node"><strong>5. Keep</strong><span>review + save tests</span></div>
     </div>
     <div class="grid cols-3" style="margin-top:2.2rem">
       <div class="card">
-        <h3>Prove checks before spending a token</h3>
+        <h3>Test your checks first</h3>
         <p><code>loopgen verify</code> and
         <a href="docs/check-validation.html"><code>validate-checks</code></a>
-        lint the spec, test your checks against known-good and faulty fixtures,
-        and confirm the baseline starts RED — catching weak checks before the
-        first agent turn.</p>
+        lint the spec, run your checks against a known-good example and broken
+        ones, and confirm they start red — catching weak checks before spending
+        a single agent turn.</p>
       </div>
       <div class="card">
-        <h3>Bound the run by profile</h3>
-        <p>Choose <a href="docs/delegation.html#choose-a-profile"><code>explore</code>,
-        <code>supervised</code>, or <code>autonomous</code></a>. Lock down
-        editable paths, cap cost and iterations, detect stalls and oscillation,
-        and require a clean patch replay in a fresh project copy.</p>
+        <h3>Choose how much control to give</h3>
+        <p>Pick <a href="docs/delegation.html#choose-a-profile"><code>explore</code>,
+        <code>supervised</code>, or <code>autonomous</code></a>. Limit edits to
+        specific paths, cap spend and iterations, stop runs that get stuck or go
+        in circles, and re-run checks on a clean copy of your project.</p>
       </div>
       <div class="card">
-        <h3>Try to break green — then keep the test</h3>
-        <p>Add a <a href="docs/adversarial-falsification.html"><code>challenge:</code></a>
-        block so an independent verifier tries to falsify a passing candidate
-        with a deterministic counterexample — then graduate caught edge cases
-        into permanent checks with <a href="docs/promote.html"><code>loopgen promote</code></a>.</p>
+        <h3>Challenge the fix — keep the test</h3>
+        <p>Passing tests are a good start. Add a
+        <a href="docs/adversarial-falsification.html"><code>challenge:</code></a>
+        block so a second agent tries to find a reproducible bug your tests
+        missed. If it breaks the fix, the agent gets another round — and you can
+        save the failing case as a permanent regression test with
+        <a href="docs/promote.html"><code>loopgen promote</code></a>.</p>
       </div>
     </div>
   </div>
@@ -158,43 +161,45 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <div class="threat">
       <div class="card">
         <h3>Real files changed</h3>
-        <p>Every iteration is diffed with build and runtime artifacts excluded
-        (Git index diff, with a content-hash walk fallback for non-Git trees). A
-        green run that changed no source files is flagged as likely vacuous.</p>
+        <p>Every turn is diffed with build and runtime artifacts excluded
+        (Git diff, with a content-hash walk fallback for non-Git folders). A
+        green run that changed no source files is flagged instead of
+        celebrated.</p>
         <span class="verdict">Always on → warning on a green run</span>
       </div>
       <div class="card">
-        <h3>The checks were red before the work</h3>
-        <p>Baseline evaluation runs before turn one. Already passing? Then your
-        checks don't test the requirement, and no agent turn is spent finding
-        out.</p>
+        <h3>Confirm the checks start red</h3>
+        <p>Your checks run once before turn one. Already passing? Then there is
+        nothing left for the agent to earn, and zero agent tokens are spent
+        finding out.</p>
         <span class="verdict">Default (<code>baseline: strict</code>) → fails <code class="bad">baseline-vacuous</code></span>
       </div>
       <div class="card">
-        <h3>The tests weren't edited</h3>
+        <h3>Protect your tests</h3>
         <p>Watched test files — detected from commands plus explicit
-        <code>guard:</code> paths and check-validation fixtures — are
-        hash-verified across every iteration.</p>
+        <code>guard:</code> paths and check fixtures — are hash-verified across
+        every turn so the agent can't weaken its own grading.</p>
         <span class="verdict">Default (<code>evaluatorGuard: error</code>) → fails <code class="bad">evaluator-tampered</code></span>
       </div>
       <div class="card">
-        <h3>The spec wasn't rewritten</h3>
+        <h3>Protect your spec</h3>
         <p>The <code>.loop.yaml</code> is excluded from the work diff and
-        hash-watched whenever it lives in the workspace. A mid-run edit isn't a
-        clever fix; it's a failed run.</p>
+        hash-watched whenever it lives in the workspace. Editing its own
+        contract mid-run fails the run immediately.</p>
         <span class="verdict">Default (<code>specGuard: error</code>) → fails <code class="bad">spec-tampered</code></span>
       </div>
       <div class="card">
-        <h3>Green survived adversarial review</h3>
-        <p>In <code>autonomous</code> mode, the net patch replays on a fresh
-        copy. With <code>challenge:</code> armed, a separate verifier tries to
-        produce a deterministic failing counterexample.</p>
-        <span class="verdict">Opt-in (<code>challenge:</code>) → fails <code class="bad">falsified</code></span>
+        <h3>Challenge a passing run</h3>
+        <p>In <code>autonomous</code> mode, checks re-run on a clean copy of the
+        project. With <code>challenge:</code> enabled, a challenger agent tries
+        to write a failing test case your suite missed — prose opinions never
+        count.</p>
+        <span class="verdict">Opt-in (<code>challenge:</code>) → <code class="bad">falsified</code> if a failure is found</span>
       </div>
       <div class="card">
-        <h3>Spend &amp; retries stayed bounded</h3>
-        <p><code>maxCostUsd</code>, <code>maxTokens</code>, stall detection, and
-        oscillation detection stop non-converging runs. In <code>autonomous</code>
+        <h3>Stop spend, stalls, and loops</h3>
+        <p><code>maxCostUsd</code>, <code>maxTokens</code>, and loop detection
+        stop runs that get stuck or go in circles. In <code>autonomous</code>
         mode, crossing budget fails closed even on a passing turn.</p>
         <span class="verdict">Configurable → stops <code class="bad">budget-exceeded</code> / <code class="bad">stalled</code></span>
       </div>
@@ -210,16 +215,16 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
           <span class="oc warn"><code>stalled</code></span> · <span class="oc warn"><code>oscillating</code></span> · <span class="oc warn"><code>budget-exceeded</code></span> · <span class="oc warn"><code>max-iterations</code></span><br>
           <span class="oc warn"><code>preflight-failed</code></span> · <span class="oc warn"><code>environment-error</code></span> · <span class="oc warn"><code>aborted</code></span> · <span class="oc warn"><code>error</code></span>
         </p>
-        <p>All 18 outcomes are derived from checks, guards, and replay — never
-        the agent's prose self-report. <a href="docs/debugging.html#classify">Outcome reference →</a></p>
+        <p>All 18 outcomes come from checks, guards, and clean-copy re-runs —
+        never the agent's prose self-report. <a href="docs/debugging.html#classify">Outcome reference →</a></p>
       </div>
       <div class="card">
-        <h3>Static lint before a single token is spent</h3>
+        <h3>Catch bad specs before spending a token</h3>
         <p><code>loopgen lint</code> catches misconfigurations that fake results
         upstream — self-fulfilling smoke tests, compounded workspace paths,
         missing local binaries, destructive database checks — in milliseconds.
-        When you want to see what happened inside a turn, <code>--trace</code>
-        records the agent's full trajectory.</p>
+        When you want to see every tool call inside a turn, <code>--trace</code>
+        writes a step-by-step log.</p>
         <p style="margin-top:0.6rem"><a href="docs/trust.html">Guards, profiles, and lint rules →</a></p>
       </div>
     </div>
@@ -252,8 +257,8 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
         <h3>Run end to end</h3>
         <p>A ten-slice leadership-coaching portal — sign-in, clients, surveys,
         notes, and a role-separated client portal — built from a plan, ten check
-        files, and one batch manifest. Result: 10/10 trustworthy greens under a
-        strict baseline with the evaluator guard armed, about $1.77 and nine
+        files, and one batch manifest. Result: 10/10 trustworthy greens with
+        checks proven red up front and test guards armed, about $1.77 and nine
         minutes of agent time. The write-up also records what the experiment
         <em>didn't</em> prove.</p>
         <p style="margin-top:0.6rem"><a href="https://github.com/ShortStackEngineer/loop-generator/tree/master/test-runs/leadership-coaching-portal-v2">Read the run →</a></p>
@@ -270,7 +275,7 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <p class="lead narrow" style="margin:0">
       Version it, review it, reuse it. Start with <code>loopgen init</code>,
       <code>loopgen generate -i</code>, or the <code>create-loop</code> skill —
-      then prove it starts RED with <code>loopgen verify</code>.
+      then confirm the checks start red with <code>loopgen verify</code>.
     </p>
     <pre style="margin-top:1.8rem"><code><span class="k">name:</span> add-retry-to-fetchUser
 <span class="k">profile:</span> supervised
@@ -295,7 +300,7 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
   <span class="k">type:</span> all-pass
 <span class="k">limits:</span>
   <span class="k">maxIterations:</span> 6
-  <span class="k">baseline:</span> strict      <span class="c"># fail fast if the checks were already green</span>
+  <span class="k">baseline:</span> strict      <span class="c"># fail fast if the checks already pass</span>
   <span class="k">specGuard:</span> error      <span class="c"># editing the spec fails the run</span>
   <span class="k">evaluatorGuard:</span> error <span class="c"># editing watched test files fails the run</span>
   <span class="k">maxCostUsd:</span> 5.0
@@ -304,7 +309,7 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     - <span class="k">uses:</span> otlp           <span class="c"># stream the run as spans to any OTLP collector</span>
       <span class="k">options:</span> { endpoint: http://localhost:4318/v1/traces }</code></pre>
     <p style="color:var(--ink-soft); font-size:0.95rem">
-      List explicit <code>guard:</code> paths for bare test runners like <code>npm test</code>, and verify what is protected with <code>loopgen verify</code>.
+      List explicit <code>guard:</code> paths for bare test runners like <code>npm test</code>, and check what is protected with <code>loopgen verify</code>.
     </p>
   </div>
 </section>
@@ -326,7 +331,7 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
         <p style="margin-top:0.6rem"><a href="docs/drivers.html">Driver setup guide →</a></p>
       </div>
       <div class="card">
-        <span class="mono-tag">Evaluator</span>
+        <span class="mono-tag">Checks (Evaluator)</span>
         <h3>Checks that can say no</h3>
         <p><code>command</code> covers anything with a CLI and an exit code —
         tests, linters, type checkers, builds. <code>experiment</code> compares
@@ -379,11 +384,12 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <div class="kicker">Extending it</div>
     <h2>Four plug-in points. Zero engine edits.</h2>
     <p class="lead narrow" style="margin:0">
-      Drivers, evaluators, task types, and observers are typed registries —
-      register your own and pass them in. The engine, and its guards, never change.
+      Drivers, evaluators (checks), task types, and observers are typed
+      registries — register your own and pass them in. The engine, and its
+      guards, never change.
     </p>
     <div class="grid cols-2" style="align-items:start">
-      <pre style="margin:1.8rem 0 0"><code><span class="c">// a custom evaluator, complete</span>
+      <pre style="margin:1.8rem 0 0"><code><span class="c">// a custom check (Evaluator), complete</span>
 <span class="k">import</span> { <span class="k">type</span> Evaluator } <span class="k">from</span> <span class="s">"loop-generator"</span>;
 
 <span class="k">export const</span> coverage: Evaluator = {
@@ -416,7 +422,8 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
     <p style="color:var(--ink-soft); font-size:0.95rem; margin-top:1.4rem">
       Embedding it? The engine is a library too —
       <code>new LoopEngine(createDefaultRegistries())</code>, with an
-      <code>onAgentEvent</code> callback for streaming the trajectory yourself.
+      <code>onAgentEvent</code> callback for streaming the step-by-step tool log
+      yourself.
     </p>
   </div>
 </section>
@@ -443,8 +450,9 @@ $ npm run loopgen -- review retry.loop.report.json</code></pre>
   <div class="wrap">
     <h2>Green is a claim. Get the receipt.</h2>
     <p class="lead" style="max-width:48ch; margin-left:auto; margin-right:auto">
-      Write the checks once. Let any agent grind toward them.
-      Trust the report because it shows the work — not because the agent said so.
+      Write the checks once. Let any agent work toward them. Challenge the
+      result, keep every caught bug as a test, and trust the report because it
+      shows the work — not because the agent said so.
     </p>
     <div class="cta-row" style="justify-content:center">
       <a class="btn primary" href="docs/getting-started.html">Read the docs</a>

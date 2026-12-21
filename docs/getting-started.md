@@ -35,9 +35,9 @@ npm run loopgen -- review retry.loop.report.json
 
 What happens in those three commands:
 
-1. **`verify`** lints the spec, validates the check fixtures against known-good and faulty implementations, and proves the baseline starts **RED** (`READY`) — spending zero agent turns.
-2. **`run`** copies the project into a temporary workspace (under `profile: autonomous`), lets the scripted `mock` agent patch the delay schedule, confirms no protected files were touched, and replays the net patch in a fresh copy.
-3. **`review`** prints a human-readable summary of the outcome, changed files, replay checks (`Replay checks: retry ✓`), and any warnings. Your original example directory stays untouched.
+1. **`verify`** lints the spec, tests your checks against a known-good example and broken examples, and confirms the checks start **RED** (`READY`) — spending zero agent turns.
+2. **`run`** copies the project into a temporary workspace (under `profile: autonomous`), lets the scripted `mock` agent patch the delay schedule, confirms no protected files were touched, and re-runs the checks on a clean copy.
+3. **`review`** prints a human-readable summary of the outcome, changed files, clean-copy check results (`Replay checks: retry ✓`), and any warnings (a non-Git content-hash warning is expected on this fixture). Your original example directory stays untouched.
 
 > [!NOTE]
 > Want an even smaller smoke test? Run `npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml`. Run it a second time and watch it fail immediately with `baseline-vacuous` after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with `rm -rf examples/building-blocks/.workspace`.
@@ -52,12 +52,12 @@ Everything in `loop-generator` snaps onto five small building blocks:
 | Piece | What it does | Built-ins |
 | --- | --- | --- |
 | **Driver** | Wraps a coding agent behind one interface | `claude-agent-sdk`, `codex`, `grok`, `github-copilot`, `cursor`, `antigravity`, `acp`, `opencode`, `mock` |
-| **Evaluator** | Runs a check against the workspace and returns pass/fail plus actionable feedback | `command`, `experiment` |
+| **Checks (`evaluators:`)** | Runs a check against the workspace and returns pass/fail plus feedback | `command`, `experiment` |
 | **Task type** | Frames the prompt and default check scaffolding for a class of work | `function`, `api`, `webapp`, `experiment`, `generic` |
-| **Observer** | Consumes run telemetry (loop outcomes and agent trajectory) without affecting verdicts | `jsonl`, `otlp` |
-| **Success criteria** | Declarative rule over evaluator results | `all-pass`, `pass`, `score`, `all` / `any` / `not` |
+| **Observer** | Records run telemetry (outcomes and step-by-step tool logs) without affecting verdicts | `jsonl`, `otlp` |
+| **Success criteria** | Declarative rule over check results | `all-pass`, `pass`, `score`, `all` / `any` / `not` |
 
-The `command` evaluator covers anything with a CLI and an exit code — test suites, type checkers, linters, builds, and custom scripts. The `experiment` evaluator parses a numeric metric (from JSON output or a file) and compares it against thresholds or baselines for performance and A/B tuning.
+The `command` check covers anything with a CLI and an exit code — test suites, type checkers, linters, builds, and custom scripts. The `experiment` check parses a numeric metric (from JSON output or a file) and compares it against thresholds or baselines for performance and A/B tuning.
 
 List everything registered in your build, or test any driver against the behavioral conformance suite:
 
@@ -99,27 +99,27 @@ evaluators:
     as: typecheck
     options: { command: npx tsc --noEmit }
 success:
-  type: all-pass         # every evaluator must pass
+  type: all-pass         # every check must pass
 limits:
   maxIterations: 6
-  baseline: strict       # strict (default) | true | false — checks must start RED
+  baseline: strict       # strict (default) | true | false — confirm checks start RED
   specGuard: error       # error (default) | warn | off — editing this spec fails the run
   evaluatorGuard: error  # error (default) | warn | off — editing watched test files fails the run
   maxCostUsd: 5.0        # optional — stop with budget-exceeded past this cumulative cost
   maxTokens: 2000000     # optional — cumulative input + output token ceiling
 evaluation:
   concurrency: 1         # sequential by default (safe for shared databases/state)
-observability:           # optional — stream telemetry
+observability:           # optional — record step-by-step tool logs & telemetry
   observers:
     - uses: jsonl        # or otlp; see Observing runs
       options: { file: trace.jsonl }
 ```
 
-To add stronger pre-run and post-green assurance to any spec, see:
+To add stronger up-front and post-pass assurance to any spec, see:
 
-- **Delegation profiles** (`profile: explore | supervised | autonomous`) in [Delegation & profiles](./delegation.md).
-- **Executable check validation** (`checkValidation.manifest`) in [Check validation inside a loop](./check-validation-integration.md).
-- **Post-green adversarial falsification** (`challenge:`) in [Adversarial falsification](./adversarial-falsification.md) and [`loopgen promote`](./promote.md).
+- **Choose how much control to give** (`profile: explore | supervised | autonomous`) in [Delegation & profiles](./delegation.md).
+- **Test your checks first** (`checkValidation.manifest`) in [Testing checks inside a loop](./check-validation-integration.md).
+- **Challenge a passing run** (`challenge:`) in [Challenge a passing run](./adversarial-falsification.md) and [save caught bugs as regression tests (`loopgen promote`)](./promote.md).
 - **Field-by-field guidance** in [Authoring a loop](./authoring-loops.md) and [Observing runs](./observing-runs.md).
 
 <!-- id: examples -->

@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Observing runs — loop-generator</title>
-<meta name="description" content="Stream a loop run's three layers of evidence — outcome, iterations, and the agent's inner trajectory — to JSONL traces, OTLP spans, or custom observers.">
+<meta name="description" content="Record a loop run's three layers of evidence — outcome, per-turn diffs, and a step-by-step tool log — to JSONL traces, OTLP spans, or custom observers.">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -44,7 +44,7 @@
   <main class="docs-content">
 <h1>Observing runs</h1>
 
-<p class="lead">Evaluators tell you <em>what</em> failed; the trace tells you <em>why the agent didn't fix it</em>. Every run can stream its telemetry — loop outcomes, iteration diffs, and the agent's inner tool-call trajectory — to a JSONL file, standard OTLP spans, or a custom observer you write yourself.</p>
+<p class="lead">Checks tell you <em>what</em> failed; the trace tells you <em>why the agent didn't fix it</em>. Every run can record its outcomes, per-turn diffs, and a step-by-step tool log (trajectory) to a JSONL file, standard OTLP spans, or a custom observer you write yourself.</p>
 
 <h2 id="layers">Three layers of evidence</h2>
 
@@ -53,9 +53,9 @@
 <table>
 <thead><tr><th>Layer</th><th>What it holds</th><th>Question it answers</th></tr></thead>
 <tbody>
-<tr><td><strong>Outcome</strong></td><td><code>LoopReport</code>: outcome, reason, warnings, total usage, overall diff, replay/challenge status</td><td>Did it work, and can I trust the green?</td></tr>
-<tr><td><strong>Iteration</strong></td><td>Per-iteration evaluations, changed files, diff stat, stop reason, usage</td><td>Which check blocked the loop, and when?</td></tr>
-<tr><td><strong>Trajectory</strong></td><td><code>AgentEvent</code> stream: turns, model messages, tool calls and results, errors</td><td>What was the agent actually <em>doing</em> inside that turn?</td></tr>
+<tr><td><strong>Outcome</strong></td><td><code>LoopReport</code>: outcome, reason, warnings, total usage, overall diff, re-check &amp; challenge status</td><td>Did it work, and can I trust the green?</td></tr>
+<tr><td><strong>Iteration</strong></td><td>Per-turn check results, changed files, diff stat, stop reason, usage</td><td>Which check blocked the loop, and when?</td></tr>
+<tr><td><strong>Step-by-step tool log (trajectory)</strong></td><td><code>AgentEvent</code> stream: turns, model messages, tool calls and results, errors</td><td>What was the agent actually <em>doing</em> inside that turn?</td></tr>
 </tbody>
 </table>
 
