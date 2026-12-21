@@ -12,34 +12,51 @@ protected, and challenge the passing result to find what your tests missed.
 
 ## How it works
 
-Imagine asking an agent to add exponential backoff to a retry client. A naive
-test that only counts attempts would pass a client stuck on a 100 ms fixed wait.
+You ask an agent to fix a calendar that sometimes shows Monday's availability
+on Tuesday. The agent ignores replies for other days. The tests pass.
 
-The [retry example](./examples/retry/retry.loop.yaml) checks the actual delays
-(100, 200, and 400 ms) and verifies permanent errors propagate immediately. It
-confirms the checks start red before spending a turn, lets a scripted agent
-patch the bug in a temporary copy, and re-runs the checks on a clean copy before
-declaring victory.
+Then a second agent [challenges the fix](./docs/adversarial-falsification.md) by
+switching **Monday → Tuesday → Monday**. Someone books 11 AM between the two
+Monday requests. The latest reply shows only noon as free. The first reply
+arrives last and makes 11 AM look available again.
 
-![Offline demo showing a failed delay check, the patch from a fixed wait to exponential backoff, and a successful clean-copy re-check.](./docs/assets/retry-demo.gif)
+![Calendar demo showing a late Monday reply reopening a booked 11 AM slot. The challenge catches the race and the fix keeps 11 AM booked on replay.](./docs/assets/calendar-demo.gif)
+
+In the [calendar demo](./examples/calendar/calendar.loop.yaml), loop-generator
+sends the agent a failing test that reproduces the race condition. The agent
+gives each request its own ID. On replay, the calendar ignores the stale reply
+and 11 AM stays booked.
 
 ## Try it locally
 
-Requires Node.js 20 or newer. The built-in `mock` driver runs completely offline
-with no API key:
+Run the demo from this checkout with Node.js 20 or newer. Both agents
+are scripted, so you can reproduce the race offline without an API key.
 
 ```bash
 npm ci
-npm run loopgen -- verify examples/retry/retry.loop.yaml
-npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
-npm run loopgen -- review retry.loop.report.json
+npm run loopgen -- verify examples/calendar/calendar.loop.yaml
+npm run loopgen -- run examples/calendar/calendar.loop.yaml --report calendar.loop.report.json
+npm run loopgen -- review calendar.loop.report.json
 ```
 
-Look for `READY` before the run and `Replay checks: retry ✓` in the review
-summary. Because the retry fixture intentionally omits `.git`, seeing a
-non-Git content-hash fallback warning is expected. Your checkout stays
-untouched. To install `loopgen` on your PATH from this checkout, run
-`npm run build && npm link`.
+Look for `READY` during verification, then compare the two attempts.
+
+- `iter 1: PASS` followed by `adversarial challenge: falsified` means the tests
+  passed but the challenger found a failing case. See the extra 11 AM slot
+  in `challenge.rounds[0].feedback` in the saved report.
+- `survived (2 rounds)` means the fix passed the failing case and the challenger
+  found no new failure. `Replay checks: calendar ✓` confirms the original
+  checks also passed on a fresh copy.
+
+The original example stays unchanged. A warning about content hashes is
+expected because the calendar fixture has no `.git` directory.
+
+Optionally, preview where [`promote`](./docs/promote.md) would save the
+Monday case as a regression test. This dry run writes no files.
+
+```bash
+npm run loopgen -- promote calendar.loop.report.json --dry-run --to examples/calendar/app/regressions
+```
 
 ## Why the green is earned
 
@@ -88,9 +105,9 @@ Copy the skill folders from [`.agents/skills/`](./.agents/skills/) into your
 agent's project skills directory (with `loopgen` linked via
 `npm run build && npm link`), start a new session, and try:
 
-> Use the create-loop skill to add exponential backoff to my API client.
-> Never retry permanent errors. Show me a broken implementation the checks
-> reject. Verify the loop and stop for review.
+> Use the create-loop skill to fix stale availability in my calendar.
+> Only the latest request should update the displayed slots. Show me a
+> broken implementation the checks reject. Verify the loop and stop for review.
 
 Your agent drafts the checks and `.loop.yaml`, runs `loopgen verify`, and stops
 so you can review the starting failures, protected paths, and limits before

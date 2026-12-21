@@ -1,0 +1,20 @@
+version: 1
+name: calendar-checks
+goal: Show free hours for the selected day when responses arrive out of order.
+assumptions:
+  - Successful callbacks with whole-hour meetings on a single day.
+gaps:
+  - The primary check switches days once. The challenge tests returning to a day.
+  - No browser, network failures or time zones are simulated.
+claims:
+  - id: selected-day
+    description: A late response for Monday cannot overwrite Tuesday's free hours.
+    checks: [calendar]
+checks:
+  - id: calendar
+    command: node check.cjs
+    timeoutMs: 5000
+    rejectExitCodes: [10]
+control: { dir: fixtures/good }
+counterexamples:
+  - { id: render-every-response, dir: fixtures/unguarded, claim: selected-day }

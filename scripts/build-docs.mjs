@@ -20,7 +20,7 @@ export const PAGES = [
     source: "docs/getting-started.md",
     output: "site/docs/getting-started.html",
     nav: "getting-started",
-    description: "Install loop-generator, run the offline retry demo, and write your first .loop.yaml spec.",
+    description: "Install loop-generator, run the offline calendar demo, and write your first .loop.yaml spec.",
   },
   {
     source: "docs/drivers.md",
@@ -103,6 +103,7 @@ export const PAGES = [
 ];
 
 const SYNCED_ASSETS = [
+  { from: "docs/assets/calendar-demo.gif", to: "site/assets/calendar-demo.gif" },
   { from: "docs/assets/retry-demo.gif", to: "site/assets/retry-demo.gif" },
 ];
 
