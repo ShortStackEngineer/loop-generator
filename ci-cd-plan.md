@@ -48,7 +48,7 @@ spec lint. Add the CI badge to the README once green.
 **Release artifacts** are built in the *same* workflow, gated on
 `release_created` — releases created with `GITHUB_TOKEN` don't trigger other
 workflows, so a separate `on: release` job would never fire. The gated steps
-check out the release tag, re-run typecheck + tests, build, `npm pack`, and
+check out the release commit, re-run typecheck + tests, build, verify versions, run `npm pack`, and
 attach the tarball. Installable via
 `npm i https://github.com/ShortStackEngineer/loop-generator/releases/download/vX.Y.Z/loop-generator-X.Y.Z.tgz`.
 When you later want npm proper, add one `npm publish --provenance` step and an
@@ -58,10 +58,9 @@ Two atomicity/token caveats, handled: releases are created as **drafts**
 (config `draft: true`) and flipped public only after tests pass and the
 tarball is attached, so a failed step can't leave a public release without
 artifacts (checkout uses the `sha` output — a draft's tag doesn't exist yet).
-And because `GITHUB_TOKEN`-created PRs don't trigger CI, the Release PR itself
-won't show checks; the release workflow compensates by re-running typecheck +
-tests on the exact release commit before publishing. If you later want CI
-directly on Release PRs, give release-please a PAT or GitHub App token.
+GitHub can hold CI and title checks on `GITHUB_TOKEN`-created or updated PRs
+for [maintainer approval](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+Follow the [release steps](./CONTRIBUTING.md#cutting-a-release) before merging.
 
 **Commit hygiene:** history is mostly conventional (`fix:`, `chore:`,
 `docs:`) but merge commits aren't. Two cheap fixes: switch the repo to

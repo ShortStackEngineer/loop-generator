@@ -18,6 +18,20 @@ Use `npm run loopgen -- <args>` to run the CLI from source.
 The [retry walkthrough](./README.md#try-it-locally) exercises verification,
 an autonomous mock run and report review.
 
+## Cutting a release
+
+Release Please updates one rolling PR from conventional commits on `master`.
+When ready to release, review the version bump and changelog. A maintainer
+with write access should select **Approve workflows to run** on the PR if
+prompted. A new bot push can require fresh approval. Wait for CI and PR title
+checks on the latest commit, then squash-merge with the generated title.
+
+The release workflow tests and builds the merged commit, checks the tag,
+manifest, package and CLI versions agree, and attaches the npm tarball before
+publishing a GitHub prerelease. Verify the asset on the
+[releases page](https://github.com/ShortStackEngineer/loop-generator/releases).
+The workflow does not publish to the npm registry.
+
 ## Changing preparation
 
 Keep executable rules in `src/prepare/`, role instructions and response
