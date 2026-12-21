@@ -81,7 +81,7 @@
 
 <p>The verifier edits a fresh OS temporary copy of the candidate (excluding <code>.git</code>, <code>.loopgen</code>, and <code>node_modules</code>, and rejecting symlinks/special files). The worker's workspace is not modified by the verifier. As with <code>validate-checks</code> and <code>profile: autonomous</code>, this separates filesystem writes; it is not an OS security sandbox.</p>
 
-<h3><code>challenge.ignore</code></h3>
+<h3 id="challengeignore"><code>challenge.ignore</code></h3>
 
 <p>Optional list of workspace-relative files or directories to leave out of that copy. The default is <code>[]</code>.</p>
 
@@ -89,7 +89,7 @@
 
 <p><code>ignore</code> only affects the copy. A verifier that later creates one of those paths outside <code>challengeDir</code> is still a scope violation.</p>
 
-<h3><code>challenge.nodeModules</code></h3>
+<h3 id="challengenodemodules"><code>challenge.nodeModules</code></h3>
 
 <p>How the isolated copy treats the workspace <code>node_modules</code> tree:</p>
 

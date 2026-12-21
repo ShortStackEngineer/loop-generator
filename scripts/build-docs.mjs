@@ -2,10 +2,11 @@
 // Build site/docs/*.html from canonical Markdown sources in docs/.
 // Usage:
 //   node scripts/build-docs.mjs          # generate site/docs/*.html and sync assets
-//   node scripts/build-docs.mjs --check  # fail if any generated file is out of date
+//   node scripts/build-docs.mjs --check  # fail if any generated file or Markdown anchor is out of date
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const REPO_URL = "https://github.com/ShortStackEngineer/loop-generator";
 const PAGES_BASE = "https://shortstackengineer.github.io/loop-generator/";
@@ -105,6 +106,8 @@ const SYNCED_ASSETS = [
   { from: "docs/assets/retry-demo.gif", to: "site/assets/retry-demo.gif" },
 ];
 
+const EXTRA_MARKDOWN_FILES = ["README.md", "CONTRIBUTING.md", "examples/README.md"];
+
 const NAV_ITEMS = [
   { id: "getting-started", label: "Getting started", href: "getting-started.html" },
   { id: "drivers", label: "Drivers", href: "drivers.html" },
@@ -128,19 +131,112 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function slugify(text) {
-  return text
+/**
+ * Matches GitHub's heading anchor generation (github-slugger):
+ * strips inline Markdown/HTML tags, lowercases, strips punctuation except spaces/hyphens/underscores,
+ * and replaces spaces with hyphens without collapsing consecutive hyphens.
+ */
+export function githubSlug(rawText) {
+  return rawText
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/<[^>]+>/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
     .trim()
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/ /g, "-");
 }
 
-function rewriteHref(href, sourceFile) {
-  if (!href || href.startsWith("#") || href.startsWith("mailto:")) return href;
+function slugify(text) {
+  return githubSlug(text).replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+
+/**
+ * Scan headings in a Markdown string to map GitHub heading slugs -> HTML element IDs.
+ */
+export function extractHeadings(md) {
+  const lines = md.replace(/\r\n/g, "\n").split("\n");
+  const githubSlugs = new Set();
+  const slugToHtmlId = new Map();
+  const ghCounts = new Map();
+  const usedHtmlIds = new Set();
+  let pendingId = null;
+  let inCode = false;
+  let inComment = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (inCode) {
+      if (trimmed.startsWith("```")) inCode = false;
+      continue;
+    }
+    if (inComment) {
+      if (trimmed.includes("-->")) inComment = false;
+      continue;
+    }
+    if (trimmed.startsWith("```")) {
+      inCode = true;
+      continue;
+    }
+    const idComment = trimmed.match(/^<!--\s*id:\s*([a-zA-Z0-9_-]+)\s*-->$/);
+    if (idComment) {
+      pendingId = idComment[1];
+      continue;
+    }
+    if (trimmed.startsWith("<!--")) {
+      if (!trimmed.includes("-->")) inComment = true;
+      continue;
+    }
+    const heading = trimmed.match(/^(#{1,6})\s+(.*)$/);
+    if (heading) {
+      const level = heading[1].length;
+      const rawText = heading[2].trim();
+      const baseGh = githubSlug(rawText);
+      const count = ghCounts.get(baseGh) ?? 0;
+      const ghSlug = count === 0 ? baseGh : `${baseGh}-${count}`;
+      ghCounts.set(baseGh, count + 1);
+      githubSlugs.add(ghSlug);
+
+      let htmlId = pendingId || (level === 2 ? slugify(rawText) : ghSlug);
+      if (level >= 2) {
+        if (usedHtmlIds.has(htmlId)) {
+          let n = 2;
+          while (usedHtmlIds.has(`${htmlId}-${n}`)) n++;
+          htmlId = `${htmlId}-${n}`;
+        }
+        usedHtmlIds.add(htmlId);
+      }
+      slugToHtmlId.set(ghSlug, htmlId);
+      pendingId = null;
+      continue;
+    }
+    if (trimmed !== "") pendingId = null;
+  }
+
+  return { githubSlugs, slugToHtmlId };
+}
+
+function buildHeadingIndex(mdFiles) {
+  const index = new Map();
+  for (const file of mdFiles) {
+    if (existsSync(file)) {
+      index.set(path.posix.normalize(file), extractHeadings(readFileSync(file, "utf8")));
+    }
+  }
+  return index;
+}
+
+function rewriteHref(href, sourceFile, headingIndex) {
+  if (!href || href.startsWith("mailto:")) return href;
+
+  if (href.startsWith("#")) {
+    const frag = href.slice(1);
+    const meta = headingIndex?.get(path.posix.normalize(sourceFile));
+    const mapped = meta?.slugToHtmlId.get(frag);
+    return "#" + (mapped ?? frag);
+  }
 
   if (href.startsWith(PAGES_BASE + "course/")) {
     return "../course/" + href.slice((PAGES_BASE + "course/").length);
@@ -154,13 +250,19 @@ function rewriteHref(href, sourceFile) {
   if (/^https?:\/\//.test(href)) return href;
 
   const [rawTarget, hash] = href.split("#");
-  const suffix = hash ? "#" + hash : "";
   const sourceDir = path.posix.dirname(sourceFile);
   const resolved = path.posix.normalize(path.posix.join(sourceDir, rawTarget));
 
   if (SOURCE_TO_OUTPUT.has(resolved)) {
-    return SOURCE_TO_OUTPUT.get(resolved) + suffix;
+    let outHash = hash;
+    if (hash) {
+      const meta = headingIndex?.get(resolved);
+      outHash = meta?.slugToHtmlId.get(hash) ?? hash;
+    }
+    return SOURCE_TO_OUTPUT.get(resolved) + (outHash ? "#" + outHash : "");
   }
+
+  const suffix = hash ? "#" + hash : "";
 
   if (resolved.startsWith("site/examples/")) {
     return "../" + resolved.slice("site/".length) + suffix;
@@ -179,7 +281,7 @@ function rewriteHref(href, sourceFile) {
   return `${REPO_URL}/${kind}/master/${fsTarget}${suffix}`;
 }
 
-function renderInline(raw, sourceFile) {
+function renderInline(raw, sourceFile, headingIndex) {
   // 1. Protect inline code spans first so punctuation inside code isn't formatted.
   const codeSpans = [];
   let text = raw.replace(/`([^`]+)`/g, (_, code) => {
@@ -200,13 +302,13 @@ function renderInline(raw, sourceFile) {
 
   // 3. Images: ![alt](src)
   text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
-    const outSrc = rewriteHref(src, sourceFile);
+    const outSrc = rewriteHref(src, sourceFile, headingIndex);
     return `<img src="${escapeHtml(outSrc)}" alt="${alt}">`;
   });
 
   // 4. Links: [label](href)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
-    const outHref = rewriteHref(href, sourceFile);
+    const outHref = rewriteHref(href, sourceFile, headingIndex);
     return `<a href="${escapeHtml(outHref)}">${label}</a>`;
   });
 
@@ -280,7 +382,7 @@ function isTableSeparator(line) {
   return /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(line);
 }
 
-function parseList(lines, startIndex, sourceFile) {
+function parseList(lines, startIndex, sourceFile, headingIndex) {
   const firstMatch = lines[startIndex].match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
   const baseIndent = firstMatch[1].length;
   const ordered = /^\d+\./.test(firstMatch[2]);
@@ -301,10 +403,10 @@ function parseList(lines, startIndex, sourceFile) {
     while (i < lines.length) {
       const next = lines[i];
       if (next.trim() === "") {
-        // Peek ahead: if the next non-blank line is indented deeper, keep inside this <li>
+        // Peek ahead: if the next non-blank line is indented deeper than baseIndent, stay inside this <li>.
         let j = i + 1;
         while (j < lines.length && lines[j].trim() === "") j++;
-        if (j < lines.length && (lines[j].match(/^(\s*)/)[1].length > baseIndent)) {
+        if (j < lines.length && lines[j].match(/^(\s*)/)[1].length > baseIndent) {
           i++;
           continue;
         }
@@ -313,17 +415,16 @@ function parseList(lines, startIndex, sourceFile) {
       const nextIndent = next.match(/^(\s*)/)[1].length;
       const nextList = next.match(/^(\s*)([-*]|\d+\.)\s+(.*)$/);
 
+      // Decreasing indentation always terminates the current (nested) list.
+      if (nextIndent < baseIndent) break;
+      // Same-indent list marker starts the next sibling item (or terminates if list kind changed).
       if (nextList && nextIndent === baseIndent) break;
-      if (nextIndent <= baseIndent && !nextList) {
-        // Continuation line directly under a list item? Only if unindented? No, break on unindented block starters.
+      if (nextIndent === baseIndent && !nextList) {
         if (/^(#{1,4}\s|```|>|\||---|<!--)/.test(next.trim())) break;
-        if (baseIndent === 0 && nextIndent === 0) {
-          // Soft-wrapped markdown list item continuation at indent >= 2 was expected, so indent 0 breaks list
-          break;
-        }
+        if (baseIndent === 0) break;
       }
       if (nextList && nextIndent > baseIndent) {
-        const sub = parseList(lines, i, sourceFile);
+        const sub = parseList(lines, i, sourceFile, headingIndex);
         subBlocks.push(sub.html);
         i = sub.nextIndex;
         continue;
@@ -333,7 +434,6 @@ function parseList(lines, startIndex, sourceFile) {
         i++;
         const codeLines = [];
         while (i < lines.length && !lines[i].trim().startsWith("```")) {
-          // Strip common list indentation from fenced block
           const stripRe = new RegExp(`^ {0,${baseIndent + 2}}`);
           codeLines.push(lines[i].replace(stripRe, ""));
           i++;
@@ -346,7 +446,7 @@ function parseList(lines, startIndex, sourceFile) {
       i++;
     }
 
-    const innerText = renderInline(contentParts.join(" "), sourceFile);
+    const innerText = renderInline(contentParts.join(" "), sourceFile, headingIndex);
     const subHtml = subBlocks.length ? "\n" + subBlocks.join("\n") : "";
     items.push(`<li>${innerText}${subHtml}</li>`);
   }
@@ -354,7 +454,7 @@ function parseList(lines, startIndex, sourceFile) {
   return { html: `<${tag}>\n${items.join("\n")}\n</${tag}>`, nextIndex: i };
 }
 
-function renderMarkdown(md, sourceFile) {
+export function renderMarkdown(md, sourceFile, headingIndex) {
   const lines = md.replace(/\r\n/g, "\n").split("\n");
   const blocks = [];
   const toc = [];
@@ -366,6 +466,7 @@ function renderMarkdown(md, sourceFile) {
 
   let i = 0;
   while (i < lines.length) {
+    const prevI = i;
     const line = lines[i];
     const trimmed = line.trim();
 
@@ -382,9 +483,12 @@ function renderMarkdown(md, sourceFile) {
       continue;
     }
 
-    // Skip other HTML comments
-    if (trimmed.startsWith("<!--") && trimmed.endsWith("-->")) {
-      i++;
+    // Skip single-line and multiline HTML comments
+    if (trimmed.startsWith("<!--")) {
+      while (i < lines.length && !lines[i].includes("-->")) {
+        i++;
+      }
+      if (i < lines.length) i++;
       continue;
     }
 
@@ -401,7 +505,7 @@ function renderMarkdown(md, sourceFile) {
     if (heading) {
       const level = heading[1].length;
       const rawText = heading[2].trim();
-      const rendered = renderInline(rawText, sourceFile);
+      const rendered = renderInline(rawText, sourceFile, headingIndex);
       if (level === 1 && !seenH1) {
         title = rawText.replace(/`([^`]+)`/g, "$1").replace(/<[^>]+>/g, "");
         blocks.push(`<h1>${rendered}</h1>`);
@@ -419,8 +523,14 @@ function renderMarkdown(md, sourceFile) {
         blocks.push(`<h2 id="${id}">${rendered}</h2>`);
         pendingLead = false;
       } else {
-        const idAttr = pendingId ? ` id="${pendingId}"` : "";
-        blocks.push(`<h${level}${idAttr}>${rendered}</h${level}>`);
+        let id = pendingId || githubSlug(rawText);
+        if (usedIds.has(id)) {
+          let n = 2;
+          while (usedIds.has(`${id}-${n}`)) n++;
+          id = `${id}-${n}`;
+        }
+        usedIds.add(id);
+        blocks.push(`<h${level} id="${id}">${rendered}</h${level}>`);
         pendingLead = false;
       }
       pendingId = null;
@@ -471,8 +581,8 @@ function renderMarkdown(md, sourceFile) {
           .filter(Boolean);
         const inner =
           paras.length === 1
-            ? renderInline(paras[0], sourceFile)
-            : paras.map((p) => `<p>${renderInline(p, sourceFile)}</p>`).join("\n");
+            ? renderInline(paras[0], sourceFile, headingIndex)
+            : paras.map((p) => `<p>${renderInline(p, sourceFile, headingIndex)}</p>`).join("\n");
         blocks.push(`<div class="${cls}">${inner}</div>`);
       } else {
         const paras = quoteLines
@@ -480,7 +590,7 @@ function renderMarkdown(md, sourceFile) {
           .split(/\n{2,}/)
           .map((p) => p.replace(/\n/g, " ").trim())
           .filter(Boolean);
-        const inner = paras.map((p) => `<p>${renderInline(p, sourceFile)}</p>`).join("\n");
+        const inner = paras.map((p) => `<p>${renderInline(p, sourceFile, headingIndex)}</p>`).join("\n");
         blocks.push(`<blockquote>\n${inner}\n</blockquote>`);
       }
       pendingLead = false;
@@ -496,9 +606,9 @@ function renderMarkdown(md, sourceFile) {
         rows.push(splitTableRow(lines[i]));
         i++;
       }
-      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInline(h, sourceFile)}</th>`).join("")}</tr></thead>`;
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInline(h, sourceFile, headingIndex)}</th>`).join("")}</tr></thead>`;
       const tbody = `<tbody>\n${rows
-        .map((r) => `<tr>${r.map((c) => `<td>${renderInline(c, sourceFile)}</td>`).join("")}</tr>`)
+        .map((r) => `<tr>${r.map((c) => `<td>${renderInline(c, sourceFile, headingIndex)}</td>`).join("")}</tr>`)
         .join("\n")}\n</tbody>`;
       blocks.push(`<table>\n${thead}\n${tbody}\n</table>`);
       pendingLead = false;
@@ -507,7 +617,7 @@ function renderMarkdown(md, sourceFile) {
 
     // Lists
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
-      const list = parseList(lines, i, sourceFile);
+      const list = parseList(lines, i, sourceFile, headingIndex);
       blocks.push(list.html);
       i = list.nextIndex;
       pendingLead = false;
@@ -525,17 +635,61 @@ function renderMarkdown(md, sourceFile) {
       paraLines.push(lines[i].trim());
       i++;
     }
-    const cls = pendingLead ? ' class="lead"' : "";
-    blocks.push(`<p${cls}>${renderInline(paraLines.join(" "), sourceFile)}</p>`);
-    pendingLead = false;
+    if (paraLines.length > 0) {
+      const cls = pendingLead ? ' class="lead"' : "";
+      blocks.push(`<p${cls}>${renderInline(paraLines.join(" "), sourceFile, headingIndex)}</p>`);
+      pendingLead = false;
+    }
+
+    // Structural guarantee against infinite loops on unexpected tokens.
+    if (i === prevI) i++;
   }
 
   return { title, toc, html: blocks.join("\n\n") };
 }
 
-function renderPage(page) {
+/**
+ * Validate that every internal Markdown link & #fragment in repo docs resolves
+ * to a real file and GitHub-compatible heading slug.
+ */
+export function validateMarkdownFragments(mdFiles, headingIndex) {
+  const problems = [];
+  for (const file of mdFiles) {
+    if (!existsSync(file)) continue;
+    const raw = readFileSync(file, "utf8");
+    // Strip fenced code blocks and inline code so example syntax isn't checked as links
+    const stripped = raw
+      .replace(/^```[\s\S]*?^```/gm, "")
+      .replace(/`[^`]+`/g, "");
+    for (const m of stripped.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+      const href = m[1];
+      if (!href || href.startsWith("http") || href.startsWith("mailto:")) continue;
+      const [rawTarget, hash] = href.split("#");
+      const targetFile = rawTarget
+        ? path.posix.normalize(path.posix.join(path.posix.dirname(file), rawTarget))
+        : path.posix.normalize(file);
+      if (!existsSync(targetFile)) {
+        problems.push(`${file} -> ${href} (missing target ${targetFile})`);
+        continue;
+      }
+      if (hash && targetFile.endsWith(".md")) {
+        let meta = headingIndex.get(targetFile);
+        if (!meta) {
+          meta = extractHeadings(readFileSync(targetFile, "utf8"));
+          headingIndex.set(targetFile, meta);
+        }
+        if (!meta.githubSlugs.has(hash)) {
+          problems.push(`${file} -> ${href} (fragment #${hash} does not match any GitHub heading slug in ${targetFile})`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+function renderPage(page, headingIndex) {
   const md = readFileSync(page.source, "utf8");
-  const { title, toc, html } = renderMarkdown(md, page.source);
+  const { title, toc, html } = renderMarkdown(md, page.source, headingIndex);
 
   const navHtml = NAV_ITEMS.map((item) => {
     const active = item.id === page.nav ? ' class="active"' : "";
@@ -600,10 +754,12 @@ ${html}
 
 function main() {
   const check = process.argv.includes("--check");
+  const allMdFiles = [...PAGES.map((p) => p.source), ...EXTRA_MARKDOWN_FILES];
+  const headingIndex = buildHeadingIndex(allMdFiles);
   const stale = [];
 
   for (const page of PAGES) {
-    const rendered = renderPage(page);
+    const rendered = renderPage(page, headingIndex);
     if (check) {
       const current = existsSync(page.output) ? readFileSync(page.output, "utf8") : null;
       if (current !== rendered) stale.push(page.output);
@@ -624,15 +780,29 @@ function main() {
     }
   }
 
+  const fragmentProblems = validateMarkdownFragments(allMdFiles, headingIndex);
+
   if (check) {
+    let failed = false;
     if (stale.length > 0) {
       console.error("Generated site docs are out of date. Run `npm run docs:build`:\n  " + stale.join("\n  "));
-      process.exit(1);
+      failed = true;
     }
-    console.log(`Verified ${PAGES.length} generated doc pages and ${SYNCED_ASSETS.length} synced asset(s).`);
+    if (fragmentProblems.length > 0) {
+      console.error("Broken Markdown links or GitHub heading fragments:\n  " + fragmentProblems.join("\n  "));
+      failed = true;
+    }
+    if (failed) process.exit(1);
+    console.log(`Verified ${PAGES.length} generated doc pages, ${SYNCED_ASSETS.length} synced asset(s), and GitHub heading fragments.`);
   } else {
     console.log(`Built ${PAGES.length} doc pages into site/docs/ and synced ${SYNCED_ASSETS.length} asset(s).`);
+    if (fragmentProblems.length > 0) {
+      console.error("Warning — broken Markdown links or GitHub heading fragments:\n  " + fragmentProblems.join("\n  "));
+      process.exit(1);
+    }
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main();
+}

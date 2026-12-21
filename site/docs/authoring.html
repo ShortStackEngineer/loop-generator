@@ -60,7 +60,7 @@
 
 <p>A loop is only as good as the checks you hand it. <code>loop-generator</code> accelerates mechanically verifiable work and misleads on subjective work — knowing which side of the line a task sits on saves hours before you write a line of YAML.</p>
 
-<h3>Good fit</h3>
+<h3 id="good-fit">Good fit</h3>
 
 <ul>
 <li><strong>Unattended execution</strong> — overnight runs, CI jobs, or a fleet of agents where you want an auditable report rather than the agent's word.</li>
@@ -69,7 +69,7 @@
 <li><strong>Repo-wide mechanical remediation</strong> — adding retries, structured logging, or input validation across call sites, or fixing a lint rule everywhere.</li>
 </ul>
 
-<h3>Poor fit</h3>
+<h3 id="poor-fit">Poor fit</h3>
 
 <ul>
 <li><strong>No exit-zero definition of done</strong> — <em>&quot;Improve the architecture,&quot;</em> <em>&quot;make the UI delightful,&quot;</em> <em>&quot;clean this up.&quot;</em></li>
@@ -77,7 +77,7 @@
 <li><strong>Large, novel refactors with emergent design</strong> — checks rarely capture whether the emerging structure is right, and agents drift over long horizons.</li>
 </ul>
 
-<h3>Fundamental limits (what no tool can eliminate)</h3>
+<h3 id="fundamental-limits-what-no-tool-can-eliminate">Fundamental limits (what no tool can eliminate)</h3>
 
 <p>The <a href="trust.html">trust guards</a> make these failure modes <em>visible</em>; they do not make them disappear:</p>
 
@@ -183,13 +183,13 @@ Verify the contract and stop for review.</code></pre>
 
 <p>Run two zero-agent-budget gates before launching a real run:</p>
 
-<h3>a. Lint clean</h3>
+<h3 id="a-lint-clean">a. Lint clean</h3>
 
 <pre><code>npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict</code></pre>
 
 <p>Fix every error and warning. See the <a href="trust.html#lint">lint reference</a> for every rule and exit code.</p>
 
-<h3>b. Verify baseline and fixtures</h3>
+<h3 id="b-verify-baseline-and-fixtures">b. Verify baseline and fixtures</h3>
 
 <pre><code>npm run loopgen -- verify ./loops/add-retry.loop.yaml</code></pre>
 
@@ -219,7 +219,7 @@ npm run loopgen -- review run.json</code></pre>
 
 <div class="callout"><strong>Current scope:</strong> The first supported preparation workflow targets a self-contained Node retry client (<code>retry.cjs</code> with a synchronous wait callback). For other stacks, supervised profiles, or custom commands, use the <a href="#skills"><code>create-loop</code> skill</a> or the manual workflow above.</div>
 
-<h3>Try the offline scripted walkthrough</h3>
+<h3 id="try-the-offline-scripted-walkthrough">Try the offline scripted walkthrough</h3>
 
 <p>From a repo checkout (needs no API key or skills; always pass a fresh <code>--out</code> directory):</p>
 
@@ -241,7 +241,7 @@ npm run loopgen -- verify prepared/task.loop.yaml --json</code></pre>
 
 <p>Compare the published example receipts — <a href="../examples/prepare-needs-review.json">escaped wait (<code>needs-review</code>)</a> vs. <a href="../examples/prepare-ready.json">repaired checks (<code>ready</code>)</a>. To reproduce the first locally, set <code>author.maxRefinements: 0</code> in a copy of <code>prepare.yaml</code> beside the original.</p>
 
-<h3>Configuration and outputs</h3>
+<h3 id="configuration-and-outputs">Configuration and outputs</h3>
 
 <ul>
 <li><strong><code>sourceDir</code> &amp; <code>controlDir</code></strong> — separate directories (no symlinks, <code>node_modules</code>, or <code>.git</code>) holding the failing client and a reviewed known-good reference. <code>runnerFile</code> executes typed cases and reserves exit code <code>10</code> for failed assertions.</li>

@@ -136,6 +136,6 @@ Code contracts: [`src/observers/types.ts`](../src/observers/types.ts), [`src/obs
 <!-- id: prepare -->
 ## Preparation receipts (`loopgen prepare`)
 
-Before an implementation run ever starts, [`loopgen prepare`](./authoring-loops.md#prepare) writes its own audit trail to `readiness.json` — recording each drafting round's prompt revision, input hash, driver, elapsed time, and which faulty cases escaped or were caught (see the [scripted two-round example](../site/examples/prepare-ready.json)).
+Before an implementation run ever starts, [`loopgen prepare`](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) writes its own audit trail to `readiness.json` — recording each drafting round's prompt revision, input hash, driver, elapsed time, and which faulty cases escaped or were caught (see the [scripted two-round example](../site/examples/prepare-ready.json)).
 
 By default, preparation allows **2 refinement rounds** after the initial attempt and **5 minutes** overall. If you configure `maxCostUsd`, missing usage data fails closed rather than spending blind, and hitting the exact cap permits verifying completed work without starting another author call. Implementation and replay evidence are recorded separately when you run `loopgen run --report`.

@@ -45,10 +45,10 @@ The [trust guards](./lint-and-trust.md) make these failure modes *visible*; they
 
 | Path | Best for | What it produces |
 | --- | --- | --- |
-| **[`create-loop` skill](#skills)** | Starting from a natural-language goal inside your coding agent | Acceptance checks, `.loop.yaml`, counterexample evidence, and a pre-run review |
+| **[`create-loop` skill](#start-with-a-conversation-agent-skills)** | Starting from a natural-language goal inside your coding agent | Acceptance checks, `.loop.yaml`, counterexample evidence, and a pre-run review |
 | **[`loopgen init`](./delegation.md#design-the-check)** | Supervised or autonomous loops in an existing repo with check fixtures | A `loop-contract/` directory with a failing check stub, `good/` & `bad/` fixtures, and `.loop.yaml` |
-| **[`loopgen generate -i`](#generate)** | Quickly scaffolding a `.loop.yaml` for any stack or existing test suite | A schema-valid `.loop.yaml` ready to edit and verify |
-| **[`loopgen prepare`](#prepare)** *(experimental)* | Turning a supported Node retry bug report into a validated contract via CLI | Multi-round claims, evidence, readiness report, and verified `.loop.yaml` |
+| **[`loopgen generate -i`](#4-generate-the-skeleton-then-edit)** | Quickly scaffolding a `.loop.yaml` for any stack or existing test suite | A schema-valid `.loop.yaml` ready to edit and verify |
+| **[`loopgen prepare`](#experimental-prepare-a-contract-from-an-issue-loopgen-prepare)** *(experimental)* | Turning a supported Node retry bug report into a validated contract via CLI | Multi-round claims, evidence, readiness report, and verified `.loop.yaml` |
 
 <!-- id: skills -->
 ## Start with a conversation (agent skills)
@@ -137,7 +137,7 @@ Run two zero-agent-budget gates before launching a real run:
 npm run loopgen -- lint ./loops/add-retry.loop.yaml --strict
 ```
 
-Fix every error and warning. See the [lint reference](./lint-and-trust.md#lint) for every rule and exit code.
+Fix every error and warning. See the [lint reference](./lint-and-trust.md#linting-before-you-run) for every rule and exit code.
 
 ### b. Verify baseline and fixtures
 
@@ -173,7 +173,7 @@ If the run does not finish with a clean green, hand `run.json` and `trace.jsonl`
 `loopgen prepare` automates turning a bug report into a validated contract — investigating evidence, splitting the issue into claims, drafting executable checks, challenging them against synthetic faults, and stopping **before** any implementation turn.
 
 > [!NOTE]
-> **Current scope:** The first supported preparation workflow targets a self-contained Node retry client (`retry.cjs` with a synchronous wait callback). For other stacks, supervised profiles, or custom commands, use the [`create-loop` skill](#skills) or the manual workflow above.
+> **Current scope:** The first supported preparation workflow targets a self-contained Node retry client (`retry.cjs` with a synchronous wait callback). For other stacks, supervised profiles, or custom commands, use the [`create-loop` skill](#start-with-a-conversation-agent-skills) or the manual workflow above.
 
 ### Try the offline scripted walkthrough
 
@@ -204,7 +204,7 @@ Compare the published example receipts — [escaped wait (`needs-review`)](../si
 - **Exit codes & artifacts:**
   - Exit `0` (**`ready`**) — inspect `claims.json`, `evidence.json`, `rounds/`, `readiness.json`, and `prepared/task.loop.yaml`.
   - Exit `1` (**`needs-review`**) — inspect escaped faults or unverified cases (for example when `controlDir` was omitted).
-  - Exit `2` (**`error`**) — preparation failed; read the returned `reason` (see [Preparation failures](./debugging-loops.md#prepare)).
+  - Exit `2` (**`error`**) — preparation failed; read the returned `reason` (see [Preparation failures](./debugging-loops.md#preparation-failures-loopgen-prepare)).
 
 Library API:
 
@@ -215,7 +215,7 @@ const result = await prepare({ ...config, issue, outputDir: "prepared" });
 console.log(result.status, result.reason);
 ```
 
-Preparing never starts implementation. After reviewing the contract and [trust boundaries](./lint-and-trust.md#prepare), run it explicitly:
+Preparing never starts implementation. After reviewing the contract and [trust boundaries](./lint-and-trust.md#preparation-boundaries-loopgen-prepare), run it explicitly:
 
 ```bash
 npm run loopgen -- run prepared/task.loop.yaml --report prepared/run.json
@@ -225,4 +225,4 @@ npm run loopgen -- review prepared/run.json
 <!-- id: reference -->
 ## Reference
 
-For exact schema fields, defaults, per-language commands, and the full lint-rule table, see [`.agents/skills/author-loop/reference.md`](../.agents/skills/author-loop/reference.md) and the [spec section](./getting-started.md#spec). Source of truth in code: [`src/core/spec.ts`](../src/core/spec.ts), [`src/tasks/`](../src/tasks/), and [`src/lint/rules.ts`](../src/lint/rules.ts).
+For exact schema fields, defaults, per-language commands, and the full lint-rule table, see [`.agents/skills/author-loop/reference.md`](../.agents/skills/author-loop/reference.md) and the [spec section](./getting-started.md#the-spec). Source of truth in code: [`src/core/spec.ts`](../src/core/spec.ts), [`src/tasks/`](../src/tasks/), and [`src/lint/rules.ts`](../src/lint/rules.ts).

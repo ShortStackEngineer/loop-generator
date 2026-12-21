@@ -72,7 +72,7 @@ Built for unattended execution, CI, and batch queues. Adds strict isolation, sco
 - **Candidate preservation** — the winning candidate remains in the temporary directory printed in the report (replay and verification copies are removed). Save the patch before the OS cleans up temporary directories.
 
 > [!CAUTION]
-> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and evaluator commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#boundary).
+> **Execution boundary:** A project copy isolates normal file edits, not host privileges. Drivers and evaluator commands still run with your OS permissions and network access. See [Execution and security boundary](./lint-and-trust.md#execution-and-security-boundary).
 
 <!-- id: control-retries-and-spending -->
 ## Control retries and spending
@@ -80,8 +80,8 @@ Built for unattended execution, CI, and batch queues. Adds strict isolation, sco
 | Field under `limits` | Behavior |
 | --- | --- |
 | `maxIterations` | Maximum agent invocations (default `5`). |
-| `iterationTimeoutMs` | Cancellation signal for one turn and its checks. |
-| `maxDurationMs` | Whole-run cancellation signal, including baseline and replay. |
+| `iterationTimeoutMs` | Cancellation signal for one agent driver turn only; the engine still evaluates partial edits after a driver timeout and can continue or succeed. |
+| `maxDurationMs` | Whole-run cancellation signal across baseline, turns, evaluators, and replay (stops with `aborted`). |
 | `maxStagnantIterations` | Stops after repeated failures with no edits, or an A-B-A-B workspace cycle (`oscillating`). |
 | `maxRepeatedFailures` | Optional stricter stop for identical failures even when edits occur. |
 | `maxDriverErrors` | Stops with `environment-error` after consecutive driver failures. |
@@ -100,7 +100,7 @@ npm run loopgen -- review retry.loop.report.json
 
 Nothing promotes a candidate automatically. Compare the candidate to your starting checkout, review every changed file and any open fixture gaps, apply only the intended edits to your branch, and run your project's normal CI before merging.
 
-Quick outcome triage (see the [full 18-outcome reference](./debugging-loops.md#classify) in Debugging):
+Quick outcome triage (see the [full 18-outcome reference](./debugging-loops.md#2-classify-by-outcome) in Debugging):
 
 | Outcome | Next action |
 | --- | --- |
@@ -118,7 +118,7 @@ Save `--report` for full evaluation records, handoff, and replay evidence, and `
 <!-- id: prepare-a-retry-contract -->
 ## Prepare a retry contract (`loopgen prepare`)
 
-For the supported Node retry workflow, `loopgen prepare` automates drafting and challenging a contract from an issue file before you review and run it. See [Experimental: Prepare a contract from an issue](./authoring-loops.md#prepare) for the full configuration and walkthrough.
+For the supported Node retry workflow, `loopgen prepare` automates drafting and challenging a contract from an issue file before you review and run it. See [Experimental: Prepare a contract from an issue](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) for the full configuration and walkthrough.
 
 After reviewing `prepared/readiness.json`, `prepared/claims.json`, edit scope, and open gaps (confirming all three synthetic faults are caught and only the delay check fails on the original code), run the mock fix explicitly:
 

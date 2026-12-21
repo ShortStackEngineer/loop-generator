@@ -54,7 +54,7 @@ When both spec and evaluator guards fire on the same turn, `spec-tampered` takes
 
 ### Honest agent outcomes
 
-Drivers report a structured `stopReason` (`completed | max_turns | aborted | error`). If the checks pass on a turn where the agent errored or ran out of turns, the run still succeeds (the checks are the source of truth), but the caveat lands in `report.warnings` — and in `signal` trace events when [observing runs](./observing-runs.md). Drivers with session IDs can resume after `max_turns` when `driver.options.resume: true` is set.
+Drivers report a structured `stopReason` (`completed | max_turns | aborted | error`). Under in-place profiles (`explore` / `supervised`), if checks pass on a turn where the agent errored or ran out of turns, the run still reports `success` with a caveat in `report.warnings` — and a `signal` record when [observing runs](./observing-runs.md). Under `profile: autonomous`, passing checks require confirmed completed agent work (`agent.ok`, `stopReason: completed`, and net file changes); an incomplete turn or empty diff fails closed as `needs-review` instead of `success`. Drivers with session IDs can resume after `max_turns` when `driver.options.resume: true` is set.
 
 <!-- id: beyond-green -->
 ## Beyond static checks: validation, falsification, and promotion
@@ -111,4 +111,4 @@ Optional `limits.maxCostUsd` and `limits.maxTokens` (input + output combined) en
 <!-- id: prepare -->
 ## Preparation boundaries (`loopgen prepare`)
 
-When using the experimental [`loopgen prepare`](./authoring-loops.md#prepare) workflow, authoring turns execute trusted project code and real drivers may send the supplied source and control directories to a model provider. Run preparation in a disposable environment without production credentials, use a reviewed working implementation as `controlDir`, and remember that fake-clock tests leave real network timing unverified.
+When using the experimental [`loopgen prepare`](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) workflow, authoring turns execute trusted project code and real drivers may send the supplied source and control directories to a model provider. Run preparation in a disposable environment without production credentials, use a reviewed working implementation as `controlDir`, and remember that fake-clock tests leave real network timing unverified.

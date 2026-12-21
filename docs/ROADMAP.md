@@ -23,7 +23,7 @@ Two built-in evaluators ship today (`command` and `experiment`). Next up is a na
 <!-- id: prepare -->
 ## Preparation scope <span class="pill amber">exploring</span>
 
-The [retry contract adapter](./authoring-loops.md#prepare) is the first supported `loopgen prepare` workflow. Manual authoring and the standalone skills remain the recommended path for supervised loops, other stacks, and custom checks until preparation covers them cleanly. Multi-feature planning, general diagnosis, and live issue intake remain proposals.
+The [retry contract adapter](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) is the first supported `loopgen prepare` workflow. Manual authoring and the standalone skills remain the recommended path for supervised loops, other stacks, and custom checks until preparation covers them cleanly. Multi-feature planning, general diagnosis, and live issue intake remain proposals.
 
 <!-- id: deferred -->
 ## Deferred / not planned
@@ -35,4 +35,4 @@ The [retry contract adapter](./authoring-loops.md#prepare) is the first supporte
 <!-- id: not-solving -->
 ## What we are not trying to solve
 
-Some failure modes are inherent to agentic loops — no harness eliminates them, though the [trust guards](./lint-and-trust.md) make them visible: weak or mis-specified checks, metric gaming on surface assertions, context drift across long runs, subjective design quality, and underlying LLM unreliability on large novel refactors. See [When a loop fits](./authoring-loops.md#fit) for how to decide which work belongs in a loop.
+Some failure modes are inherent to agentic loops — no harness eliminates them, though the [trust guards](./lint-and-trust.md) make them visible: weak or mis-specified checks, metric gaming on surface assertions, context drift across long runs, subjective design quality, and underlying LLM unreliability on large novel refactors. See [When a loop fits](./authoring-loops.md#when-a-loop-fits-and-when-it-doesnt) for how to decide which work belongs in a loop.

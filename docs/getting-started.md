@@ -170,7 +170,7 @@ The scheduler honors `needs` dependencies and the `concurrency` cap while automa
 <!-- id: extending -->
 ## Extending it
 
-The engine exposes four typed plug-in registries — **drivers**, **evaluators**, **task types**, and **observers**. Register your own and pass them to `LoopEngine`; adding a plug-in never requires editing the engine or its trust guards. (Custom observers are covered in [Observing runs](./observing-runs.md#custom).)
+The engine exposes four typed plug-in registries — **drivers**, **evaluators**, **task types**, and **observers**. Register your own and pass them to `LoopEngine`; adding a plug-in never requires editing the engine or its trust guards. (Custom observers are covered in [Observing runs](./observing-runs.md#writing-a-custom-observer).)
 
 ### Write a custom evaluator
 

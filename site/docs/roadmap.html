@@ -50,11 +50,11 @@
 
 <h2 id="tier2">Tier 2 — needs design</h2>
 
-<h3>Human-in-the-loop controls <span class="pill amber">exploring</span></h3>
+<h3 id="human-in-the-loop-controls-exploring">Human-in-the-loop controls <span class="pill amber">exploring</span></h3>
 
 <p>Today <code>onIteration</code> cannot pause or abort a run mid-loop; cancellation relies on an external <code>AbortSignal</code>. Planned: an interactive review/step mode (show diff + evaluator output, wait for continue, edit, or abort) and an iteration hook that can return continue vs. abort. This is the largest usability gap for high-stakes or expensive runs.</p>
 
-<h3>Native coverage evaluator &amp; custom-evaluator recipe <span class="pill amber">exploring</span></h3>
+<h3 id="native-coverage-evaluator--custom-evaluator-recipe-exploring">Native coverage evaluator &amp; custom-evaluator recipe <span class="pill amber">exploring</span></h3>
 
 <p>Two built-in evaluators ship today (<code>command</code> and <code>experiment</code>). Next up is a native coverage evaluator paired with a copy-pasteable custom-evaluator recipe — the recipe matters more than any single built-in primitive.</p>
 

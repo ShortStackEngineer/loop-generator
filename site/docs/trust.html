@@ -65,27 +65,27 @@
 
 <p>&quot;All checks passed&quot; only means something if the checks actually test the requirement and the agent actually solved it. The engine verifies that claim in layers:</p>
 
-<h3>Real files changed — change detection</h3>
+<h3 id="real-files-changed--change-detection">Real files changed — change detection</h3>
 
 <p>Every iteration is diffed non-destructively using a throwaway Git index. The report includes a <code>git diff --stat</code>, and a green run that changed no source files is flagged as likely vacuous. Build and runtime artifacts (logs, databases, compile caches, generated assets) are excluded automatically so running the test suite cannot masquerade as agent work; add custom globs under <code>workspace.ignore</code>.</p>
 
 <p>When a workspace is not a Git repository (or is git-ignored), the engine falls back to an independent content-hash walk of the working tree so a driver that omits or fabricates <code>changedFiles</code> still cannot silence the vacuous-success guard. That fallback carries a persistent warning: no unified diff, and very large trees are capped.</p>
 
-<h3>Checks started red — baseline evaluation</h3>
+<h3 id="checks-started-red--baseline-evaluation">Checks started red — baseline evaluation</h3>
 
 <p>Before the agent's first turn, the engine evaluates your checks on the starting workspace. If they already pass, there is nothing left for the agent to earn. Under the default (<code>limits.baseline: strict</code>), the run stops immediately with <code>baseline-vacuous</code> after zero agent turns.</p>
 
 <p>Set <code>baseline: true</code> to downgrade an already-passing baseline to a warning, or <code>baseline: false</code> only when your checks have side effects (such as database migrations) that cannot run twice.</p>
 
-<h3>Checks do not race — sequential evaluation</h3>
+<h3 id="checks-do-not-race--sequential-evaluation">Checks do not race — sequential evaluation</h3>
 
 <p>Evaluators run one at a time by default (<code>evaluation.concurrency: 1</code>) so stateful checks sharing a database or server cannot race into spurious failures. Increase <code>evaluation.concurrency</code> only for genuinely independent checks.</p>
 
-<h3>Success criteria were not rewritten — spec guard</h3>
+<h3 id="success-criteria-were-not-rewritten--spec-guard">Success criteria were not rewritten — spec guard</h3>
 
 <p>If a <code>.loop.yaml</code> lives inside <code>workspace.dir</code>, an agent could edit its own contract to pass. The engine hashes the spec, excludes it from the work diff, and fails the run with <code>spec-tampered</code> (<code>specGuard: error</code>, default) if it changes. Best practice is still to store specs outside the target repository.</p>
 
-<h3>Tests were not weakened — evaluator guard</h3>
+<h3 id="tests-were-not-weakened--evaluator-guard">Tests were not weakened — evaluator guard</h3>
 
 <p>For <code>command</code> checks, the test files themselves <em>are</em> the contract. The engine hashes test paths auto-detected from each command (for example, <code>bin/rails test test/foo_test.rb</code>) plus any explicit <code>evaluators[].guard</code> paths, excludes them from the work diff, and fails the run with <code>evaluator-tampered</code> (<code>evaluatorGuard: error</code>, default) if any change.</p>
 
@@ -93,9 +93,9 @@
 
 <p>When both spec and evaluator guards fire on the same turn, <code>spec-tampered</code> takes precedence.</p>
 
-<h3>Honest agent outcomes</h3>
+<h3 id="honest-agent-outcomes">Honest agent outcomes</h3>
 
-<p>Drivers report a structured <code>stopReason</code> (<code>completed | max_turns | aborted | error</code>). If the checks pass on a turn where the agent errored or ran out of turns, the run still succeeds (the checks are the source of truth), but the caveat lands in <code>report.warnings</code> — and in <code>signal</code> trace events when <a href="observing.html">observing runs</a>. Drivers with session IDs can resume after <code>max_turns</code> when <code>driver.options.resume: true</code> is set.</p>
+<p>Drivers report a structured <code>stopReason</code> (<code>completed | max_turns | aborted | error</code>). Under in-place profiles (<code>explore</code> / <code>supervised</code>), if checks pass on a turn where the agent errored or ran out of turns, the run still reports <code>success</code> with a caveat in <code>report.warnings</code> — and a <code>signal</code> record when <a href="observing.html">observing runs</a>. Under <code>profile: autonomous</code>, passing checks require confirmed completed agent work (<code>agent.ok</code>, <code>stopReason: completed</code>, and net file changes); an incomplete turn or empty diff fails closed as <code>needs-review</code> instead of <code>success</code>. Drivers with session IDs can resume after <code>max_turns</code> when <code>driver.options.resume: true</code> is set.</p>
 
 <h2 id="beyond-green">Beyond static checks: validation, falsification, and promotion</h2>
 

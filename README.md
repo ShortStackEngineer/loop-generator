@@ -63,7 +63,7 @@ it finished. `loop-generator` treats every green as a claim to be verified:
   `github-copilot`, `cursor`, `antigravity`, `acp`, `opencode` for LM Studio /
   Ollama local models, and offline `mock`) without changing the spec.
 - **Scale & observe** — run dependency-ordered multi-repo punch lists via
-  [`.batch.yaml`](./docs/getting-started.md#batch), stream JSONL or standard
+  [`.batch.yaml`](./docs/getting-started.md#batch-runs-punch-lists), stream JSONL or standard
   OTLP traces ([Observing runs](./docs/observing-runs.md)), or embed
   `LoopEngine` as a TypeScript library.
 
@@ -78,7 +78,7 @@ it finished. `loop-generator` treats every green as a claim to be verified:
 > **Trust boundary:** Passing checks only prove what you test. Project copies
 > isolate normal file edits, not host OS permissions — run only reviewed specs
 > and commands, and use an external sandbox for untrusted code.
-> [Read the full trust model](./docs/lint-and-trust.md#boundary).
+> [Read the full trust model](./docs/lint-and-trust.md#execution-and-security-boundary).
 
 ## Start with a conversation
 
@@ -102,6 +102,6 @@ lets you review skill proposals or build the retry loop by hand in your browser
 ## Learn more
 
 - **Core guides:** [Getting started](./docs/getting-started.md) · [Drivers & local models](./docs/drivers.md) · [Why the green is earned](./docs/lint-and-trust.md) · [Authoring a loop](./docs/authoring-loops.md) · [Debugging a run](./docs/debugging-loops.md) · [Observing runs](./docs/observing-runs.md)
-- **Verification & workflows:** [Delegation & profiles](./docs/delegation.md) · [Check validation](./docs/check-validation.md) · [Adversarial falsification](./docs/adversarial-falsification.md) · [Promoting counterexamples](./docs/promote.md) · [Experimental `loopgen prepare`](./docs/authoring-loops.md#prepare)
+- **Verification & workflows:** [Delegation & profiles](./docs/delegation.md) · [Check validation](./docs/check-validation.md) · [Adversarial falsification](./docs/adversarial-falsification.md) · [Promoting counterexamples](./docs/promote.md) · [Experimental `loopgen prepare`](./docs/authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare)
 - **Essays:** [So you put an agent in a while loop. So what?](./docs/blog-agentic-loops-so-what.md) · [What should a leader actually do about agent loops?](./docs/blog-agentic-loops-so-what-leaders.md)
 - **Examples & contributing:** [Browse examples](./examples/README.md) · [Roadmap](./docs/ROADMAP.md) · [Contributing](./CONTRIBUTING.md)

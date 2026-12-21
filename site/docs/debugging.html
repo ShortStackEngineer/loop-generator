@@ -67,24 +67,24 @@
 <li><strong>Otherwise: terminal output.</strong> Focus on <code>workspace:</code>, <code>outcome:</code>, <code>baseline:</code>, each <code>iter N:</code> line, and the trailing warnings block (which prints even on <code>success</code>).</li>
 </ol>
 
-<p>If there is no report and the failure happened before any agent turn (<code>preflight-failed</code>, <code>invalid-baseline</code>, <code>baseline-vacuous</code>, or <code>error</code>), re-run with <code>--report</code> — it costs zero agent tokens.</p>
+<p>If there is no report and the failure happened before any agent turn (<code>preflight-failed</code>, <code>invalid-baseline</code>, <code>baseline-vacuous</code>, or <code>error</code>), run <code>npm run loopgen -- verify &lt;spec&gt; --json</code> rather than re-running <code>loopgen run</code>. <code>verify</code> never invokes an agent — even if the earlier failure has cleared — so it cannot spend model tokens.</p>
 
 <h2 id="classify">2. Classify by outcome</h2>
 
 <p><code>LoopReport.outcome</code> defines 18 distinct states. Start from the group your run landed in:</p>
 
-<h3>Success &amp; readiness</h3>
+<h3 id="success--readiness">Success &amp; readiness</h3>
 
 <table>
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
 <tbody>
 <tr><td><code>success</code> <em>(no warnings)</em></td><td>Criteria passed, work detected, agent completed, replay/challenge clean</td><td>Trustworthy green — review the diff and merge.</td></tr>
-<tr><td><code>success</code> <em>(with warnings)</em></td><td>Criteria passed, <strong>but</strong> a guard or caveat fired</td><td>Possible false positive → <a href="#suspicious">Step 4 (suspicious success)</a>.</td></tr>
+<tr><td><code>success</code> <em>(with warnings)</em></td><td>Criteria passed under <code>explore</code> / <code>supervised</code>, <strong>but</strong> a guard or caveat fired</td><td>Possible false positive → <a href="#suspicious">Step 4 (suspicious success)</a>.</td></tr>
 <tr><td><code>ready</code></td><td>Returned by <code>loopgen verify</code> when baseline starts RED as expected</td><td>Ready to run <code>loopgen run</code>.</td></tr>
 </tbody>
 </table>
 
-<h3>Integrity, verification &amp; post-green checks</h3>
+<h3 id="integrity-verification--post-green-checks">Integrity, verification &amp; post-green checks</h3>
 
 <table>
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
@@ -95,11 +95,11 @@
 <tr><td><code>evaluator-tampered</code></td><td>The agent modified watched test files or check-validation inputs (<code>evaluatorGuard: error</code>)</td><td>Restore the tests/fixtures and keep <code>evaluatorGuard: error</code>.</td></tr>
 <tr><td><code>falsified</code></td><td>An independent post-green verifier (<code>challenge:</code>) produced a deterministic failing counterexample</td><td>Inspect <code>report.challenge</code> / <code>.loopgen/challenge.json</code>; promote it with <a href="promote.html"><code>loopgen promote</code></a> or enable <code>onFalsified: retry</code>.</td></tr>
 <tr><td><code>verification-inconclusive</code></td><td>Replay, check validation, or adversarial verifier crashed, timed out, or violated scope</td><td>Treat as incomplete evidence — fix the harness/environment before accepting edits.</td></tr>
-<tr><td><code>needs-review</code></td><td>Autonomous run completed with an audit gap (out-of-scope edits, missing usage under a budget, or evaluator side effects)</td><td>Inspect the candidate copy and report carefully; keep candidate changes separate.</td></tr>
+<tr><td><code>needs-review</code></td><td>Autonomous run completed with an audit gap (out-of-scope edits, incomplete agent turn, missing usage under a budget, or no net changes)</td><td>Inspect the candidate copy and report carefully; keep candidate changes separate.</td></tr>
 </tbody>
 </table>
 
-<h3>Convergence, blockers &amp; budget</h3>
+<h3 id="convergence-blockers--budget">Convergence, blockers &amp; budget</h3>
 
 <table>
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
@@ -109,11 +109,11 @@
 <tr><td><code>oscillating</code></td><td>Detected an A-B-A-B repeating workspace cycle</td><td>The agent is trading one check against another — tighten requirements or split the task.</td></tr>
 <tr><td><code>blocked</code></td><td>The agent escalated a missing decision, contradiction, or external blocker</td><td>Read the blocker report, resolve the decision in <code>requirements</code>, and start a new run.</td></tr>
 <tr><td><code>budget-exceeded</code></td><td>Cumulative spend or tokens crossed <code>maxCostUsd</code> / <code>maxTokens</code></td><td>Diagnose the last iteration like <code>max-iterations</code> before raising the cap.</td></tr>
-<tr><td><code>aborted</code></td><td>Cancelled via Ctrl-C or <code>limits.iterationTimeoutMs</code> / <code>maxDurationMs</code></td><td>Expected on manual interrupt; otherwise raise the timeout.</td></tr>
+<tr><td><code>aborted</code></td><td>Cancelled via Ctrl-C, an external <code>AbortSignal</code>, or <code>limits.maxDurationMs</code> (<code>iterationTimeoutMs</code> times out only the driver turn and still evaluates partial edits)</td><td>Expected on manual interrupt; otherwise raise <code>maxDurationMs</code>.</td></tr>
 </tbody>
 </table>
 
-<h3>Setup &amp; environment</h3>
+<h3 id="setup--environment">Setup &amp; environment</h3>
 
 <table>
 <thead><tr><th>Outcome</th><th>What it means</th><th>Next step</th></tr></thead>
@@ -134,8 +134,10 @@
 <ul>
 <li><code>completed</code> — the agent believed it was done, yet a check still fails. The <em>check or the requirement</em> is misaligned, not the budget. Run the check by hand (<a href="#reproduce">Step 5</a>).</li>
 <li><code>max_turns</code> — the agent ran out of turns mid-work. Raise <code>driver.options.maxTurns</code>, and set <code>driver.options.resume: true</code> where supported.</li>
-<li><code>error</code> (with <code>agent.error</code>) — backend, CLI, or credential failure, not a code bug. Fix the environment. 3. <strong>File changes (<code>changed</code> / <code>changedFiles</code>).</strong> Edits that fix one check while breaking another indicate under-specified constraints — add explicit <em>&quot;do not break X&quot;</em> requirements or split the slice. 4. <strong>Trajectory (if you captured <code>--trace</code>).</strong> Repeated failing tool calls point to an environment problem; edits to the right file while the wrong check fails point to a requirements gap; long tool-free text blocks mean the agent is guessing at a decision the prompt should have stated.</li>
+<li><code>error</code> (with <code>agent.error</code>) — backend, CLI, or credential failure, not a code bug. Fix the environment.</li>
 </ul></li>
+<li><strong>File changes (<code>changed</code> / <code>changedFiles</code>).</strong> Edits that fix one check while breaking another indicate under-specified constraints — add explicit <em>&quot;do not break X&quot;</em> requirements or split the slice.</li>
+<li><strong>Trajectory (if you captured <code>--trace</code>).</strong> Repeated failing tool calls point to an environment problem; edits to the right file while the wrong check fails point to a requirements gap; long tool-free text blocks mean the agent is guessing at a decision the prompt should have stated.</li>
 </ol>
 
 <div class="callout warn"><strong>Exit 127 (&quot;command not found&quot;):</strong> Lint and preflight validate <em>project-local</em> binary paths (<code>./script.sh</code>, <code>bin/foo</code>), not bare PATH commands like <code>npm</code> or a typo'd tool name. If a check exits <code>127</code> every iteration, confirm the command and working directory by hand in Step 5.</div>

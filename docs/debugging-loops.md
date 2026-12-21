@@ -21,7 +21,7 @@ Collect the deepest layer of evidence you have before guessing:
 2. **Best for agent behavior: the trace (`--trace trace.jsonl`).** Traces record every model message, tool call, tool result, and trust-guard `signal` per iteration — the only evidence that shows what the agent *did*, not just what it left behind. See [Observing runs](./observing-runs.md).
 3. **Otherwise: terminal output.** Focus on `workspace:`, `outcome:`, `baseline:`, each `iter N:` line, and the trailing warnings block (which prints even on `success`).
 
-If there is no report and the failure happened before any agent turn (`preflight-failed`, `invalid-baseline`, `baseline-vacuous`, or `error`), re-run with `--report` — it costs zero agent tokens.
+If there is no report and the failure happened before any agent turn (`preflight-failed`, `invalid-baseline`, `baseline-vacuous`, or `error`), run `npm run loopgen -- verify <spec> --json` rather than re-running `loopgen run`. `verify` never invokes an agent — even if the earlier failure has cleared — so it cannot spend model tokens.
 
 <!-- id: classify -->
 ## 2. Classify by outcome
@@ -33,7 +33,7 @@ If there is no report and the failure happened before any agent turn (`preflight
 | Outcome | What it means | Next step |
 | --- | --- | --- |
 | `success` *(no warnings)* | Criteria passed, work detected, agent completed, replay/challenge clean | Trustworthy green — review the diff and merge. |
-| `success` *(with warnings)* | Criteria passed, **but** a guard or caveat fired | Possible false positive → [Step 4 (suspicious success)](#suspicious). |
+| `success` *(with warnings)* | Criteria passed under `explore` / `supervised`, **but** a guard or caveat fired | Possible false positive → [Step 4 (suspicious success)](#4-investigate-a-suspicious-success-or-needs-review). |
 | `ready` | Returned by `loopgen verify` when baseline starts RED as expected | Ready to run `loopgen run`. |
 
 ### Integrity, verification & post-green checks
@@ -46,24 +46,24 @@ If there is no report and the failure happened before any agent turn (`preflight
 | `evaluator-tampered` | The agent modified watched test files or check-validation inputs (`evaluatorGuard: error`) | Restore the tests/fixtures and keep `evaluatorGuard: error`. |
 | `falsified` | An independent post-green verifier (`challenge:`) produced a deterministic failing counterexample | Inspect `report.challenge` / `.loopgen/challenge.json`; promote it with [`loopgen promote`](./promote.md) or enable `onFalsified: retry`. |
 | `verification-inconclusive` | Replay, check validation, or adversarial verifier crashed, timed out, or violated scope | Treat as incomplete evidence — fix the harness/environment before accepting edits. |
-| `needs-review` | Autonomous run completed with an audit gap (out-of-scope edits, missing usage under a budget, or evaluator side effects) | Inspect the candidate copy and report carefully; keep candidate changes separate. |
+| `needs-review` | Autonomous run completed with an audit gap (out-of-scope edits, incomplete agent turn, missing usage under a budget, or no net changes) | Inspect the candidate copy and report carefully; keep candidate changes separate. |
 
 ### Convergence, blockers & budget
 
 | Outcome | What it means | Next step |
 | --- | --- | --- |
-| `max-iterations` | Hit `limits.maxIterations` without satisfying criteria | A check never went green → [Step 3](#max-iterations). |
+| `max-iterations` | Hit `limits.maxIterations` without satisfying criteria | A check never went green → [Step 3](#3-drill-into-max-iterations-stalled-and-oscillating). |
 | `stalled` | Hit `maxStagnantIterations` (repeated failures with no edits) or `maxRepeatedFailures` | Inspect the blocked failure; sharpen requirements or fix the environment before retrying. |
 | `oscillating` | Detected an A-B-A-B repeating workspace cycle | The agent is trading one check against another — tighten requirements or split the task. |
 | `blocked` | The agent escalated a missing decision, contradiction, or external blocker | Read the blocker report, resolve the decision in `requirements`, and start a new run. |
 | `budget-exceeded` | Cumulative spend or tokens crossed `maxCostUsd` / `maxTokens` | Diagnose the last iteration like `max-iterations` before raising the cap. |
-| `aborted` | Cancelled via Ctrl-C or `limits.iterationTimeoutMs` / `maxDurationMs` | Expected on manual interrupt; otherwise raise the timeout. |
+| `aborted` | Cancelled via Ctrl-C, an external `AbortSignal`, or `limits.maxDurationMs` (`iterationTimeoutMs` times out only the driver turn and still evaluates partial edits) | Expected on manual interrupt; otherwise raise `maxDurationMs`. |
 
 ### Setup & environment
 
 | Outcome | What it means | Next step |
 | --- | --- | --- |
-| `preflight-failed` | Static workspace, driver preflight, or `checkValidation` gate failed before any agent turn | See [Preflight failures](#preflight). |
+| `preflight-failed` | Static workspace, driver preflight, or `checkValidation` gate failed before any agent turn | See [Preflight failures](#preflight-failures). |
 | `environment-error` | Consecutive driver failures hit `limits.maxDriverErrors` | Repair CLI installation, credentials, or provider connectivity. |
 | `error` | Engine could not start (unknown driver/evaluator name or invalid task config) | Check `loopgen list` for registered names and read `report.reason`. |
 
@@ -74,7 +74,7 @@ Open the **last** iteration in the report and inspect four things:
 
 1. **Which evaluator never passed**, and its `feedback` / `error`. That check is what blocked convergence.
 2. **The agent's `stopReason`:**
-   - `completed` — the agent believed it was done, yet a check still fails. The *check or the requirement* is misaligned, not the budget. Run the check by hand ([Step 5](#reproduce)).
+   - `completed` — the agent believed it was done, yet a check still fails. The *check or the requirement* is misaligned, not the budget. Run the check by hand ([Step 5](#5-reproduce-the-root-cause-zero-agent-budget)).
    - `max_turns` — the agent ran out of turns mid-work. Raise `driver.options.maxTurns`, and set `driver.options.resume: true` where supported.
    - `error` (with `agent.error`) — backend, CLI, or credential failure, not a code bug. Fix the environment.
 3. **File changes (`changed` / `changedFiles`).** Edits that fix one check while breaking another indicate under-specified constraints — add explicit *"do not break X"* requirements or split the slice.
@@ -145,7 +145,7 @@ Preflight runs error-severity workspace checks, driver readiness, and any config
 <!-- id: prepare -->
 ## Preparation failures (`loopgen prepare`)
 
-When [`loopgen prepare`](./authoring-loops.md#prepare) returns `needs-review` (exit `1`) or `error` (exit `2`), read the JSON output and `readiness.json` first:
+When [`loopgen prepare`](./authoring-loops.md#experimental-prepare-a-contract-from-an-issue-loopgen-prepare) returns `needs-review` (exit `1`) or `error` (exit `2`), read the JSON output and `readiness.json` first:
 
 - **Missing control implementation** — supply a reviewed known-good `controlDir` before trusting drafted checks.
 - **Escaped fault (such as `unwanted-wait`)** — open the mapped case in `cases.json` and tighten the assertion (for example, assert zero waits on permanent errors).
