@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -7,9 +7,12 @@ import { codexDriver } from "../src/drivers/codex";
 import type { AgentInvocation } from "../src/drivers/types";
 import { runDriverConformance } from "../src/testing/conformance";
 
+const fake = path.resolve("test/fixtures/fake-codex.cjs");
+// Stryker rewrites JS fixtures to disable type checks and drops the executable bit.
+chmodSync(fake, 0o755);
 let inv: AgentInvocation;
 beforeEach(() => {
-  vi.stubEnv("CODEX_BIN", path.resolve("test/fixtures/fake-codex.cjs"));
+  vi.stubEnv("CODEX_BIN", fake);
   const workdir = mkdtempSync(path.join(realpathSync(tmpdir()), "loopgen-codex-"));
   inv = { runId: "r", iteration: 0, workdir, prompt: "task", options: {}, log: silentLogger };
 });

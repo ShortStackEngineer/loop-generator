@@ -10,6 +10,7 @@
     "!src/index.ts",
     "!src/testing/index.ts"
   ],
+  "ignorePatterns": [".claude", ".grok"],
   "reporters": ["html", "clear-text", "progress"],
   "thresholds": { "high": 80, "low": 70, "break": 70 },
   "concurrency": 16,
