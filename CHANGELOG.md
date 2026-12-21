@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/ShortStackEngineer/loop-generator/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* enforce output limits across subprocess chunk boundaries ([#85](https://github.com/ShortStackEngineer/loop-generator/issues/85)) ([07d517d](https://github.com/ShortStackEngineer/loop-generator/commit/07d517d6d204ed3e1a6ea5d76152b147e627f761))
+
 ## [0.2.0](https://github.com/ShortStackEngineer/loop-generator/compare/v0.1.3...v0.2.0) (2026-12-21)
 
 
