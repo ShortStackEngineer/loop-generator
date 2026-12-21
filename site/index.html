@@ -41,17 +41,17 @@
       <a class="btn ghost" href="course/">Try the interactive workshop</a>
     </div>
     <div class="hero-media">
-      <img src="assets/retry-demo.gif" alt="Offline demo showing a failed delay check, the patch from a fixed 100 ms wait to exponential backoff, and a clean re-check on a fresh copy.">
+      <img src="assets/calendar-demo.gif" width="1200" height="560" alt="A late Monday reply reopens a booked 11 AM slot. The challenger catches the race and the fix keeps 11 AM booked on replay.">
     </div>
-    <pre><code><span class="c"># offline retry demo — no API key needed</span>
-$ npm run loopgen -- verify examples/retry/retry.loop.yaml
-$ npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
-$ npm run loopgen -- review retry.loop.report.json</code></pre>
+    <pre><code><span class="c"># offline calendar demo — no API key needed</span>
+$ npm run loopgen -- verify examples/calendar/calendar.loop.yaml
+$ npm run loopgen -- run examples/calendar/calendar.loop.yaml --report calendar.loop.report.json
+$ npm run loopgen -- review calendar.loop.report.json</code></pre>
     <p class="hero-caption">
-      A naive test that only counts retries passes a client stuck on a 100 ms
-      fixed wait. The retry contract checks the actual delays (100, 200, 400 ms)
-      and immediate permanent-error handling, confirms the checks start red
-      before spending a turn, and re-runs the checks on a clean copy.
+      The tests pass. Then a second agent switches Monday → Tuesday → Monday.
+      A stale reply makes a booked 11 AM slot look free again. The coding
+      agent gives each request its own ID. On replay, 11 AM stays booked.
+      <a href="docs/getting-started.html#delegate">Follow the calendar demo</a>.
     </p>
   </div>
 </section>

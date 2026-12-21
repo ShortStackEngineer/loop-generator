@@ -23,21 +23,27 @@ npm run build && npm link
 The built-in `mock` driver is scripted and runs completely offline — no API key or external CLI is needed to try the demos below. When you are ready to run a real coding agent (Claude, Codex, Grok, GitHub Copilot, Cursor, Antigravity, an ACP agent, or a local model via OpenCode), see the [Drivers guide](./drivers.md).
 
 <!-- id: delegate -->
-## Run the offline retry demo
+## Run the offline calendar demo
 
-The [retry example](../examples/retry/retry.loop.yaml) asks an agent to fix a client that retries three times with a fixed 100 ms delay instead of exponential backoff (100, 200, and 400 ms). A naive test that only counts attempts would pass the broken code; this loop checks the actual delays and ensures permanent errors propagate immediately.
+In the [calendar example](../examples/calendar/calendar.loop.yaml), a coding agent fixes stale availability and a second agent challenges the fix. Both agents are scripted. The challenger controls the order of the replies, so you can reproduce the race every time.
 
 ```bash
-npm run loopgen -- verify examples/retry/retry.loop.yaml
-npm run loopgen -- run examples/retry/retry.loop.yaml --report retry.loop.report.json
-npm run loopgen -- review retry.loop.report.json
+npm run loopgen -- verify examples/calendar/calendar.loop.yaml
+npm run loopgen -- run examples/calendar/calendar.loop.yaml --report calendar.loop.report.json
+npm run loopgen -- review calendar.loop.report.json
 ```
 
-What happens in those three commands:
+1. **`verify`** checks that the tests accept a working calendar and reject a broken one. `READY` means the checks caught the starting bug before either agent ran. The calendar still shows Monday's availability on Tuesday.
+2. **`run`** works in a temporary copy. The first fix ignores replies for other days. The tests pass, but the [challenger](./adversarial-falsification.md) switches **Monday → Tuesday → Monday**. Both Monday replies match the selected day. The older one arrives last and reopens a booked 11 AM slot. That's the failure behind `adversarial challenge: falsified`.
+3. **`review`** shows the result after the agent gives each request its own ID. The original failing case passes and a second challenge finds no new failure (`survived (2 rounds)`). Look for `Replay checks: calendar ✓` to confirm the tests also pass on a fresh copy.
 
-1. **`verify`** lints the spec, tests your checks against a known-good example and broken examples, and confirms the checks start **RED** (`READY`) — spending zero agent turns.
-2. **`run`** copies the project into a temporary workspace (under `profile: autonomous`), lets the scripted `mock` agent patch the delay schedule, confirms no protected files were touched, and re-runs the checks on a clean copy.
-3. **`review`** prints a human-readable summary of the outcome, changed files, clean-copy check results (`Replay checks: retry ✓`), and any warnings (a non-Git content-hash warning is expected on this fixture). Your original example directory stays untouched.
+Inspect `challenge.rounds[0].feedback` in the report to see the stale reply change the free hours from `[12]` to `[11, 12]`. The original example stays unchanged. A content-hash warning is expected because the fixture has no `.git` directory.
+
+Optionally, preview where [`promote`](./promote.md) would save the failing case as a regression test. This dry run writes no files.
+
+```bash
+npm run loopgen -- promote calendar.loop.report.json --dry-run --to examples/calendar/app/regressions
+```
 
 > [!NOTE]
 > Want an even smaller smoke test? Run `npm run loopgen -- run examples/building-blocks/mock-demo.loop.yaml`. Run it a second time and watch it fail immediately with `baseline-vacuous` after zero agent turns — the answer is already there, so there is nothing left to earn. Reset with `rm -rf examples/building-blocks/.workspace`.
@@ -127,7 +133,8 @@ To add stronger up-front and post-pass assurance to any spec, see:
 
 The [examples directory](../examples/README.md) is a guided tour ordered from the smallest offline loop up to multi-stage patterns:
 
-- **Retry walkthrough (`examples/retry/`)** — repeatable offline backoff task plus ready-to-run variants for Codex, ACP, Antigravity, and Cursor.
+- **[Calendar demo](../examples/calendar/calendar.loop.yaml) (`examples/calendar/`)** — a challenger catches a race after the tests pass.
+- **[Retry walkthrough](../examples/retry/retry.loop.yaml) (`examples/retry/`)** — the workshop backoff example plus ready-to-run variants for Codex, ACP, Antigravity, and Cursor.
 - **Building blocks (`examples/building-blocks/`)** — `mock-demo` (offline), one spec per driver, `function` / `api` / `experiment` task types, and a batch manifest.
 - **Loop patterns (`examples/patterns/`)** — established agentic patterns expressed as guarded specs: the Ralph Wiggum loop, evaluator-optimizer, and a `discover → implement → verify` harness.
 - **Check validation (`examples/check-validation/`)** — strong vs. weak `.checks.yaml` manifests and an integrated offline loop.

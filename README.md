@@ -12,10 +12,10 @@ protected, and challenge the passing result to find what your tests missed.
 
 ## How it works
 
-You ask an agent to fix a calendar that sometimes shows Monday’s availability
+You ask an agent to fix a calendar that sometimes shows Monday's availability
 on Tuesday. The agent ignores replies for other days. The tests pass.
 
-Then a verifier [challenges the fix](./docs/adversarial-falsification.md) by
+Then a second agent [challenges the fix](./docs/adversarial-falsification.md) by
 switching **Monday → Tuesday → Monday**. Someone books 11 AM between the two
 Monday requests. The latest reply shows only noon as free. The first reply
 arrives last and makes 11 AM look available again.
@@ -29,9 +29,8 @@ and 11 AM stays booked.
 
 ## Try it locally
 
-Run the demo from this checkout with Node.js 20 or newer. Both the coding
-agent and the verifier are scripted, so you can reproduce the race offline
-without an API key.
+Run the demo from this checkout with Node.js 20 or newer. Both agents
+are scripted, so you can reproduce the race offline without an API key.
 
 ```bash
 npm ci
@@ -40,12 +39,24 @@ npm run loopgen -- run examples/calendar/calendar.loop.yaml --report calendar.lo
 npm run loopgen -- review calendar.loop.report.json
 ```
 
-Look for `READY` during verification. During the run, watch for
-`iter 1: PASS` followed by `adversarial challenge: falsified`.
-Open `challenge.rounds[0].feedback` in the saved report to see the extra 11 AM
-slot. After the fix, look for `survived (2 rounds)` and `Replay checks: calendar ✓`.
+Look for `READY` during verification, then compare the two attempts.
+
+- `iter 1: PASS` followed by `adversarial challenge: falsified` means the tests
+  passed but the challenger found a failing case. See the extra 11 AM slot
+  in `challenge.rounds[0].feedback` in the saved report.
+- `survived (2 rounds)` means the fix passed the failing case and the challenger
+  found no new failure. `Replay checks: calendar ✓` confirms the original
+  checks also passed on a fresh copy.
+
 The original example stays unchanged. A warning about content hashes is
 expected because the calendar fixture has no `.git` directory.
+
+Optionally, preview where [`promote`](./docs/promote.md) would save the
+Monday case as a regression test. This dry run writes no files.
+
+```bash
+npm run loopgen -- promote calendar.loop.report.json --dry-run --to examples/calendar/app/regressions
+```
 
 ## Why the green is earned
 
