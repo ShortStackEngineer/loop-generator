@@ -1,5 +1,8 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn } from "node:child_process";
 import { captureCommandOutput } from "../core/command-output";
+import { terminateProcessTree } from "../core/exec";
+
+export { terminateProcessTree };
 
 export interface RunCheckCommandOptions {
   cwd: string;
@@ -28,67 +31,12 @@ export interface CheckCommandResult {
 const KILL_SETTLE_MS = 2_000;
 
 /**
- * Terminate an ordinary shell and its descendants.
- *
- * POSIX: the command is spawned as a new process-group leader (`detached`);
- * `kill(-pid, SIGKILL)` reaps the group, including typical grandchildren.
- *
- * Windows: `taskkill /T /F` ends the console process tree recorded for that
- * PID. Limits: processes that break away from the tree (`CREATE_BREAKAWAY_FROM_JOB`,
- * a fully detached spawn, scheduled tasks, WMI-started work) are not guaranteed
- * to stop — same class of escape as a POSIX child that calls `setsid()`.
- *
- * This is a trusted-command runner, not a security sandbox.
- */
-export async function terminateProcessTree(child: ChildProcess): Promise<void> {
-  const pid = child.pid;
-  if (pid === undefined || pid <= 0) {
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      /* already gone or never started */
-    }
-    return;
-  }
-
-  if (process.platform === "win32") {
-    await new Promise<void>((resolve) => {
-      const killer = spawn("taskkill", ["/F", "/T", "/PID", String(pid)], {
-        windowsHide: true,
-        stdio: "ignore",
-      });
-      const done = (): void => resolve();
-      killer.once("close", done);
-      killer.once("error", () => {
-        try {
-          child.kill();
-        } catch {
-          /* already gone */
-        }
-        done();
-      });
-    });
-    return;
-  }
-
-  try {
-    process.kill(-pid, "SIGKILL");
-  } catch {
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      /* already gone */
-    }
-  }
-}
-
-/**
  * Run a trusted shell command and capture bounded output.
  *
- * Unlike `runCommand` in core/exec, timeout and AbortSignal kill the ordinary
- * process group (POSIX) or process tree (Windows) and wait for cleanup so a
- * descendant cannot keep running after the deadline. Children that deliberately
- * leave the group/tree are not a security guarantee.
+ * Timeout and AbortSignal kill the ordinary process group (POSIX) or process
+ * tree (Windows) and wait for cleanup so a descendant cannot keep running after
+ * the deadline. Children that deliberately leave the group/tree are not a
+ * security guarantee.
  */
 export function runCheckCommand(
   command: string,

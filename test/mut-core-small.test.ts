@@ -4,7 +4,7 @@
  * Pin exact strings / operators / buffer boundaries that Survived under the baseline.
  */
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildFeedback } from "../src/core/feedback";
@@ -165,6 +165,8 @@ describe("mut: runCommand and tail", () => {
       const r = await runCommand("sleep 10", { cwd: dir, timeoutMs: 80 });
       expect(r.timedOut).toBe(true);
       expect(r.durationMs).toBeGreaterThanOrEqual(50);
+      // Descendants must die with the shell; otherwise close waits out `sleep 10`.
+      expect(r.durationMs).toBeLessThan(1000);
       // Killed by SIGKILL → code null or non-zero depending on platform timing.
       expect(r.code === null || r.code !== 0).toBe(true);
     } finally {
@@ -208,6 +210,52 @@ describe("mut: runCommand and tail", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(process.platform === "win32")(
+    "kills shell descendants on timeout before they can write",
+    async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "mut-exec-"));
+      const marker = path.join(dir, "timeout-child.txt");
+      try {
+        writeFileSync(
+          path.join(dir, "child.cjs"),
+          `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'still running'), 800);`,
+        );
+        const r = await runCommand("node child.cjs; :", { cwd: dir, timeoutMs: 200 });
+        expect(r.timedOut).toBe(true);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        expect(existsSync(marker), "timed-out shell descendant survived").toBe(false);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "rejects a mid-run abort and kills shell descendants",
+    async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "mut-exec-"));
+      const marker = path.join(dir, "abort-child.txt");
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 150);
+      try {
+        writeFileSync(
+          path.join(dir, "child.cjs"),
+          `setTimeout(() => require('fs').writeFileSync(${JSON.stringify(marker)}, 'still running'), 800);`,
+        );
+        const started = Date.now();
+        await expect(
+          runCommand("node child.cjs; :", { cwd: dir, signal: ac.signal }),
+        ).rejects.toThrow();
+        expect(Date.now() - started).toBeLessThan(1000);
+        await new Promise((resolve) => setTimeout(resolve, 900));
+        expect(existsSync(marker), "aborted shell descendant survived").toBe(false);
+      } finally {
+        clearTimeout(timer);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it("tail uses exact omission marker and keeps last maxChars", () => {
     expect(tail("abcdefghij", 4)).toBe("…[6 earlier chars omitted]…\nghij");
