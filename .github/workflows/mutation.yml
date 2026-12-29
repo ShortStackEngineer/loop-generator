@@ -70,13 +70,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - uses: actions/download-artifact@v7
         with:
           pattern: mutation-report-*
           merge-multiple: true
           path: reports/mutation
       - name: Merge shard reports and enforce the mutation score
-        run: node scripts/merge-mutation-reports.mjs reports/mutation --break 70
+        run: >
+          node scripts/merge-mutation-reports.mjs reports/mutation
+          --break 70
+          --json-out reports/mutation/mutation.json
+          --html-out reports/mutation/mutation.html
       - name: Upload merged mutation report
         if: always()
         uses: actions/upload-artifact@v7
