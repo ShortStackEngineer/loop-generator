@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "npm",
+  "testRunner": "vitest",
+  "coverageAnalysis": "perTest",
+  "ignoreStatic": true,
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/types.ts",
+    "!src/cli/**",
+    "!src/index.ts",
+    "!src/testing/index.ts"
+  ],
+  "ignorePatterns": [".claude", ".grok"],
+  "reporters": ["json", "clear-text", "progress"],
+  "thresholds": { "high": 80, "low": 70, "break": null },
+  "concurrency": 16,
+  "timeoutMS": 20000,
+  "tempDirName": ".stryker-tmp"
+}

@@ -191,8 +191,11 @@ describe("runCommand", () => {
 
   it("times out long commands", async () => {
     const dir = mkdir();
+    const started = Date.now();
     const r = await runCommand("sleep 5", { cwd: dir, timeoutMs: 100 });
     expect(r.timedOut).toBe(true);
+    // The timeout must reap the shell's sleep child; otherwise this waits ~5s.
+    expect(Date.now() - started).toBeLessThan(1000);
     rmSync(dir, { recursive: true, force: true });
   });
 

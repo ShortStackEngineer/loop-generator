@@ -29,8 +29,9 @@ Non-obvious notes:
 - Running an example spec creates a gitignored workspace next to the spec
   (e.g. `examples/**/.workspace/`, `examples/**/target/`); this is expected and
   safe to leave.
-- A few tests intentionally exercise command timeouts and take ~5–10s each, so
-  the suite takes ~15–30s overall. That is normal, not a hang.
+- A few tests intentionally exercise command timeouts and process-tree cleanup
+  and take about a second each, so the suite takes ~15–30s overall. That is
+  normal, not a hang.
 - `npm run coverage` (85% lines/functions/statements, 80% branches) and
   `npm run mutation` (Stryker) are the CI gates; the plain `npm test` is the
   fast inner loop.

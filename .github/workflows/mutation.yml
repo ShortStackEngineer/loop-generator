@@ -2,6 +2,8 @@ name: Mutation testing
 
 # Stryker is too slow for per-PR CI; it gates asynchronously — nightly on
 # master, or on demand. Thresholds live in stryker.config (break: fails the run).
+# The suite is sharded so each job stays inside timeout-minutes; the merge job
+# applies the repository-wide break threshold.
 on:
   schedule:
     - cron: "17 4 * * *" # nightly, 04:17 UTC
@@ -16,9 +18,23 @@ permissions:
 
 jobs:
   mutation:
-    name: Stryker mutation score
+    name: Stryker ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: core-engine
+            mutate: "src/core/engine.ts"
+          - shard: core
+            mutate: "src/core/**/*.ts,!src/core/engine.ts"
+          - shard: drivers
+            mutate: "src/drivers/**/*.ts,!src/drivers/types.ts"
+          - shard: checks
+            mutate: "src/check-validation/**/*.ts,src/prepare/**/*.ts,src/promote/**/*.ts"
+          - shard: rest
+            mutate: "src/**/*.ts,!src/core/**,!src/drivers/**,!src/check-validation/**,!src/prepare/**,!src/promote/**,!src/**/types.ts,!src/cli/**,!src/index.ts,!src/testing/index.ts"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,8 +42,48 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run mutation
+      # --mutate replaces the config list, so each shard repeats the exclusions.
+      # Disable the per-shard break threshold; mutation-score enforces the
+      # repository-wide gate after the JSON reports are merged.
+      - name: Run Stryker shard
+        run: >
+          npx stryker run stryker.shard.config.json
+          --mutate "${{ matrix.mutate }}"
+      - name: Name shard report
+        run: mv reports/mutation/mutation.json "reports/mutation/${{ matrix.shard }}.json"
       - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report-${{ matrix.shard }}
+          path: reports/mutation/
+          if-no-files-found: ignore
+
+  mutation-score:
+    name: Stryker mutation score
+    needs: mutation
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: mutation-report-*
+          merge-multiple: true
+          path: reports/mutation
+      - name: Merge shard reports and enforce the mutation score
+        run: >
+          node scripts/merge-mutation-reports.mjs reports/mutation
+          --break 70
+          --json-out reports/mutation/mutation.json
+          --html-out reports/mutation/mutation.html
+      - name: Upload merged mutation report
         if: always()
         uses: actions/upload-artifact@v7
         with:
